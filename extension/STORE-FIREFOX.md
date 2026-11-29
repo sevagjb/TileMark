@@ -1,6 +1,6 @@
 # Firefox Add-ons: what to fill in
 
-Everything addons.mozilla.org (AMO) asks for, ready to copy. The pictures are in [`store/`](store/); Edge is in [STORE.md](STORE.md), Chrome in [STORE-CHROME.md](STORE-CHROME.md).
+Everything addons.mozilla.org (AMO) asks for, ready to copy. **Live** since 29 November 2026: [TileMark on Firefox Add-ons](https://addons.mozilla.org/firefox/addon/tilemark/). The pictures are in [`store/`](store/); Edge is in [STORE.md](STORE.md), Chrome in [STORE-CHROME.md](STORE-CHROME.md).
 
 Firefox gets its **own zip**: `dist/tilemark-extension-<version>-firefox.zip` from `python scripts/build_extension.py` (or from the `ext-v…` release on GitHub). It holds the same code as the Edge/Chrome zip; only `manifest.json` differs:
 
@@ -115,4 +115,4 @@ Host permissions are optional (optional_host_permissions) and requested at runti
 - **Pictures:** on the add-on's **Edit Product Page**, add the five screenshots from `store/` (1280×800) in the same order as for Chrome. The icon comes from the zip.
 - **Review:** AMO signs the add-on after an automatic check, and a person may look at it as well. You get an email at each step. Keep the test TileMark and the review key until it's public, then remove the *Firefox Add-ons review* key.
 - **Then:** add the listing link to the guide (`docs/browser-extension.md`), the README and the roadmap, as for Edge.
-- **Updates:** upload the new `-firefox.zip` as a new version on the Developer Hub. The ID stays the same, so Firefox updates everyone by itself.
+- **Updates:** upload the new `-firefox.zip` as a new version on the Developer Hub, and answer **No** to *Do you need to submit source code?* (the zip already is the source; attaching it can mean a person rebuilds it, and a longer wait). The ID stays the same, so Firefox updates everyone by itself.

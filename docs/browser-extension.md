@@ -6,22 +6,22 @@ It works with your **own** TileMark: the extension stores nothing itself and tal
 
 | | |
 | --- | --- |
-| Browsers | Microsoft Edge from its store; Chrome, Brave and Vivaldi from the zip for now (Chrome Web Store coming); Firefox 140 or later (Firefox Add-ons coming) |
+| Browsers | Microsoft Edge, Chrome (also Brave, Vivaldi and other Chromium browsers) and Firefox 140 or later, each from its own store |
 | Needs | A TileMark you can reach from that browser, and an [API key](save-from-anywhere.md#api-key) |
 | Languages | English, Nederlands, Deutsch, Français, Español, العربية |
 | Privacy | See [Extension privacy](extension-privacy.md) |
 
-> **Browser button or extension?** The [browser button](save-from-anywhere.md#browser-button) (a bookmark you drag to the bar) needs no installing, but needs you to be signed in to TileMark in that browser. The extension uses an API key instead, so it keeps working when your TileMark session has ended, and adds the right-click menu and a keyboard shortcut.
+> **Browser button or extension?** In Edge, Chrome and Firefox, use the extension. It uses an API key, so it keeps working when your TileMark session has ended, and it adds the right-click menu and a keyboard shortcut. The [browser button](save-from-anywhere.md#browser-button) (a bookmark you drag to the bar) needs no installing, but needs you to be signed in to TileMark in that browser; keep it for browsers without the extension, such as Safari.
 
 ## Install
 
 **Microsoft Edge:** install **[TileMark from Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/tilemark/eaffnfpceclklbengpeihgembfgjbghi)** and press **Get**. Edge keeps it up to date by itself.
 
-**Chrome, Brave, Vivaldi and other Chromium browsers:** the extension works there too; it is on its way to the Chrome Web Store. Until then, install it from the zip as below. A browser doesn't update an extension loaded this way, so load the new zip again after a new release.
+**Chrome, Brave, Vivaldi and other Chromium browsers:** install **TileMark from the Chrome Web Store** (search for *TileMark*) and press **Add to Chrome**. Brave, Vivaldi and most other Chromium browsers install from the Chrome Web Store too. The browser keeps it up to date by itself.
 
-**Firefox:** the extension is on its way to Firefox Add-ons. Firefox only keeps add-ons that Mozilla has signed, so until it's in the store you can only try it until Firefox restarts: download `tilemark-extension-<version>-firefox.zip` from the [releases on GitHub](https://github.com/sevagjb/TileMark/releases), open `about:debugging#/runtime/this-firefox`, press **Load Temporary Add-on…** and choose the zip. When installing, Firefox lists what the extension sends: your API key and the pages you save, both only to your own TileMark (see [Extension privacy](extension-privacy.md)).
+**Firefox:** install **[TileMark from Firefox Add-ons](https://addons.mozilla.org/firefox/addon/tilemark/)** and press **Add to Firefox**. Firefox lists what the extension sends: your API key and the pages you save, both only to your own TileMark (see [Extension privacy](extension-privacy.md)). Firefox keeps it up to date by itself.
 
-**From the zip** (Edge, Chrome, Brave, Vivaldi, or to try a version before it's in the store): download `tilemark-extension-<version>.zip` (not the `-firefox` one) from the [releases on GitHub](https://github.com/sevagjb/TileMark/releases) and unzip it. Open the extensions page (`edge://extensions` in Edge, `chrome://extensions` in Chrome, `brave://extensions` in Brave, `vivaldi:extensions` in Vivaldi), turn on **Developer mode**, press **Load unpacked** and choose the unzipped folder.
+**From the zip** (to try a version before it's in the store): for Edge, Chrome, Brave or Vivaldi, download `tilemark-extension-<version>.zip` (not the `-firefox` one) from the [releases on GitHub](https://github.com/sevagjb/TileMark/releases) and unzip it. Open the extensions page (`edge://extensions` in Edge, `chrome://extensions` in Chrome, `brave://extensions` in Brave, `vivaldi:extensions` in Vivaldi), turn on **Developer mode**, press **Load unpacked** and choose the unzipped folder. A browser doesn't update an extension loaded this way, so load the new zip again after a new release. For Firefox, download the `-firefox.zip`, open `about:debugging#/runtime/this-firefox`, press **Load Temporary Add-on…** and choose the zip; it stays until Firefox restarts.
 
 ## Connect it to your TileMark
 
@@ -44,6 +44,8 @@ The settings page opens by itself after installing. Later you find it with **⚙
 - **Already saved?** TileMark never keeps the same page twice. The window then says which group it is in. If the address only *looks* the same (another tracking code, `http` instead of `https`), **Save anyway** keeps both.
 
 The extension's settings show the shortcut your browser uses: **Alt+Shift+S** in Edge and Chrome, **Ctrl+Shift+L** in Firefox (where Alt+S opens the History menu). To change the keyboard shortcut, use **Change it** in the extension's settings (or open `edge://extensions/shortcuts`, or `chrome://extensions/shortcuts` in Chrome). In Firefox, **Change it** opens **Manage Extension Shortcuts** in `about:addons`.
+
+> **Bitwarden in Firefox?** Bitwarden uses **Ctrl+Shift+L** for autofill as well. Give one of the two another shortcut in **Manage Extension Shortcuts** (`about:addons` → ⚙ → **Manage Extension Shortcuts**).
 
 ## Settings
 

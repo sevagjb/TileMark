@@ -1,13 +1,13 @@
 # Save from anywhere
 
-You don't have to open TileMark to save a link. There are three ways to send a page to it from wherever you are, plus the [browser extension](browser-extension.md) for Edge ([get it from Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/tilemark/eaffnfpceclklbengpeihgembfgjbghi)).
+You don't have to open TileMark to save a link. There are three ways to send a page to it from wherever you are, plus the [browser extension](browser-extension.md) for Edge, Chrome and Firefox. On a computer, the extension is the easiest way: get it from [Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/tilemark/eaffnfpceclklbengpeihgembfgjbghi), the Chrome Web Store or [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/tilemark/).
 
 | Way | Best for | Needs |
 | --- | --- | --- |
 | [Browser button](#browser-button) | Your computer | Being signed in to TileMark in that browser |
 | [Phone app](#phone) | Android, from any app's Share menu | TileMark on an HTTPS address |
 | [API key](#api-key) | Scripts, iPhone Shortcuts, automations | An API key from Your account |
-| [Browser extension](browser-extension.md) | Edge: toolbar button, right-click menu, shortcut | An API key |
+| [Browser extension](browser-extension.md) | Edge, Chrome and Firefox: toolbar button, right-click menu, shortcut | An API key |
 
 All three are found in **👤 Your account → Save from anywhere**. Links saved this way show up in an open TileMark tab as soon as you switch back to it.
 
@@ -21,6 +21,8 @@ All three are found in **👤 Your account → Save from anywhere**. Links saved
 4. Pick a **group**, add a **note** if you like, and press **Save**.
 
 It works in Edge, Chrome, Firefox, Brave and Safari. If the small window asks you to sign in, sign in once in that browser.
+
+> In Edge, Chrome and Firefox, the [browser extension](browser-extension.md) is the better choice: it doesn't need you to be signed in to TileMark, and adds a right-click menu and a keyboard shortcut. The browser button is handy in Safari and other browsers without the extension.
 
 ## Phone
 

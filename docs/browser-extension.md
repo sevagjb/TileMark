@@ -17,7 +17,7 @@ It works with your **own** TileMark: the extension stores nothing itself and tal
 
 **Microsoft Edge:** install **[TileMark from Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/tilemark/eaffnfpceclklbengpeihgembfgjbghi)** and press **Get**. Edge keeps it up to date by itself.
 
-**Chrome, Brave, Vivaldi and other Chromium browsers:** install **TileMark from the Chrome Web Store** (search for *TileMark*) and press **Add to Chrome**. Brave, Vivaldi and most other Chromium browsers install from the Chrome Web Store too. The browser keeps it up to date by itself.
+**Chrome, Brave, Vivaldi and other Chromium browsers:** install **[TileMark from the Chrome Web Store](https://chromewebstore.google.com/detail/tilemark/jogjpcplbcpfmncikicpbppmnjfhokgb)** and press **Add to Chrome**. Brave, Vivaldi and most other Chromium browsers install from the Chrome Web Store too. The browser keeps it up to date by itself.
 
 **Firefox:** install **[TileMark from Firefox Add-ons](https://addons.mozilla.org/firefox/addon/tilemark/)** and press **Add to Firefox**. Firefox lists what the extension sends: your API key and the pages you save, both only to your own TileMark (see [Extension privacy](extension-privacy.md)). Firefox keeps it up to date by itself.
 

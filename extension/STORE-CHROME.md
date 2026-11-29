@@ -1,6 +1,6 @@
 # Chrome Web Store: what to fill in
 
-Everything the Chrome Web Store Developer Dashboard asks for, ready to copy. The pictures are in [`store/`](store/); the Edge listing is in [STORE.md](STORE.md). The extension itself is the same for both stores: upload the same zip from `python scripts/build_extension.py` (or from the `ext-v…` release on GitHub).
+Everything the Chrome Web Store Developer Dashboard asks for, ready to copy. **Live** since 26 November 2026: [TileMark on the Chrome Web Store](https://chromewebstore.google.com/detail/tilemark/jogjpcplbcpfmncikicpbppmnjfhokgb). The pictures are in [`store/`](store/); the Edge listing is in [STORE.md](STORE.md). The extension itself is the same for both stores: upload the same zip from `python scripts/build_extension.py` (or from the `ext-v…` release on GitHub).
 
 Tested in Chromium 153: settings and *Save and test*, the toolbar window (title, group, note, Save), and "already saved" for a page that is in TileMark already.
 

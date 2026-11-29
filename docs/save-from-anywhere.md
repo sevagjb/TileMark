@@ -1,6 +1,6 @@
 # Save from anywhere
 
-You don't have to open TileMark to save a link. There are three ways to send a page to it from wherever you are, plus the [browser extension](browser-extension.md) for Edge, Chrome and Firefox. On a computer, the extension is the easiest way: get it from [Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/tilemark/eaffnfpceclklbengpeihgembfgjbghi), the Chrome Web Store or [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/tilemark/).
+You don't have to open TileMark to save a link. There are three ways to send a page to it from wherever you are, plus the [browser extension](browser-extension.md) for Edge, Chrome and Firefox. On a computer, the extension is the easiest way: get it from [Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/tilemark/eaffnfpceclklbengpeihgembfgjbghi), the [Chrome Web Store](https://chromewebstore.google.com/detail/tilemark/jogjpcplbcpfmncikicpbppmnjfhokgb) or [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/tilemark/).
 
 | Way | Best for | Needs |
 | --- | --- | --- |

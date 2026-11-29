@@ -108,7 +108,7 @@ Lists every browser signed in to your account: browser and system, address, when
 
 | Part | What it does |
 | --- | --- |
-| **🔖 Save to TileMark** | A button to **drag** to your browser's favorites bar. Click it on any page to save that page. |
+| **🔖 Save to TileMark** | A button to **drag** to your browser's favorites bar. Click it on any page to save that page. In Edge, Chrome and Firefox the [browser extension](browser-extension.md) does this better. |
 | **Phone** | How to install TileMark as an app on your phone (needs HTTPS). |
 | **API keys** | Your keys for the browser extension, Shortcuts and scripts, one per device or app: name, first characters, last used, made. |
 | **Rename** | Changes a key's name; the key itself stays the same. |

@@ -883,5 +883,10 @@
   "Choose a group": "اختر مجموعة",
   "Jump to a group": "الانتقال إلى مجموعة",
   "Tap + to add a link, or use Import to bring in your bookmarks all at once.": "اضغط + لإضافة رابط، أو استخدم الاستيراد لجلب كل إشاراتك المرجعية دفعة واحدة.",
-  "This group is empty. Tap + to add a link.": "هذه المجموعة فارغة. اضغط + لإضافة رابط."
+  "This group is empty. Tap + to add a link.": "هذه المجموعة فارغة. اضغط + لإضافة رابط.",
+  "Tile size for this group": "حجم البطاقات لهذه المجموعة",
+  "Back to the default size": "العودة إلى الحجم الافتراضي",
+  "A group can also have its own tile size: use the XS, S, M and L buttons in the group's header. Click the lit size again to go back to the size above. Group sizes are kept on this device only.": "يمكن أن يكون للمجموعة أيضًا حجم مربعات خاص بها: استخدم الأزرار XS وS وM وL في رأس المجموعة. انقر على الحجم المميَّز مرة أخرى للعودة إلى الحجم أعلاه. تُحفَظ أحجام المجموعات على هذا الجهاز فقط.",
+  "Reset group sizes on this device": "إعادة تعيين أحجام المجموعات على هذا الجهاز",
+  "Every group follows the tile size again on this device.": "تتبع كل المجموعات حجم البطاقات مرة أخرى على هذا الجهاز."
 }

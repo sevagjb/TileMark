@@ -51,13 +51,14 @@ More in [Links and groups](links-and-groups.md#two-layouts).
 
 | Option | What it does |
 | --- | --- |
-| **Tile size** | **Extra small**, **Small**, **Medium** or **Large**. Extra small is for long lists: in the **Side panel** layout a slim list with one link per line (the site's icon, the title, and the address on the right), in **Sections** a dense grid of small tiles with only the icon and the title. On a phone, and in the Sections grid, its only card button is **✎**, whose window has favourite, group and delete. **Remembered on each device**, so your phone and your computer can each have their own size. A new device starts with the size you chose last. |
+| **Tile size** | **Extra small**, **Small**, **Medium** or **Large**. Extra small is for long lists: in the **Side panel** layout a slim list with one link per line (the site's icon, the title, and the address on the right), in **Sections** a dense grid of small tiles with only the icon and the title. On a phone, and in the Sections grid, its only card button is **✎**, whose window has favourite, group and delete. **Remembered on each device**, so your phone and your computer can each have their own size. A new device starts with the size you chose last. A group can have its own size, set with the **XS S M L** buttons in its header; see [A tile size for one group](links-and-groups.md#a-tile-size-for-one-group). |
+| **Reset group sizes on this device** | Every group follows the tile size above again, on this device. Only active when a group has a size of its own. |
 | **Clicking a link opens it** | **In a new tab** (the default) or **In this tab**. |
 | **Full width** | Use the whole width of the screen instead of a centred page of at most 1500 pixels. No effect on phones. **Remembered on each device.** |
 | **Compact** | Less space around groups, cards and rows; the text keeps its size. **Remembered on each device.** |
 | **New links go to** | The group that new links go to when you aren't looking at a group. **No group** leaves them ungrouped. |
 
-The style, mode, layout and the other choices are saved with your account, so they follow you to every device. The sign-in page and the **Save to TileMark** window use the style and mode last used on that device, so they don't switch colours when you sign in. The tile size, Full width and Compact are kept per device, because a big screen and a phone usually want different ones.
+The style, mode, layout and the other choices are saved with your account, so they follow you to every device. The sign-in page and the **Save to TileMark** window use the style and mode last used on that device, so they don't switch colours when you sign in. The tile size, the group sizes, Full width and Compact are kept per device, because a big screen and a phone usually want different ones.
 
 The card also lists the main keyboard shortcuts; all of them are in [Links and groups](links-and-groups.md#keyboard-shortcuts).
 

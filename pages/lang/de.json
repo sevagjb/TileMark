@@ -610,5 +610,10 @@
   "Choose a group": "Gruppe wählen",
   "Jump to a group": "Zu einer Gruppe springen",
   "Tap + to add a link, or use Import to bring in your bookmarks all at once.": "Tippe auf +, um einen Link hinzuzufügen, oder hole mit „Importieren“ alle deine Lesezeichen auf einmal herein.",
-  "This group is empty. Tap + to add a link.": "Diese Gruppe ist leer. Tippe auf +, um einen Link hinzuzufügen."
+  "This group is empty. Tap + to add a link.": "Diese Gruppe ist leer. Tippe auf +, um einen Link hinzuzufügen.",
+  "Tile size for this group": "Kachelgröße für diese Gruppe",
+  "Back to the default size": "Zurück zur Standardgröße",
+  "A group can also have its own tile size: use the XS, S, M and L buttons in the group's header. Click the lit size again to go back to the size above. Group sizes are kept on this device only.": "Eine Gruppe kann auch eine eigene Kachelgröße haben: Nutze die Schaltflächen XS, S, M und L im Kopf der Gruppe. Klicke erneut auf die hervorgehobene Größe, um zur Größe oben zurückzukehren. Gruppengrößen werden nur auf diesem Gerät gespeichert.",
+  "Reset group sizes on this device": "Gruppengrößen auf diesem Gerät zurücksetzen",
+  "Every group follows the tile size again on this device.": "Jede Gruppe folgt auf diesem Gerät wieder der Kachelgröße."
 }

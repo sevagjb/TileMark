@@ -21,6 +21,9 @@ What is planned next, and what each release brought. Changes per version in deta
 
 ## Done
 
+### 2.13.0
+- [x] A tile size per group: XS, S, M and L in the group's header, one click, kept on each device.
+
 ### Browser extension in the stores
 - [x] Live on [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/tilemark/eaffnfpceclklbengpeihgembfgjbghi) (22 November 2026), the [Chrome Web Store](https://chromewebstore.google.com/detail/tilemark/jogjpcplbcpfmncikicpbppmnjfhokgb) (26 November 2026) and [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/tilemark/) (29 November 2026); the guide and README recommend it over the drag-to-bar browser button in those browsers.
 

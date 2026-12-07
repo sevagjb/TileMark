@@ -610,5 +610,10 @@
   "Choose a group": "Kies een groep",
   "Jump to a group": "Naar een groep springen",
   "Tap + to add a link, or use Import to bring in your bookmarks all at once.": "Tik op + om een link toe te voegen, of gebruik Importeren om al je bladwijzers in één keer binnen te halen.",
-  "This group is empty. Tap + to add a link.": "Deze groep is leeg. Tik op + om een link toe te voegen."
+  "This group is empty. Tap + to add a link.": "Deze groep is leeg. Tik op + om een link toe te voegen.",
+  "Tile size for this group": "Tegelgrootte voor deze groep",
+  "Back to the default size": "Terug naar de standaardgrootte",
+  "A group can also have its own tile size: use the XS, S, M and L buttons in the group's header. Click the lit size again to go back to the size above. Group sizes are kept on this device only.": "Een groep kan ook een eigen tegelgrootte hebben: gebruik de knoppen XS, S, M en L in de kop van de groep. Klik nog eens op de opgelichte grootte om terug te gaan naar de grootte hierboven. Groepsgroottes worden alleen op dit apparaat bewaard.",
+  "Reset group sizes on this device": "Groepsgroottes op dit apparaat herstellen",
+  "Every group follows the tile size again on this device.": "Elke groep volgt op dit apparaat weer de tegelgrootte."
 }

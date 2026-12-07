@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.13.0
+
+Give a group its own tile size. Nothing needs to be done after updating; every group keeps the size it has until you change it.
+
+### New
+- **A tile size per group.** Point at a group's header and four buttons appear: **XS**, **S**, **M** and **L**. One click changes that group only; the other groups keep the tile size from **👤 Your account**. Click the lit size again to go back to the default. Works in both layouts: in **Sections** in each group's header, in **Side panel** next to the open group's name. On phones and tablets a small size button in the header opens the four buttons. A group with its own size keeps that size lit, so you can see which groups differ.
+- **Kept on this device only**, like the tile size: nothing is saved on the server, in backups or in shared groups. A group someone shared with you can have its own size on your device without the owner seeing it. Each account on the same browser has its own group sizes.
+- **Reset group sizes on this device** in **👤 Your account → Cards and tile size** puts every group back on the default in one click.
+
+### Documentation
+- New section [A tile size for one group](https://sevagjb.github.io/TileMark/links-and-groups.html#a-tile-size-for-one-group) in the guide, and the Cards and tile size table in the settings page.
+
 ## 2.12.1
 
 Small fixes after 2.12.0. Nothing needs to be done after updating.

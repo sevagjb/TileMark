@@ -79,7 +79,7 @@
 **Pleasant to use**
 - Two layouts: side panel or large picture sections, with a calm start screen
 - Two styles, Classic and Workshop, each light, dark or following your device
-- Four tile sizes, Full width and Compact, remembered per device
+- Four tile sizes, Full width and Compact, remembered per device, and a group can have its own tile size
 - English, Dutch, German, French, Spanish and Arabic (right to left)
 - Made for phones too: a groups sheet and a round + button; installs as an app over HTTPS
 - [Keyboard shortcuts](docs/links-and-groups.md#keyboard-shortcuts): `/` search, `n` add, `Esc` close or go back

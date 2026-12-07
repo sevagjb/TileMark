@@ -610,5 +610,10 @@
   "Choose a group": "Choisir un groupe",
   "Jump to a group": "Aller à un groupe",
   "Tap + to add a link, or use Import to bring in your bookmarks all at once.": "Touchez + pour ajouter un lien, ou utilisez Importer pour ajouter tous vos favoris d'un coup.",
-  "This group is empty. Tap + to add a link.": "Ce groupe est vide. Touchez + pour ajouter un lien."
+  "This group is empty. Tap + to add a link.": "Ce groupe est vide. Touchez + pour ajouter un lien.",
+  "Tile size for this group": "Taille des tuiles pour ce groupe",
+  "Back to the default size": "Revenir à la taille par défaut",
+  "A group can also have its own tile size: use the XS, S, M and L buttons in the group's header. Click the lit size again to go back to the size above. Group sizes are kept on this device only.": "Un groupe peut aussi avoir sa propre taille de tuiles : utilisez les boutons XS, S, M et L dans l'en-tête du groupe. Cliquez à nouveau sur la taille en surbrillance pour revenir à la taille ci-dessus. Les tailles des groupes sont conservées sur cet appareil uniquement.",
+  "Reset group sizes on this device": "Réinitialiser les tailles des groupes sur cet appareil",
+  "Every group follows the tile size again on this device.": "Chaque groupe suit à nouveau la taille des tuiles sur cet appareil."
 }

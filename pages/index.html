@@ -78,8 +78,8 @@ main { max-width: 1500px; margin: 0 auto; padding: 18px 20px 60px; }
 .tools .spacer { flex: 1; }
 .tools .btn .ico { display: none; }  /* Open all, Collapse all, Expand all: icons on phones, words on wider screens */
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--card, 230px), 1fr)); gap: 16px; }
-body.thumb-s { --card: 170px; } body.thumb-l { --card: 320px; }
-body.thumb-s .list .thumb { flex-basis: 96px; } body.thumb-l .list .thumb { flex-basis: 220px; }
+body .thumb-s { --card: 170px; } body .thumb-l { --card: 320px; }
+body .list.thumb-s .thumb { flex-basis: 96px; } body .list.thumb-l .thumb { flex-basis: 220px; }
 .card { position: relative; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line);
         border-radius: 12px; overflow: hidden; text-decoration: none; color: inherit; box-shadow: var(--shadow);
         transition: transform .12s ease, border-color .12s ease; }
@@ -113,7 +113,7 @@ body.thumb-s .list .thumb { flex-basis: 96px; } body.thumb-l .list .thumb { flex
 .sec-head .dot { width: 11px; height: 11px; border-radius: 50%; background: var(--c); }
 .sec-head .sec-name { font-weight: 650; font-size: 16px; }
 .sec-head .n { color: var(--muted); font-size: 13px; }
-.sec-head .open { margin-inline-start: auto; border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 13px; padding: 2px 6px; border-radius: 6px; }
+.sec-head .open { white-space: nowrap; margin-inline-start: auto; border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 13px; padding: 2px 6px; border-radius: 6px; }
 .sec-head .open:hover { color: var(--text); background: color-mix(in srgb, var(--c) 16%, transparent); }
 .section.collapsed .chev { transform: rotate(-90deg); }
 .section.collapsed .grid { display: none; }
@@ -214,9 +214,29 @@ body.compact .body { padding: 7px 10px 9px; }
 body.compact .list .body { padding-block: 5px; }
 @media (hover: none) and (max-width: 760px) { body.compact .list .body { padding-top: 6px; padding-bottom: 46px; } }  /* phones: room for the card buttons under the text */
 body.compact .section:not(.collapsed) .sec-head { margin-bottom: 8px; }
-body.compact.thumb-xs .list, body.compact.thumb-xs .grid { gap: 3px; }
-body.compact.thumb-xs .list .card { min-height: 32px; }
-body.compact.thumb-xs .grid .card { min-height: 36px; }
+body.compact .list.thumb-xs, body.compact .grid.thumb-xs { gap: 3px; }
+body.compact .list.thumb-xs .card { min-height: 32px; }
+body.compact .grid.thumb-xs .card { min-height: 36px; }
+/* a group's own tile size: XS S M L in its header (this device only). Shown while the header is
+   pointed at; a size the group has of its own stays lit. Touch screens: one button opens them. */
+.gs { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+.sec-head .gs { margin-inline-start: auto; } .sec-head .gs + .open { margin-inline-start: 0; }
+.gs-row { display: inline-flex; gap: 2px; }
+.gs-b, .gs-t { border: 1px solid transparent; background: none; color: var(--muted); cursor: pointer; font: inherit; font-size: 11.5px; font-weight: 600;
+  min-width: 26px; height: 24px; padding: 0 5px; border-radius: 6px; opacity: 0; transition: opacity .12s; }
+.gs-b:hover, .gs-t:hover { color: var(--text); background: color-mix(in srgb, var(--c, var(--accent)) 16%, transparent); }
+.gs-b:focus-visible, .gs-t:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; opacity: 1; }
+.gs-b.inh { border-color: var(--line); color: var(--text); }
+.gs-b.on { background: var(--c, var(--accent)); border-color: var(--c, var(--accent)); color: #fff; }
+.sec-head:hover .gs-b, .tools:hover .gs-b, .gs:focus-within .gs-b, .gs.set .gs-b.on { opacity: 1; }
+.gs-t { display: none; }
+.lay-sections #gsize, .at-home #gsize { display: none; }
+@media (hover: none) {
+  .gs-t { display: inline-block; opacity: 1; border-color: var(--line); }
+  .gs.set .gs-t { background: var(--c, var(--accent)); border-color: var(--c, var(--accent)); color: #fff; }
+  .gs-row { display: none; } .gs.open .gs-row { display: inline-flex; } .gs.open .gs-t { display: none; }
+  .gs-b { opacity: 1; height: 30px; min-width: 32px; }
+}
 /* slim scrollbars in the style's colours, instead of the system's wide ones with arrows */
 html, .side, .dbody, dialog, .sheet-list { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--muted) 45%, transparent) transparent; }
 .sec-head .edit { border: 0; background: none; cursor: pointer; color: var(--muted); padding: 0 4px; opacity: 0; }
@@ -401,44 +421,44 @@ body:has(dialog[open]) .fab, .selecting .fab { display: none !important; }
 
 /* Extra small. Sections layout: a dense grid of small tiles. Side panel layout: a slim list,
    one link per row: favicon, title, and the address (and group, in mixed lists) on the right. */
-body.thumb-xs .card { flex-direction: row; align-items: center; gap: 9px; border-radius: 9px; }
-body.thumb-xs .card:hover { transform: none; }
-body.thumb-xs .thumb, body.thumb-xs .list .thumb { flex: 0 0 22px; width: 22px; height: 22px; aspect-ratio: auto; border: 0; border-radius: 6px; }
-body.thumb-xs .thumb img.icon, body.thumb-xs .list .thumb img.icon { width: 22px; height: 22px; border-radius: 5px; }
-body.thumb-xs .thumb .letter, body.thumb-xs .list .thumb .letter { font-size: 12px; }
-body.thumb-xs .thumb .spin { width: 14px; height: 14px; border-width: 2px; }
-body.thumb-xs .title { -webkit-line-clamp: 1; font-size: 13.5px; font-weight: 550; }
-body.thumb-xs .note, body.thumb-xs .desc { display: none; }
-body.thumb-xs .tick { top: 50%; transform: translateY(-50%); inset-inline-start: 7px; }
-body.thumb-xs .actions button { width: 28px; height: 28px; background: transparent; color: var(--muted); }
-body.thumb-xs .actions button:hover { background: var(--line); color: var(--text); }
-body.thumb-xs .actions button.on { color: #f5b83d; }
+body .thumb-xs .card { flex-direction: row; align-items: center; gap: 9px; border-radius: 9px; }
+body .thumb-xs .card:hover { transform: none; }
+body .thumb-xs .thumb, body .list.thumb-xs .thumb { flex: 0 0 22px; width: 22px; height: 22px; aspect-ratio: auto; border: 0; border-radius: 6px; }
+body .thumb-xs .thumb img.icon, body .list.thumb-xs .thumb img.icon { width: 22px; height: 22px; border-radius: 5px; }
+body .thumb-xs .thumb .letter, body .list.thumb-xs .thumb .letter { font-size: 12px; }
+body .thumb-xs .thumb .spin { width: 14px; height: 14px; border-width: 2px; }
+body .thumb-xs .title { -webkit-line-clamp: 1; font-size: 13.5px; font-weight: 550; }
+body .thumb-xs .note, body .thumb-xs .desc { display: none; }
+body .thumb-xs .tick { top: 50%; transform: translateY(-50%); inset-inline-start: 7px; }
+body .thumb-xs .actions button { width: 28px; height: 28px; background: transparent; color: var(--muted); }
+body .thumb-xs .actions button:hover { background: var(--line); color: var(--text); }
+body .thumb-xs .actions button.on { color: #f5b83d; }
 /* the grid (Sections) */
-body.thumb-xs .grid { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px; }
-body.thumb-xs .grid .card { min-height: 42px; padding: 0 6px 0 10px; box-shadow: none; }
-body.thumb-xs .grid .body { flex: 1; min-width: 0; padding: 0; }
-body.thumb-xs .grid .meta { display: none; }
-body.thumb-xs .grid .actions { position: static; opacity: 0; flex: none; }
-body.thumb-xs .grid .card:hover .actions, body.thumb-xs .grid .card:focus-within .actions { opacity: 1; }
-body.thumb-xs .grid .actions button:not(.ed) { display: none; }
+body .grid.thumb-xs { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px; }
+body .grid.thumb-xs .card { min-height: 42px; padding: 0 6px 0 10px; box-shadow: none; }
+body .grid.thumb-xs .body { flex: 1; min-width: 0; padding: 0; }
+body .grid.thumb-xs .meta { display: none; }
+body .grid.thumb-xs .actions { position: static; opacity: 0; flex: none; }
+body .grid.thumb-xs .card:hover .actions, body .grid.thumb-xs .card:focus-within .actions { opacity: 1; }
+body .grid.thumb-xs .actions button:not(.ed) { display: none; }
 /* the list (Side panel) */
-body.thumb-xs .list { gap: 6px; }
-body.thumb-xs .list .card { min-height: 38px; padding-block: 0; padding-inline: 10px 12px; }
-body.thumb-xs .list .body { flex: 1; min-width: 0; padding: 0; display: flex; flex-direction: row; align-items: center; gap: 12px; }
-body.thumb-xs .list .title { flex: 1; min-width: 0; }
-body.thumb-xs .list .meta { margin: 0; flex: 0 1 auto; max-width: 48%; justify-content: flex-end; }
-body.thumb-xs .list .meta .tag { margin-inline-start: 6px; max-width: none; }
+body .list.thumb-xs { gap: 6px; }
+body .list.thumb-xs .card { min-height: 38px; padding-block: 0; padding-inline: 10px 12px; }
+body .list.thumb-xs .body { flex: 1; min-width: 0; padding: 0; display: flex; flex-direction: row; align-items: center; gap: 12px; }
+body .list.thumb-xs .title { flex: 1; min-width: 0; }
+body .list.thumb-xs .meta { margin: 0; flex: 0 1 auto; max-width: 48%; justify-content: flex-end; }
+body .list.thumb-xs .meta .tag { margin-inline-start: 6px; max-width: none; }
 /* computer: every button, over the end of the row while it is hovered */
-body.thumb-xs .list .actions { top: 50%; transform: translateY(-50%); inset-inline-end: 6px; gap: 2px; padding-inline-start: 10px;
+body .list.thumb-xs .actions { top: 50%; transform: translateY(-50%); inset-inline-end: 6px; gap: 2px; padding-inline-start: 10px;
   background: linear-gradient(to right, transparent, var(--panel) 10px); }
-[dir=rtl] body.thumb-xs .list .actions { background: linear-gradient(to left, transparent, var(--panel) 10px); }
+[dir=rtl] body .list.thumb-xs .actions { background: linear-gradient(to left, transparent, var(--panel) 10px); }
 /* phone: only ✎, in the row itself */
 @media (hover: none) {
-  body.thumb-xs .list .actions { position: static; transform: none; background: none; padding: 0; flex: none; }
-  body.thumb-xs .list .actions button:not(.ed) { display: none; }
+  body .list.thumb-xs .actions { position: static; transform: none; background: none; padding: 0; flex: none; }
+  body .list.thumb-xs .actions button:not(.ed) { display: none; }
 }
-@media (hover: none) and (max-width: 760px) { body.thumb-xs .list .body { padding: 0; } body.thumb-xs .list .actions { bottom: auto; } }
-@media (max-width: 520px) { body.thumb-xs .list .meta .host { display: none; } }
+@media (hover: none) and (max-width: 760px) { body .list.thumb-xs .body { padding: 0; } body .list.thumb-xs .actions { bottom: auto; } }
+@media (max-width: 520px) { body .list.thumb-xs .meta .host { display: none; } }
 </style>
 </head>
 <body>
@@ -467,7 +487,7 @@ body.thumb-xs .list .actions { top: 50%; transform: translateY(-50%); inset-inli
     <nav class="side" id="side" aria-label="Groups"></nav>
     <section>
       <button class="gbtn" id="groupsBtn" type="button" aria-haspopup="dialog" aria-controls="groupsSheet"><span class="dot"></span><span class="gb-name" id="gbName"></span><span class="gb-n" id="gbN"></span><span class="gb-all" id="gbAll"></span><span class="chev" aria-hidden="true"></span></button>
-      <div class="tools"><span class="ptitle" id="ptitle"></span><span id="count"></span><span class="spacer"></span>
+      <div class="tools"><span class="ptitle" id="ptitle"></span><span id="count"></span><span id="gsize"></span><span class="spacer"></span>
         <span class="bulk"><b id="selCount">0 selected</b>
           <select id="selMove" aria-label="Move selected links to a group"></select>
           <button class="btn" id="selRefresh">Refresh</button>
@@ -620,6 +640,8 @@ body.thumb-xs .list .actions { top: 50%; transform: translateY(-50%); inset-inli
     <label class="check"><input id="setCompact" type="checkbox"> Compact</label>
     <p class="hint">Less space around groups, cards and rows. The text keeps its size.</p>
     <p class="hint">The tile size, Full width and Compact are remembered on each device, so a phone and a computer can each have their own. A new device starts with the size you chose last.</p>
+    <p class="hint">A group can also have its own tile size: use the XS, S, M and L buttons in the group's header. Click the lit size again to go back to the size above. Group sizes are kept on this device only.</p>
+    <button class="btn" type="button" id="resetGroupSizes" style="margin-top:8px">Reset group sizes on this device</button>
     <label for="setOpen">Clicking a link opens it</label><select id="setOpen"><option value="new">In a new tab</option><option value="same">In this tab</option></select>
     <label for="setDefGroup">New links go to</label><select id="setDefGroup"></select>
     <p class="hint">Layout, appearance, the start screen and the other card choices are saved with your account, so all your devices look the same.</p>
@@ -809,6 +831,46 @@ if (!["panel", "sections"].includes(cfg.layout)) cfg.layout = "panel";
 const THUMBS = ["xs", "s", "m", "l"];
 let devThumb = ""; try { devThumb = localStorage.getItem("tm.thumbDevice") || ""; } catch {}
 const thumbNow = () => THUMBS.includes(devThumb) ? devThumb : THUMBS.includes(cfg.thumb) ? cfg.thumb : "m";
+// A group can have its own tile size, set with the XS S M L buttons in its header. Kept on this
+// device only, per account (not on the server, not in backups, not shared with anyone); the
+// other groups follow the tile size above. Keys are group ids, or "none" for Ungrouped.
+let gSizes = null;
+const gsKey = () => "tm.groupSize." + S.me.username;
+function groupSizes() {
+  if (!S.me) return {};
+  if (!gSizes) { try { gSizes = JSON.parse(localStorage.getItem(gsKey()) || "{}") || {}; } catch { gSizes = {}; } }
+  return gSizes;
+}
+const sizeOf = key => { const v = key == null ? "" : groupSizes()[String(key)]; return THUMBS.includes(v) ? v : thumbNow(); };
+function setGroupSize(key, v) {
+  const m = groupSizes(), known = new Set(["none", ...S.groups.map(g => String(g.id)), ...S.shared_groups.map(g => String(g.id))]);
+  if (v) m[key] = v; else delete m[key];
+  for (const k of Object.keys(m)) if (!known.has(k)) delete m[k];  // forget groups that are gone
+  try { Object.keys(m).length ? localStorage.setItem(gsKey(), JSON.stringify(m)) : localStorage.removeItem(gsKey()); } catch {}
+  render();
+}
+const SIZE_SHORT = { xs: "XS", s: "S", m: "M", l: "L" };
+// The size buttons in a group's header. Click a size to give the group that size; click the
+// lit size again to go back to the default. On a computer they show when you point at the
+// header (a group's own size always stays lit); touch screens get one button that opens them.
+function sizePicker(key) {
+  key = String(key);
+  const own = groupSizes()[key], now = sizeOf(key);
+  const w = el("span", { className: "gs" + (own ? " set" : "") });
+  const row = el("span", { className: "gs-row", role: "group" }); row.setAttribute("aria-label", t("Tile size for this group"));
+  for (const s of THUMBS) {
+    const b = el("button", { type: "button", className: "gs-b" + (s === now ? (own ? " on" : " inh") : ""), textContent: SIZE_SHORT[s],
+      title: own === s ? t("Back to the default size") : t(SIZE_NAMES[s]) });
+    b.setAttribute("aria-pressed", String(own === s));
+    b.onclick = e => { e.stopPropagation(); setGroupSize(key, own === s ? "" : s); };
+    row.append(b);
+  }
+  const tg = el("button", { type: "button", className: "gs-t", title: t("Tile size for this group"), textContent: SIZE_SHORT[now] });
+  tg.setAttribute("aria-label", t("Tile size for this group"));
+  tg.onclick = e => { e.stopPropagation(); w.classList.toggle("open"); };
+  w.append(tg, row);
+  return w;
+}
 // Full width and Compact are kept on this device only (not with the account): a big screen
 // and a phone usually want different ones.
 let devWide = false, devCompact = false;
@@ -822,8 +884,8 @@ function statusColor() {
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", statusColor);
 function applySettings() {
   try { localStorage.setItem("tm.settings", JSON.stringify(cfg)); } catch {}
-  document.body.classList.remove("lay-panel", "lay-sections", "thumb-xs", "thumb-s", "thumb-m", "thumb-l");
-  document.body.classList.add("lay-" + cfg.layout, "thumb-" + thumbNow());
+  document.body.classList.remove("lay-panel", "lay-sections");
+  document.body.classList.add("lay-" + cfg.layout);  // the tile size sits on each grid or list (see sizeOf)
   document.body.classList.toggle("wide", devWide);
   document.body.classList.toggle("compact", devCompact);
   const root = document.documentElement;
@@ -1047,7 +1109,7 @@ async function shareLink(l) {
           try { document.execCommand("copy"); } catch {} t.remove(); }
   toast(t("Link copied. Paste it wherever you want to share it."));
 }
-function card(l) {
+function card(l, size = thumbNow()) {
   const g = group(l.group_id);
   const ro = !!l.shared;  // a link in a group someone shared with you: view, copy and your own favourite only
   const a = el("a", { className: "card" + (ro ? " ro" : ""), href: isWeb(l.url) ? l.url : "#", target: cfg.open === "same" ? "_top" : "_blank", rel: "noopener noreferrer", draggable: !ro, title: l.description || l.url });
@@ -1085,7 +1147,7 @@ function card(l) {
   const th = el("div", { className: "thumb" });
   const letter = () => el("span", { className: "letter", textContent: (host(l.url)[0] || "?") });
   // Extra small shows a favicon at most: a page picture can't be made out at that size
-  if (l.thumb && (l.thumb_kind !== "image" || thumbNow() !== "xs")) { const img = el("img", { className: l.thumb_kind === "image" ? "full" : "icon", src: "thumbs/" + l.thumb, alt: "", loading: "lazy", draggable: false });
+  if (l.thumb && (l.thumb_kind !== "image" || size !== "xs")) { const img = el("img", { className: l.thumb_kind === "image" ? "full" : "icon", src: "thumbs/" + l.thumb, alt: "", loading: "lazy", draggable: false });
                  img.onerror = () => img.replaceWith(letter()); th.append(img); }
   else th.append(l.status === "pending" ? el("span", { className: "spin" }) : letter());
   const meta = el("div", { className: "meta" }, el("span", { className: "host", textContent: host(l.url) }));
@@ -1130,6 +1192,7 @@ function section(key, name, color, links, g) {
            b.onclick = e => { e.stopPropagation(); openShared(g); }; head.append(b); }
   else if (g) { const b = el("button", { className: "edit", type: "button", title: t("Edit group"), textContent: "✎" });
            b.onclick = e => { e.stopPropagation(); openGroup(g); }; head.append(b); dragGroup(head, g); }
+  head.append(sizePicker(k));
   const open = el("button", { className: "open", type: "button", textContent: t("Open all"), title: t("Open all links of this group in tabs") });
   open.onclick = e => { e.stopPropagation(); openMany(links); };
   if (links.length) head.append(open);
@@ -1138,7 +1201,8 @@ function section(key, name, color, links, g) {
   head.onclick = toggle;
   head.onkeydown = e => { if (e.target === head && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); toggle(); } };
   if (!(g && g.owner)) makeDrop(head, key);
-  sec.append(head, el("div", { className: "grid" }, ...links.map(card)));
+  const size = sizeOf(k);
+  sec.append(head, el("div", { className: "grid thumb-" + size }, ...links.map(l => card(l, size))));
   return sec;
 }
 function renderSections(list) {
@@ -1148,7 +1212,7 @@ function renderSections(list) {
     if (ls.length || !searching) { secs.push(section(g.id, g.name, g.color, ls, g)); keys.push(String(g.id)); } }
   const un = list.filter(l => l.group_id === null);
   if (un.length) { if (S.groups.length || S.shared_groups.length) { secs.push(section("none", t("Ungrouped"), "#9aa3b2", un)); keys.push("none"); }
-                   else secs.push(el("div", { className: "grid" }, ...un.map(card))); }
+                   else secs.push(el("div", { className: "grid thumb-" + thumbNow() }, ...un.map(l => card(l)))); }
   for (const g of S.shared_groups) { const ls = list.filter(l => l.group_id === g.id);
     if (ls.length || !searching) { secs.push(section(g.id, g.name, g.color, ls, g)); keys.push(String(g.id)); } }
   $("board").replaceChildren(...secs);
@@ -1182,6 +1246,7 @@ function renderHome() {
 }
 function render() {
   renderSelection();
+  $("gsize").replaceChildren();
   showDupCount();
   const home = cfg.layout === "panel" && !filter && !q.trim();
   $("home").hidden = !home; document.body.classList.toggle("at-home", home);
@@ -1203,7 +1268,10 @@ function render() {
   else pt.append(t(SPECIAL[filter] || "All links"));
   const ss = $("sortSel"); ss.hidden = searching || filter === "recent" || filter === "opened"; ss.value = sortMode();
   ss.onchange = () => { sorts[filter] = ss.value; try { localStorage.setItem("tm.sort", JSON.stringify(sorts)); } catch {} savePrefs(); render(); };
-  $("board").replaceChildren(el("div", { className: "list" }, ...list.map(card)));
+  // one group open: its own size, if it has one; search results and the other lists use the default
+  const gkey = searching ? null : g ? String(g.id) : filter === "none" ? "none" : null, size = sizeOf(gkey);
+  $("gsize").replaceChildren(...(gkey ? [sizePicker(gkey)] : []));
+  $("board").replaceChildren(el("div", { className: "list thumb-" + size }, ...list.map(l => card(l, size))));
   $("count").textContent = (list.length === 1 ? t("{n} link", {n: list.length}) : t("{n} links", {n: list.length}));
   $("openAll").hidden = list.length < 2;
   $("refreshAll").hidden = $("selBtn").hidden = !!(g && g.owner);  // nothing to refresh or move in someone else's group
@@ -1612,6 +1680,8 @@ $("accountBtn").onclick = () => {
     devThumb = cfg.thumb = r.value; try { localStorage.setItem("tm.thumbDevice", devThumb); } catch {}
     applySettings(); savePrefs(); render(); sumPrefs(); showSize(); }; }
   showSize();
+  const rgs = $("resetGroupSizes"); rgs.disabled = !Object.keys(groupSizes()).length;
+  rgs.onclick = () => { gSizes = {}; try { localStorage.removeItem(gsKey()); } catch {} rgs.disabled = true; render(); toast(t("Every group follows the tile size again on this device.")); };
   for (const r of document.querySelectorAll('input[name="start"]')) { r.checked = r.value === (cfg.start === "last" ? "last" : "empty");
     r.onchange = () => { cfg.start = r.value; savePrefs(); sumPrefs(); }; }
   const sl = $("setLang");  // the languages come from pages/lang/languages.json

@@ -610,5 +610,10 @@
   "Choose a group": "Elige un grupo",
   "Jump to a group": "Ir a un grupo",
   "Tap + to add a link, or use Import to bring in your bookmarks all at once.": "Toca + para añadir un enlace, o usa Importar para traer todos tus marcadores de una vez.",
-  "This group is empty. Tap + to add a link.": "Este grupo está vacío. Toca + para añadir un enlace."
+  "This group is empty. Tap + to add a link.": "Este grupo está vacío. Toca + para añadir un enlace.",
+  "Tile size for this group": "Tamaño de los mosaicos para este grupo",
+  "Back to the default size": "Volver al tamaño predeterminado",
+  "A group can also have its own tile size: use the XS, S, M and L buttons in the group's header. Click the lit size again to go back to the size above. Group sizes are kept on this device only.": "Un grupo también puede tener su propio tamaño de mosaicos: usa los botones XS, S, M y L en el encabezado del grupo. Vuelve a hacer clic en el tamaño resaltado para volver al tamaño de arriba. Los tamaños de los grupos se guardan solo en este dispositivo.",
+  "Reset group sizes on this device": "Restablecer los tamaños de los grupos en este dispositivo",
+  "Every group follows the tile size again on this device.": "Todos los grupos vuelven a seguir el tamaño de los mosaicos en este dispositivo."
 }

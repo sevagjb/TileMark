@@ -148,6 +148,18 @@ When TileMark opens, no group is open yet: you see the TileMark logo, a short hi
 
 **👤 Your account → Cards and tile size → Tile size** has four steps: **Extra small**, **Small**, **Medium** and **Large**. **Extra small** is handy for long lists. In the **Side panel** layout it is a slim list, one link per line, with the site's icon, the title and the address on the right (and the group, in lists like All links); hover over a line for its buttons. In **Sections** it is a dense grid of small tiles with only the icon and the title. On a phone, and in that grid, the only card button is **✎**, which opens the link's window with favourite, group and delete. Each device remembers its own size, so your phone can show Extra small while your computer shows Medium.
 
+### A tile size for one group
+
+A group can have its own tile size, so you can show your daily apps as **Large** tiles and a long list of documentation as **Extra small** rows, while every other group keeps the size above.
+
+- **On a computer:** point at the group's header (in **Sections**) or the row with the group's name above its links (in **Side panel**). Four buttons appear: **XS**, **S**, **M** and **L**. Click one and the group changes at once. The size the group currently follows has a thin outline.
+- **On a phone or tablet:** tap the small size button in the group's header to show the four buttons, then tap a size.
+- **Back to the default:** click the lit size again. The group then follows the tile size in **👤 Your account** again.
+- A group with its own size keeps its size lit in the header, so you can see which groups differ. Changing the tile size in **👤 Your account** changes only the groups that have no size of their own.
+- **Reset group sizes on this device** in **👤 Your account → Cards and tile size** puts every group back on the default in one click.
+
+Group sizes are kept **on this device only**, like the tile size itself: they are not saved on the server, not in backups, and not shared with anyone. A group someone shared with you can have its own size on your device too; the owner doesn't see it. Lists such as **All links**, **Favourites** and search results always use the default size.
+
 ## Ordering and sorting
 
 - **Your own order:** drag a card inside its group to move it. This works inside a group, not in mixed lists like All links or search results.

@@ -133,6 +133,7 @@ def init_db():
     if not (schema and int(schema["value"]) >= SCHEMA):
         _upgrade_v1()
         _migrate_v2()
+    _migrate_subgroups()
     with db() as c:  # columns and tables added after 1.1.0 (plain additions, no rebuild)
         ucols = [r["name"] for r in c.execute("PRAGMA table_info(users)")]
         for col, ddl in (("ha_user", "TEXT NOT NULL DEFAULT ''"), ("totp_secret", "TEXT NOT NULL DEFAULT ''"),
@@ -338,6 +339,49 @@ def _migrate_v2():
         con.close()
 
 
+def _migrate_subgroups():
+    """2.14: a group can lie inside another one (parent_id, one level deep), and its name
+    only has to be unique within that group. The old table had UNIQUE (user_id, name),
+    which SQLite cannot change in place, so the table is rebuilt in one transaction: a
+    failure leaves the database exactly as it was. Group ids stay the same."""
+    con = sqlite3.connect(DB_PATH, timeout=30, isolation_level=None)
+    con.row_factory = sqlite3.Row
+    con.execute("PRAGMA foreign_keys = OFF")  # only effective outside a transaction
+    try:
+        con.execute("BEGIN IMMEDIATE")
+        if "parent_id" in [r["name"] for r in con.execute("PRAGMA table_info(groups)")]:
+            con.execute("ROLLBACK")
+            return
+        last = con.execute("SELECT seq FROM sqlite_sequence WHERE name='groups'").fetchone()
+        con.execute("""CREATE TABLE groups_v3 (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+            parent_id INTEGER REFERENCES groups(id) ON DELETE CASCADE,
+            name TEXT NOT NULL COLLATE NOCASE,
+            color TEXT NOT NULL,
+            position INTEGER NOT NULL DEFAULT 0)""")
+        con.execute("INSERT INTO groups_v3 (id, user_id, name, color, position) "
+                    "SELECT id, user_id, name, color, position FROM groups")
+        con.execute("DROP TABLE groups")
+        con.execute("ALTER TABLE groups_v3 RENAME TO groups")
+        if last:  # a deleted group's number is never used again
+            con.execute("DELETE FROM sqlite_sequence WHERE name='groups'")
+            con.execute("INSERT INTO sqlite_sequence (name, seq) VALUES ('groups', ?)", (last["seq"],))
+        con.execute("CREATE INDEX IF NOT EXISTS groups_user ON groups(user_id, position)")
+        con.execute("CREATE INDEX IF NOT EXISTS groups_parent ON groups(parent_id)")
+        con.execute("CREATE UNIQUE INDEX IF NOT EXISTS groups_name ON groups(user_id, COALESCE(parent_id, 0), name)")
+        bad = con.execute("PRAGMA foreign_key_check").fetchall()
+        if bad:
+            raise RuntimeError(f"database check failed after upgrade: {[tuple(b) for b in bad][:5]}")
+        con.execute("COMMIT")
+    except BaseException:
+        if con.in_transaction:
+            con.execute("ROLLBACK")
+        raise
+    finally:
+        con.close()
+
+
 def _is_local(hostish):
     """Bare LAN addresses (192.168.x.x, localhost, nas.local) default to http."""
     h = re.split(r"[/:?#]", hostish, maxsplit=1)[0].lower()
@@ -443,27 +487,53 @@ def own_group(c, uid, gid):
     return gid if c.execute("SELECT 1 FROM groups WHERE id=? AND user_id=?", (gid, uid)).fetchone() else None
 
 
+# Subgroups (2.14). A group can lie inside another group, one level deep: a group with
+# parent_id set is a subgroup, and only a group without one can be a parent. A subgroup
+# with an empty colour follows its group (the page draws it in a shade of that colour).
+# PATH_SEP joins the two names wherever a group is named in one line of text.
+PATH_SEP = " \u203a "
+GROUP_PATH = f"(COALESCE(p.name || '{PATH_SEP}', '') || g.name)"  # g = groups, p = its parent (LEFT JOIN)
+
+
+def main_group(c, uid, gid):
+    """The group id if it is this user's own group and not a subgroup, else None."""
+    gid = own_group(c, uid, gid)
+    if gid is None or c.execute("SELECT parent_id FROM groups WHERE id=?", (gid,)).fetchone()["parent_id"]:
+        return None
+    return gid
+
+
+def find_group(c, uid, name, parent=None):
+    """The id of this user's group with that name, among the main groups or inside one group."""
+    row = c.execute("SELECT id FROM groups WHERE user_id=? AND COALESCE(parent_id, 0)=? AND name=?",
+                    (uid, parent or 0, (name or "").strip()[:60])).fetchone()
+    return row["id"] if row else None
+
+
+def free_group_name(c, uid, name, skip=0):
+    """The name, or "name 2", "name 3"… when a main group already has it."""
+    new, n = name, 1
+    while c.execute("SELECT 1 FROM groups WHERE user_id=? AND parent_id IS NULL AND name=? AND id != ?",
+                    (uid, new, skip)).fetchone():
+        n += 1
+        new = f"{name[:56]} {n}"
+    return new
+
+
 # Shared groups (2.9). Every change to a group or a link still goes through own_group,
 # own_link and _own_ids, which only ever match the user's own rows: someone a group is
 # shared with can look, open, copy, mark a favourite for themselves and leave - nothing
 # else. The functions below are the only ways a user reaches another user's links.
+# Only a main group is ever shared; its subgroups go with it, so every lookup goes from
+# a link's group to the group it lies in (SHARE_OF) and never needs a share of its own.
+SHARE_OF = "JOIN group_shares s ON s.group_id = COALESCE(g.parent_id, g.id) "
 SHARED_LINK_COLS = ("id", "url", "title", "description", "thumb", "thumb_kind", "group_id", "status",
                     "created_at", "position", "note", "broken", "checked_at", "ukey", "final_key")
 
 
-def shared_group(c, uid, gid):
-    """The group id if it is someone else's group shared with this user, else None."""
-    try:
-        gid = int(gid)
-    except (TypeError, ValueError):
-        return None
-    return gid if c.execute("SELECT 1 FROM group_shares WHERE group_id=? AND user_id=?", (gid, uid)).fetchone() else None
-
-
 def shared_link(c, uid, link_id):
     """The link if it lies in a group shared with this user, else None."""
-    return c.execute("SELECT l.* FROM links l JOIN group_shares s ON s.group_id = l.group_id "
-                     "JOIN groups g ON g.id = l.group_id AND g.user_id = l.user_id "
+    return c.execute("SELECT l.* FROM links l JOIN groups g ON g.id = l.group_id AND g.user_id = l.user_id " + SHARE_OF +
                      "WHERE l.id=? AND s.user_id=? AND l.user_id != ?", (link_id, uid, uid)).fetchone()
 
 
@@ -476,35 +546,53 @@ def visible_link(c, uid, link_id):
 def shared_with_me(c, uid):
     """(groups, links) shared with this user, with their own favourites and opened times."""
     groups = [dict(r) for r in c.execute(
-        "SELECT g.id, g.name, g.color, u.username AS owner, s.position AS share_position, s.created_at AS shared_at "
-        "FROM group_shares s JOIN groups g ON g.id = s.group_id JOIN users u ON u.id = g.user_id "
-        "WHERE s.user_id=? AND g.user_id != ? ORDER BY s.position, g.name COLLATE NOCASE, g.id", (uid, uid))]
+        "SELECT g.id, g.parent_id, g.name, g.color, u.username AS owner, s.position AS share_position, s.created_at AS shared_at "
+        "FROM groups g " + SHARE_OF + "JOIN users u ON u.id = g.user_id LEFT JOIN groups p ON p.id = g.parent_id "
+        "WHERE s.user_id=? AND g.user_id != ? ORDER BY s.position, COALESCE(p.name, g.name) COLLATE NOCASE, s.group_id, "
+        "g.parent_id IS NOT NULL, g.position, g.id", (uid, uid))]
     cols = ", ".join("l." + k for k in SHARED_LINK_COLS)
     links = [dict(r) | {"shared": 1} for r in c.execute(
         f"SELECT {cols}, COALESCE(m.pinned, 0) AS pinned, COALESCE(m.opened_at, 0) AS opened_at "
-        "FROM links l JOIN group_shares s ON s.group_id = l.group_id AND s.user_id = ? "
-        "JOIN groups g ON g.id = l.group_id AND g.user_id = l.user_id AND g.user_id != ? "
+        "FROM links l JOIN groups g ON g.id = l.group_id AND g.user_id = l.user_id " + SHARE_OF + "AND s.user_id = ? AND g.user_id != ? "
         "LEFT JOIN link_marks m ON m.link_id = l.id AND m.user_id = ? "
         "ORDER BY l.position, l.id DESC", (uid, uid, uid))]
     return groups, links
 
 
 def end_share(c, gid, uid):
-    """Stop sharing group gid with user uid, and drop that user's marks on its links."""
-    c.execute("DELETE FROM link_marks WHERE user_id=? AND link_id IN (SELECT id FROM links WHERE group_id=?)", (uid, gid))
+    """Stop sharing group gid (and its subgroups) with user uid, and drop that user's marks on its links."""
+    c.execute("DELETE FROM link_marks WHERE user_id=? AND link_id IN (SELECT l.id FROM links l JOIN groups g ON g.id = l.group_id "
+              "WHERE g.id=? OR g.parent_id=?)", (uid, gid, gid))
     return c.execute("DELETE FROM group_shares WHERE group_id=? AND user_id=?", (gid, uid)).rowcount
 
 
-def get_or_create_group(c, uid, name):
+def get_or_create_group(c, uid, name, parent=None):
+    """A main group by name, or with parent a subgroup of that group; made if it is new."""
     name = (name or "").strip()[:60]
     if not name:
         return None
-    row = c.execute("SELECT id FROM groups WHERE user_id=? AND name=?", (uid, name)).fetchone()
-    if row:
-        return row["id"]
-    n, last = c.execute("SELECT COUNT(*), COALESCE(MAX(position), 0) FROM groups WHERE user_id=?", (uid,)).fetchone()
-    return c.execute("INSERT INTO groups (user_id, name, color, position) VALUES (?, ?, ?, ?)",
-                     (uid, name, COLORS[n % len(COLORS)], last + 1)).lastrowid
+    gid = find_group(c, uid, name, parent)
+    if gid:
+        return gid
+    n = c.execute("SELECT COUNT(*) FROM groups WHERE user_id=? AND parent_id IS NULL", (uid,)).fetchone()[0]
+    last = c.execute("SELECT COALESCE(MAX(position), 0) FROM groups WHERE user_id=?", (uid,)).fetchone()[0]
+    return c.execute("INSERT INTO groups (user_id, parent_id, name, color, position) VALUES (?, ?, ?, ?, ?)",
+                     (uid, parent, name, "" if parent else COLORS[n % len(COLORS)], last + 1)).lastrowid
+
+
+def group_by_text(c, uid, text):
+    """The group meant by a name from a Shortcut, a script or the extension: a main group
+    with that name, "Group \u203a Subgroup", or a subgroup with that name (so a Shortcut keeps
+    working when its group moves into another one). Made if there is none."""
+    text = (text or "").strip()
+    gid = find_group(c, uid, text)
+    if gid:
+        return gid
+    parent, sep, name = text.partition(PATH_SEP.strip())
+    if sep and parent.strip() and name.strip():
+        return get_or_create_group(c, uid, name, get_or_create_group(c, uid, parent))
+    row = c.execute("SELECT id FROM groups WHERE user_id=? AND name=? ORDER BY position, id", (uid, text[:60])).fetchone()
+    return row["id"] if row else get_or_create_group(c, uid, text)
 
 
 def add_link(c, uid, url, group_id=None, title="", top=True):
@@ -523,7 +611,8 @@ def add_link(c, uid, url, group_id=None, title="", top=True):
 
 def find_duplicate(c, uid, key, exclude_id=0):
     """A link of this user that is the same page (same key, or one that ended up there after redirects)."""
-    return c.execute("SELECT l.id, l.url, l.title, g.name AS group_name FROM links l LEFT JOIN groups g ON g.id = l.group_id "
+    return c.execute(f"SELECT l.id, l.url, l.title, {GROUP_PATH} AS group_name FROM links l "
+                     "LEFT JOIN groups g ON g.id = l.group_id LEFT JOIN groups p ON p.id = g.parent_id "
                      "WHERE l.user_id=? AND l.id != ? AND (l.ukey=? OR l.final_key=?) ORDER BY l.id LIMIT 1",
                      (uid, exclude_id, key, key)).fetchone()
 
@@ -1032,7 +1121,9 @@ def _text(s):
 
 
 def parse_bookmarks_html(text):
-    """Browser bookmark export (Edge/Chrome/Firefox). Yields (url, title, folder)."""
+    """Browser bookmark export (Edge/Chrome/Firefox). Yields (url, title, path): the names of
+    the folder it is in and of the one around that, as (group,) or (group, subgroup), or ().
+    A folder deeper than that counts as part of the subgroup it lies in."""
     stack, pending = [], None
     for m in TOKEN.finditer(text):
         if m.group("folder") is not None:
@@ -1045,10 +1136,9 @@ def parse_bookmarks_html(text):
                 stack.pop()
         else:
             named = [f for f in stack if f]
-            folder = named[-1] if named else ""
-            if folder.lower() in ROOT_FOLDERS and len(named) <= 1:
-                folder = ""
-            yield html.unescape(m.group("href")), _text(m.group("title")), folder
+            if named and named[0].lower() in ROOT_FOLDERS:  # the browser's own top folder says nothing
+                named = named[1:]
+            yield html.unescape(m.group("href")), _text(m.group("title")), tuple(named[:2])
 
 
 def parse_plain(text):
@@ -2522,7 +2612,8 @@ def clear_my_links():
     with db() as c:
         thumbs = [r["thumb"] for r in c.execute("SELECT thumb FROM links WHERE user_id=? AND thumb != ''", (me(),))]
         links = c.execute("DELETE FROM links WHERE user_id=?", (me(),)).rowcount
-        groups = c.execute("DELETE FROM groups WHERE user_id=?", (me(),)).rowcount
+        groups = c.execute("SELECT COUNT(*) FROM groups WHERE user_id=?", (me(),)).fetchone()[0]
+        c.execute("DELETE FROM groups WHERE user_id=?", (me(),))
     prefs = _prefs(me())  # choices that point at links or groups that are gone
     for key in ("defgroup", "dupok", "sorts"):
         prefs.pop(key, None)
@@ -2631,8 +2722,8 @@ def thumbs(name):
     name = os.path.basename(name)
     with db() as c:
         mine = c.execute("SELECT 1 FROM links WHERE thumb=? AND user_id=?", (name, me())).fetchone() or c.execute(
-            "SELECT 1 FROM links l JOIN group_shares s ON s.group_id = l.group_id "
-            "JOIN groups g ON g.id = l.group_id AND g.user_id = l.user_id WHERE l.thumb=? AND s.user_id=?",
+            "SELECT 1 FROM links l JOIN groups g ON g.id = l.group_id AND g.user_id = l.user_id " + SHARE_OF +
+            "WHERE l.thumb=? AND s.user_id=?",
             (name, me())).fetchone()  # a picture of a link in a group shared with this user
     if not mine:
         return jsonify(error="Not found"), 404
@@ -2784,7 +2875,7 @@ def create_link():
                            existing=_dup_info(dup)), 409
         gid = own_group(c, uid, d.get("group_id")) if d.get("group_id") else None
         if gid is None and str(d.get("group") or "").strip():  # by name; created if it is new
-            gid = get_or_create_group(c, uid, str(d["group"]))
+            gid = group_by_text(c, uid, str(d["group"]))
         link_id = add_link(c, uid, url, gid, title)
         if link_id is not None and note:
             c.execute("UPDATE links SET note=? WHERE id=?", (note, link_id))
@@ -2796,10 +2887,13 @@ def create_link():
 
 @app.get("/api/groups")
 def list_groups():
-    """Group names only - what the "Save to TileMark" window and API-key clients need."""
+    """Group names only - what the "Save to TileMark" window and API-key clients need. A
+    subgroup comes right after its group and is named "Group \u203a Subgroup"."""
     with db() as c:
         return jsonify(groups=[dict(r) for r in c.execute(
-            "SELECT id, name, color FROM groups WHERE user_id=? ORDER BY position, id", (me(),))])
+            f"SELECT g.id, {GROUP_PATH} AS name, COALESCE(NULLIF(g.color, ''), p.color) AS color, g.parent_id "
+            "FROM groups g LEFT JOIN groups p ON p.id = g.parent_id WHERE g.user_id=? "
+            "ORDER BY COALESCE(p.position, g.position), COALESCE(p.id, g.id), g.parent_id IS NOT NULL, g.position, g.id", (me(),))])
 
 
 @app.post("/api/links/<int:link_id>/opened")
@@ -2939,7 +3033,12 @@ def _color(value):
 def create_group():
     d = request.get_json(force=True, silent=True) or {}
     with db() as c:
-        gid = get_or_create_group(c, me(), d.get("name"))
+        parent = None
+        if d.get("parent_id"):
+            parent = main_group(c, me(), d["parent_id"])
+            if parent is None:
+                return jsonify(error="A subgroup can only be made inside one of your main groups."), 400
+        gid = get_or_create_group(c, me(), d.get("name"), parent)
         if gid is None:
             return jsonify(error="Give the group a name."), 400
         if _color(d.get("color")):
@@ -2960,33 +3059,87 @@ def order_groups():
     return jsonify(ok=True)
 
 
+def _move_group(c, row, parent_id, confirmed):
+    """Put a group inside another one, or take it out (parent_id None). Returns an error
+    response, or None. Sharing is the owner's decision, so nothing changes hands quietly:
+    a shared group is not moved, and moving one into a shared group has to be confirmed."""
+    gid, uid = row["id"], row["user_id"]
+    if not parent_id:
+        if row["parent_id"]:
+            colour = row["color"] or c.execute("SELECT color FROM groups WHERE id=?", (row["parent_id"],)).fetchone()["color"]
+            c.execute("UPDATE groups SET parent_id=NULL, color=? WHERE id=?", (colour, gid))
+        return None
+    parent = main_group(c, uid, parent_id)
+    if parent is None or parent == gid:
+        return jsonify(error="A group can only go inside one of your main groups."), 400
+    if parent == row["parent_id"]:
+        return None
+    if c.execute("SELECT 1 FROM groups WHERE parent_id=?", (gid,)).fetchone():
+        return jsonify(error="This group has subgroups, so it can't go inside another group."), 409
+    if c.execute("SELECT 1 FROM group_shares WHERE group_id=?", (gid,)).fetchone():
+        return jsonify(error="This group is shared. Stop sharing it before you put it inside another group."), 409
+    if not confirmed and c.execute("SELECT 1 FROM group_shares WHERE group_id=?", (parent,)).fetchone():
+        return jsonify(error="That group is shared: the people you share it with will see this group's links too.",
+                       confirm_shared=True), 409
+    c.execute("UPDATE groups SET parent_id=? WHERE id=?", (parent, gid))
+    return None
+
+
 @app.patch("/api/groups/<int:gid>")
 def update_group(gid):
+    """Body: any of name, color ("" = a subgroup follows its group) and parent_id (a main
+    group to go inside, or null), with confirm_shared when that group is shared."""
     d = request.get_json(force=True, silent=True) or {}
     with db() as c:
-        if own_group(c, me(), gid) is None:
+        row = c.execute("SELECT * FROM groups WHERE id=? AND user_id=?", (gid, me())).fetchone()
+        if not row:
             return jsonify(error="Not found"), 404
         try:
-            if (d.get("name") or "").strip():
-                c.execute("UPDATE groups SET name=? WHERE id=?", (d["name"].strip()[:60], gid))
+            # the name first and only together with the move, so that a group can get a new
+            # name and a new place in one go without clashing with a neighbour in between
+            name = str(d.get("name") or "").strip()[:60] or row["name"]
+            parent = (d["parent_id"] or 0) if "parent_id" in d else (row["parent_id"] or 0)
+            if c.execute("SELECT 1 FROM groups WHERE user_id=? AND COALESCE(parent_id, 0)=? AND name=? AND id != ?",
+                         (me(), parent if isinstance(parent, int) else 0, name, gid)).fetchone():
+                return jsonify(error="A group with that name already exists."), 409
+            if "parent_id" in d:
+                c.execute("UPDATE groups SET name=? WHERE id=?", (f"\0{gid}", gid))  # out of the way while it moves
+                error = _move_group(c, row, d["parent_id"], bool(d.get("confirm_shared")))
+                if error:
+                    c.rollback()
+                    return error
+            c.execute("UPDATE groups SET name=? WHERE id=?", (name, gid))
             if _color(d.get("color")):
                 c.execute("UPDATE groups SET color=? WHERE id=?", (d["color"], gid))
+            elif d.get("color") == "":
+                c.execute("UPDATE groups SET color='' WHERE id=? AND parent_id IS NOT NULL", (gid,))
         except sqlite3.IntegrityError:
+            c.rollback()
             return jsonify(error="A group with that name already exists."), 409
     return jsonify(ok=True)
 
 
 @app.delete("/api/groups/<int:gid>")
 def delete_group(gid):
-    """Deletes the group; its links stay, ungrouped (or go too with ?links=1)."""
+    """Deletes the group; its links stay (or go too with ?links=1). The links of a subgroup
+    move up to its group, those of a main group become ungrouped, and the subgroups of a
+    main group become main groups themselves, no longer shared with anyone."""
     with db() as c:
-        if own_group(c, me(), gid) is None:
+        row = c.execute("SELECT * FROM groups WHERE id=? AND user_id=?", (gid, me())).fetchone()
+        if not row:
             return jsonify(error="Not found"), 404
         if request.args.get("links") == "1":
             for r in c.execute("SELECT thumb FROM links WHERE group_id=? AND user_id=?", (gid, me())).fetchall():
                 if r["thumb"]:
                     _remove_thumb(r["thumb"])
             c.execute("DELETE FROM links WHERE group_id=? AND user_id=?", (gid, me()))
+        c.execute("UPDATE links SET group_id=? WHERE group_id=? AND user_id=?", (row["parent_id"], gid, me()))
+        for sub in c.execute("SELECT * FROM groups WHERE parent_id=? ORDER BY position, id", (gid,)).fetchall():
+            # its own name is free again when the group being deleted had it
+            name = sub["name"] if sub["name"].lower() == row["name"].lower() else free_group_name(c, me(), sub["name"])
+            c.execute("UPDATE groups SET name=? WHERE id=?", (f"\0{gid}", gid))
+            c.execute("UPDATE groups SET parent_id=NULL, name=?, color=? WHERE id=?",
+                      (name, sub["color"] or row["color"], sub["id"]))
         c.execute("DELETE FROM groups WHERE id=? AND user_id=?", (gid, me()))
     return jsonify(ok=True)
 
@@ -3047,6 +3200,8 @@ def add_share(gid):
     with db() as c:
         if own_group(c, me(), gid) is None:
             return jsonify(error="Not found"), 404
+        if main_group(c, me(), gid) is None:
+            return jsonify(error="A subgroup is shared together with its group. Share the group instead."), 400
         row = c.execute("SELECT id, username FROM users WHERE username=?", (name[:60],)).fetchone()
         if not row:
             _share_miss(me())
@@ -3157,6 +3312,11 @@ def _parse_export(text):
     return groups, links
 
 
+def _path(parent, name):
+    """Group names from a file as (group,) or (group, subgroup), or () for no group."""
+    return tuple(n for n in (str(x or "").strip()[:60] for x in (parent, name)) if n)
+
+
 @app.post("/api/import")
 @one_big_upload
 def import_links():
@@ -3167,25 +3327,36 @@ def import_links():
     export = _parse_export(text)
     if export:
         groups, rich = export
-        items = [(l["url"], str(l.get("title") or ""), str(l.get("group") or ""), l)
+        items = [(l["url"], str(l.get("title") or ""), _path(l.get("group_parent"), l.get("group")), l)
                  for l in sorted(rich, key=lambda l: (l.get("position", 0) if isinstance(l.get("position"), int) else 0))]
     else:
         groups = []
         is_bookmarks = bool(re.search(r"<a\b[^>]*href", text, re.I))
-        items = [(u, t, folder, None) for u, t, folder in (parse_bookmarks_html(text) if is_bookmarks else parse_plain(text))]
+        items = [(u, t, path, None) for u, t, path in (parse_bookmarks_html(text) if is_bookmarks else parse_plain(text))]
     added, skipped, new_ids, dups, uid = 0, 0, [], [], me()
     with db() as c:
         target = own_group(c, uid, request.form.get("group_id")) if request.form.get("group_id") else None
-        colours = {str(g.get("name") or "").strip()[:60].lower(): g for g in groups}
+        colours = {tuple(n.lower() for n in _path(g.get("parent"), g.get("name"))): g for g in groups}
+
+        def place(path):
+            """The group for a path in the file, made when it is new (in the file's colour)."""
+            gid = None
+            for depth in range(1, len(path) + 1):
+                known = find_group(c, uid, path[depth - 1], gid)
+                if not known:
+                    known = get_or_create_group(c, uid, path[depth - 1], gid)
+                    colour = colours.get(tuple(n.lower() for n in path[:depth]), {}).get("color")
+                    if _color(colour):
+                        c.execute("UPDATE groups SET color=? WHERE id=?", (colour, known))
+                gid = known
+            return gid
+
         if target is None:  # an export's groups come first, in their order and colours (empty ones too)
             for g in sorted(groups, key=lambda g: g.get("position", 0) if isinstance(g.get("position"), int) else 0):
-                name = str(g.get("name") or "").strip()[:60]
-                if name and not c.execute("SELECT 1 FROM groups WHERE user_id=? AND name=?", (uid, name)).fetchone():
-                    gid = get_or_create_group(c, uid, name)
-                    if _color(g.get("color")):
-                        c.execute("UPDATE groups SET color=? WHERE id=?", (g["color"], gid))
+                place(_path(g.get("parent"), g.get("name")))
         seen = {}  # key -> the link earlier in this same import
-        for raw, title, folder, extra in items:
+        for raw, title, path, extra in items:
+            folder = PATH_SEP.join(path)
             url = normalize_url(raw)
             if not url:
                 skipped += 1
@@ -3200,12 +3371,8 @@ def import_links():
                                  "same_address": (earlier["url"] if earlier else match["url"]) == url})
                 continue
             gid = target
-            if gid is None and folder:
-                is_new = not c.execute("SELECT 1 FROM groups WHERE user_id=? AND name=?", (uid, folder.strip()[:60])).fetchone()
-                gid = get_or_create_group(c, uid, folder)
-                g = colours.get(folder.strip()[:60].lower())
-                if is_new and g and _color(g.get("color")):
-                    c.execute("UPDATE groups SET color=? WHERE id=?", (g["color"], gid))
+            if gid is None and path:
+                gid = place(path)
             link_id = add_link(c, uid, url, gid, title, top=False)
             if link_id is None:
                 skipped += 1
@@ -3298,8 +3465,13 @@ def export_links():
         return [f'{pad}<DT><A HREF="{e(l["url"])}" ADD_DATE="{l["created_at"]}">{e(l["title"] or l["url"])}</A>'
                 for l in links if l["group_id"] == gid]
 
+    def folder(grp, pad):
+        subs = [line for sub in groups if sub["parent_id"] == grp["id"] for line in folder(sub, pad + "    ")]
+        return [f'{pad}<DT><H3>{e(grp["name"])}</H3>', f"{pad}<DL><p>", *rows(grp["id"], pad + "    "), *subs, f"{pad}</DL><p>"]
+
     for grp in groups:
-        out += [f'    <DT><H3>{e(grp["name"])}</H3>', "    <DL><p>", *rows(grp["id"], "        "), "    </DL><p>"]
+        if not grp["parent_id"]:
+            out += folder(grp, "    ")
     out += rows(None, "    ") + ["</DL><p>", ""]
     return Response("\n".join(out), mimetype="text/html",
                     headers={"Content-Disposition": "attachment; filename=tilemark-bookmarks.html"})
@@ -3307,14 +3479,17 @@ def export_links():
 
 def _export_json():
     with db() as c:
-        groups = c.execute("SELECT id, name, color, position FROM groups WHERE user_id=? ORDER BY position, id", (me(),)).fetchall()
+        groups = c.execute("SELECT g.id, g.name, g.color, g.position, p.name AS parent FROM groups g LEFT JOIN groups p ON p.id = g.parent_id "
+                           "WHERE g.user_id=? ORDER BY g.position, g.id", (me(),)).fetchall()
         links = c.execute("SELECT * FROM links WHERE user_id=? ORDER BY position, id DESC", (me(),)).fetchall()
-    names = {g["id"]: g["name"] for g in groups}
+    by_id = {g["id"]: g for g in groups}
     out_links = []
     for pos, l in enumerate(links):
         item = {"url": l["url"], "title": l["title"], "custom_title": bool(l["custom_title"]), "description": l["description"],
-                "note": l["note"], "pinned": bool(l["pinned"]), "group": names.get(l["group_id"], ""), "position": pos,
+                "note": l["note"], "pinned": bool(l["pinned"]), "group": by_id[l["group_id"]]["name"] if l["group_id"] in by_id else "", "position": pos,
                 "created_at": l["created_at"], "opened_at": l["opened_at"]}
+        if l["group_id"] in by_id and by_id[l["group_id"]]["parent"]:
+            item["group_parent"] = by_id[l["group_id"]]["parent"]
         if l["custom_thumb"] and l["thumb"]:
             try:
                 with open(os.path.join(THUMB_DIR, os.path.basename(l["thumb"])), "rb") as f:
@@ -3323,7 +3498,8 @@ def _export_json():
                 pass
         out_links.append(item)
     body = json.dumps({"format": EXPORT_FORMAT, "version": 1, "exported_at": int(time.time()),
-                       "groups": [{"name": g["name"], "color": g["color"], "position": i} for i, g in enumerate(groups)],
+                       "groups": [{"name": g["name"], "color": g["color"], "position": i, **({"parent": g["parent"]} if g["parent"] else {})}
+                                  for i, g in enumerate(groups)],
                        "links": out_links}, ensure_ascii=False, indent=1)
     return Response(body, mimetype="application/json",
                     headers={"Content-Disposition": "attachment; filename=tilemark-export-" + time.strftime("%Y-%m-%d") + ".json"})
@@ -3526,7 +3702,7 @@ def make_backup(uid, password="", personal=True):
         try:
             con.execute("ATTACH DATABASE ? AS b", (snap,))
             con.execute("BEGIN")  # one transaction: a consistent copy, even while the app is in use
-            con.execute("CREATE TABLE b.groups AS SELECT id, name, color, position FROM main.groups WHERE user_id=?", (uid,))
+            con.execute("CREATE TABLE b.groups AS SELECT id, parent_id, name, color, position FROM main.groups WHERE user_id=?", (uid,))
             con.execute(f"CREATE TABLE b.links AS SELECT {cols} FROM main.links WHERE user_id=?", (uid,))
             con.execute("CREATE TABLE b.settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
             thumbs = [r["thumb"] for r in con.execute("SELECT thumb FROM b.links WHERE thumb != ''")]
@@ -3636,14 +3812,18 @@ def restore_backup(uid, data, password="", report=None):
             c.execute("DELETE FROM links WHERE user_id=?", (uid,))
             c.execute("DELETE FROM groups WHERE user_id=?", (uid,))
             gmap = {}
-            for grp in sorted(groups, key=lambda r: (r.get("position", r["id"]), r["id"])):
+            mains = {grp["id"] for grp in groups if not grp.get("parent_id")}
+            # main groups first, so that a subgroup's group is there; one that lies in anything
+            # else than a main group (a file can be made by anyone) becomes a main group
+            for grp in sorted(groups, key=lambda r: (r.get("parent_id") in mains, r.get("position", r["id"]), r["id"])):
                 name = str(grp.get("name") or "").strip()[:60]
                 if not name:
                     continue
-                gid = get_or_create_group(c, uid, name)
+                parent = gmap.get(grp["parent_id"]) if grp.get("parent_id") in mains else None
+                gid = get_or_create_group(c, uid, name, parent)
+                c.execute("UPDATE groups SET position=? WHERE id=?", (grp.get("position", grp["id"]), gid))
                 if _color(grp.get("color")):
-                    c.execute("UPDATE groups SET color=?, position=? WHERE id=?",
-                              (grp["color"], grp.get("position", grp["id"]), gid))
+                    c.execute("UPDATE groups SET color=? WHERE id=?", (grp["color"], gid))
                 gmap[grp["id"]] = gid
             restored, skipped = 0, 0
             for row in links:
@@ -3676,10 +3856,10 @@ def restore_backup(uid, data, password="", report=None):
             c.execute("UPDATE links SET status='error' WHERE status='pending' AND user_id=?", (uid,))
             kept, ended = set(), set()
             for sh in shares:
-                back = c.execute("SELECT id FROM groups WHERE user_id=? AND name=?", (uid, sh["name"])).fetchone()
+                back = find_group(c, uid, sh["name"])  # among the main groups only: a subgroup is never shared by itself
                 if back:
                     c.execute("INSERT OR IGNORE INTO group_shares (group_id, user_id, can_edit, position, created_at) "
-                              "VALUES (?,?,?,?,?)", (back["id"], sh["user_id"], sh["can_edit"], sh["position"], sh["created_at"]))
+                              "VALUES (?,?,?,?,?)", (back, sh["user_id"], sh["can_edit"], sh["position"], sh["created_at"]))
                     kept.add(sh["name"])
                 else:
                     ended.add(sh["name"])

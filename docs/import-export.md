@@ -10,7 +10,7 @@ Click **Import** in the top bar. You can:
 
 - **paste links**, one per line, into the box; or
 - **choose a file**:
-  - a **bookmarks / favorites export** from Edge, Chrome, Firefox, Brave or Safari (`.html`): each folder becomes a group;
+  - a **bookmarks / favorites export** from Edge, Chrome, Firefox, Brave or Safari (`.html`): each folder becomes a group, and a folder inside it a [subgroup](links-and-groups.md#subgroups). Links in folders deeper than that go into the subgroup around them;
   - a **TileMark file** (`.json`, from **Export**): brings back everything, including groups, colours, notes, favourites and your own pictures;
   - a **plain text file** with links.
 
@@ -77,8 +77,8 @@ When your saved links contain duplicates, a **Duplicates** button appears in the
 
 | File | What is in it | Use it for |
 | --- | --- | --- |
-| **TileMark file** (`.json`) | Everything: groups and colours, their order, notes, favourites, dates and your own pictures. | Moving to another TileMark or another account, or a readable copy for yourself. |
-| **Bookmarks file** (`.html`) | Addresses and titles, with groups as folders. | Importing into Edge, Chrome, Firefox or any other browser. |
+| **TileMark file** (`.json`) | Everything: groups, subgroups and colours, their order, notes, favourites, dates and your own pictures. | Moving to another TileMark or another account, or a readable copy for yourself. |
+| **Bookmarks file** (`.html`) | Addresses and titles, with groups as folders, and subgroups as folders inside them. | Importing into Edge, Chrome, Firefox or any other browser. |
 
 Fetched pictures are not included in the TileMark file; they come back by themselves after an import. Your own pictures are included.
 

@@ -41,7 +41,7 @@
 
 **Saving and organising**
 - Paste a link: title, description and picture are fetched for you
-- Coloured groups, drag-and-drop order, favourites and notes
+- Coloured groups with subgroups, drag-and-drop order, favourites and notes
 - Sort by your order, newest, oldest, name or site
 - Select many links to move, refresh or delete together
 - Search across titles, addresses, notes and groups
@@ -135,7 +135,7 @@ Add the repository, install **TileMark**, turn on **Show in sidebar** and start 
 | --- | --- |
 | [Getting started](docs/getting-started.md) | Install, first account, first links, updating, HTTPS |
 | [Home Assistant app](docs/home-assistant-add-on.md) | Sidebar, accounts, own address, backups |
-| [Links and groups](docs/links-and-groups.md) | Everything on the main page, and sharing a group |
+| [Links and groups](docs/links-and-groups.md) | Everything on the main page, subgroups, and sharing a group |
 | [Import and export](docs/import-export.md) | Bookmarks in, files out, duplicates |
 | [Save from anywhere](docs/save-from-anywhere.md) | Browser button, phone, API keys |
 | [Browser extension](docs/browser-extension.md) | Toolbar button and right-click menu for Edge, Chrome and Firefox, from their stores |

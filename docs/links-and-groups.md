@@ -85,6 +85,22 @@ Groups are like folders, or like the tab groups in your browser: each has a **na
 - **Reorder groups:** drag a group onto another one in the left column.
 - **Open all in tabs:** opens every link of the group at once. Your browser may ask you to allow pop-ups the first time.
 
+### Subgroups
+
+A group can hold **subgroups**: *Home lab* with *Network*, *Storage* and *Monitoring* in it, for example. There is one level: a subgroup can't have subgroups of its own.
+
+![A group with subgroups, in the Side panel layout](images/subgroups.webp)
+
+- **Make one:** open the group and press **+ Subgroup** above its links (in **Sections**, point at the group's header). On a phone, or on a small window, use **+ New group** and choose the group under **Inside group**.
+- **Put an existing group inside another one:** **✎** next to the group → **Inside group**. Choose **None: a main group** there to take a subgroup out again. A group that has subgroups, or that you share, can't go inside another group.
+- **Show and hide them:** the arrow in front of a group folds its subgroups in the list. Each device remembers which groups are open.
+- **Opening a group** shows its own links first and then each subgroup under its name. Click that name to see just the subgroup; the group's name in front of the title takes you back.
+- **Moving links and order:** drag a card onto a subgroup, in the list or onto its name above the links. Drag a subgroup onto another one in the same group to change their order. Dragging never puts a group inside another one.
+- **Names** only have to differ within a group, so *Work* and *Home* can both have a subgroup *Docs*. Where a subgroup is named on its own, TileMark shows both names: *Work › Docs*.
+- **Counts:** the number next to a group includes the links in its subgroups.
+- **Colour:** a subgroup gets a shade of its group's colour and follows it when that changes. Pick a colour yourself under **✎** and its dot gets a ring in the group's colour; **Follow the group's colour** goes back.
+- **Deleting keeps your links.** The links of a subgroup move up to its group. When you delete a group that has subgroups, they become main groups (with a number behind the name if that name is taken), and the group's own links become ungrouped.
+
 ### Lists that are always there
 
 Below your groups, the left column has lists TileMark keeps for you:
@@ -113,6 +129,8 @@ You can share a group with someone else who has an account on the same TileMark.
 
 To **stop sharing**, open **✎** again and press **Stop sharing** next to their name. The group and its links disappear from their TileMark straight away.
 
+**Subgroups go with their group:** whoever can see the group sees its subgroups too. A subgroup can't be shared by itself. TileMark asks first when you put a group inside one that is shared, because the people you share with then see its links as well. When you delete a shared group, its subgroups become main groups that nobody else can see.
+
 Everything you change in the group (adding, editing, moving or deleting links, renaming the group) they see the next time their page loads. If you delete the group, it disappears for them too.
 
 > They see each link's **title, address, note and picture**. Keep private reminders out of the notes of links in a shared group.
@@ -140,7 +158,7 @@ When TileMark opens, no group is open yet: you see the TileMark logo, a short hi
 
 ![The start screen with no group open](images/start-screen.webp)
 
-**Sections:** all groups on one page as collapsible sections with large picture cards. **Collapse all** and **Expand all** fold every section at once; click a section's title to fold just that one.
+**Sections:** all groups on one page as collapsible sections with large picture cards. **Collapse all** and **Expand all** fold every section at once; click a section's title to fold just that one. Subgroups are smaller sections inside their group's section, and fold separately.
 
 ![The Sections layout in dark mode](images/sections-dark.webp)
 
@@ -154,6 +172,7 @@ A group can have its own tile size, so you can show your daily apps as **Large**
 
 - **On a computer:** point at the group's header (in **Sections**) or the row with the group's name above its links (in **Side panel**). Four buttons appear: **XS**, **S**, **M** and **L**. Click one and the group changes at once. The size the group currently follows has a thin outline.
 - **On a phone or tablet:** tap the small size button in the group's header to show the four buttons, then tap a size.
+- **Subgroups** have the size of their group, until you give one a size of its own.
 - **Back to the default:** click the lit size again. The group then follows the tile size in **👤 Your account** again.
 - A group with its own size keeps its size lit in the header, so you can see which groups differ. Changing the tile size in **👤 Your account** changes only the groups that have no size of their own.
 - **Reset group sizes on this device** in **👤 Your account → Cards and tile size** puts every group back on the default in one click.
@@ -179,7 +198,7 @@ Group sizes are kept **on this device only**, like the tile size itself: they ar
 
 ## Search
 
-Type in **Search** to find links by title, address, description, note or group name. Results come from all your groups; clear the field (or press **Esc**) to go back.
+Type in **Search** to find links by title, address, description, note or the name of their group or subgroup. Results come from all your groups; clear the field (or press **Esc**) to go back.
 
 On a phone, tap the magnifier next to the name to open the search field. It closes again when you leave it empty.
 

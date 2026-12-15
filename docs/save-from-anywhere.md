@@ -73,7 +73,7 @@ curl -X POST https://tilemark.example.com/api/links \
 | Field | Required | Meaning |
 | --- | --- | --- |
 | `url` | yes | The address to save. |
-| `group` | no | Group **name**. Created if it doesn't exist yet. |
+| `group` | no | Group **name**. Created if it doesn't exist yet. For a [subgroup](links-and-groups.md#subgroups), use both names: `Work › Docs`. Its own name alone works too, unless a main group has the same name. |
 | `group_id` | no | Group **number**, instead of the name. |
 | `title` | no | Your own title. Without it, the page's title is used. |
 | `note` | no | A note for the card. |
@@ -84,7 +84,7 @@ curl -X POST https://tilemark.example.com/api/links \
 curl https://tilemark.example.com/api/groups -H "Authorization: Bearer tm_your_key"
 ```
 
-returns your groups with their names and numbers.
+returns your groups with their names and numbers. A subgroup comes after its group, is named `Work › Docs`, and has the number of its group in `parent_id`.
 
 ### iPhone Shortcut
 

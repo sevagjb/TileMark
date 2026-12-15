@@ -59,6 +59,7 @@ In the edit window you can give a link your own **title**, move it to another **
 Groups are like folders, or like the tab groups in your browser: each has a **name** and a **colour**.
 
 - **+ New group** in the left column makes one; **✎** next to a group renames it, changes its colour or deletes it (its links are kept, ungrouped).
+- **Subgroups:** open a group and press **+ Subgroup**, or choose **Inside group** under **✎**. One level deep; a subgroup takes a shade of its group's colour. Details: [Subgroups](https://sevagjb.github.io/TileMark/links-and-groups.html#subgroups).
 - **Drag** a card onto a group to move it, drag groups to reorder them, and drag cards inside a group to put them in your own order.
 - **Select** (top right) lets you tick several links and move, refresh or delete them together.
 - **Open all in tabs** opens every link of a group at once.

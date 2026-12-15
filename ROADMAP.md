@@ -17,9 +17,12 @@ What is planned next, and what each release brought. Changes per version in deta
 - Keep a readable copy of the page (12), so the text survives if the site goes away.
 - Screenshot thumbnails for sites without a preview image (needs a headless browser; would make the image much larger).
 - Desktop installer without Docker; Android app.
-- Sync between two installations (for example the add-on and a Docker one), one-way mirror first. For now: use one installation from everywhere (the add-on's own port), or move links with Backup or Export and Import.
+- Sync between two installations (for example the Home Assistant app and a Docker one), one-way mirror first. For now: use one installation from everywhere (the app's own port), or move links with Backup or Export and Import.
 
 ## Done
+
+### 2.14.0
+- [x] Subgroups: a group inside a group, one level deep, in both layouts and on phones, shared together with their group, and kept by import, export and backups.
 
 ### 2.13.0
 - [x] A tile size per group: XS, S, M and L in the group's header, one click, kept on each device.

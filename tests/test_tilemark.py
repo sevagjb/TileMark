@@ -2832,3 +2832,313 @@ def test_signin_and_save_pages_use_the_devices_style(fresh):
         assert 'c.style === "workshop"' in head and "r.dataset.theme = c.theme" in head, path
         assert ':root[data-style="workshop"]' in head and "--on-accent: #2a2622" in head, path
         assert '<meta name="theme-color"' in head, path
+
+
+# ------------------------------------------------------------- 2.14: subgroups
+def _state(c):
+    return c.get("/api/state").get_json()
+
+
+def _grp(c, name, parent=None, **kw):
+    r = c.post("/api/groups", json={"name": name, "parent_id": parent, **kw})
+    assert r.status_code == 201, r.get_json()
+    return r.get_json()["id"]
+
+
+def _link(c, url, gid=None):
+    r = c.post("/api/links", json={"url": url, "group_id": gid})
+    assert r.status_code == 201, r.get_json()
+    return r.get_json()["id"]
+
+
+def _tree(c):
+    """{"Group" or "Group › Sub": [addresses]} as this user sees their own groups."""
+    s = _state(c)
+    by = {g["id"]: g for g in s["groups"]}
+    path = lambda g: (by[g["parent_id"]]["name"] + " › " if g["parent_id"] else "") + g["name"]
+    return {path(g): sorted(l["url"] for l in s["links"] if l["group_id"] == g["id"]) for g in s["groups"]}
+
+
+def test_upgrade_from_2_13_keeps_groups_links_and_shares(shared):
+    """The groups table of 2.13 is rebuilt once: same ids, names, colours, links and shares."""
+    A, admin, bob, carol, ga, gb, la, lb = shared
+    before = {u: _state(c) for u, c in (("admin", admin), ("bob", bob))}
+    con = sqlite3.connect(A.DB_PATH, isolation_level=None)
+    con.execute("PRAGMA foreign_keys = OFF")
+    con.executescript("""
+        CREATE TABLE g_old (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+            name TEXT NOT NULL COLLATE NOCASE, color TEXT NOT NULL, position INTEGER NOT NULL DEFAULT 0, UNIQUE (user_id, name));
+        INSERT INTO g_old SELECT id, user_id, name, color, position FROM groups;
+        DROP TABLE groups; ALTER TABLE g_old RENAME TO groups;
+        UPDATE sqlite_sequence SET seq = 40 WHERE name = 'groups';""")
+    con.close()
+    A.init_db()
+    A.init_db()  # twice: the second time there is nothing to do
+    for u, c in (("admin", admin), ("bob", bob)):
+        now = _state(c)
+        for k in ("groups", "links", "shared_groups", "shared_links"):
+            assert now[k] == before[u][k], (u, k)
+    assert _grp(admin, "Newer") == 41  # the number of a deleted group is not used again
+    with A.db() as c:
+        assert c.execute("PRAGMA foreign_key_check").fetchall() == []
+        c.execute("DELETE FROM groups WHERE id=?", (ga,))
+        assert c.execute("SELECT group_id FROM links WHERE id=?", (la,)).fetchone()[0] is None
+
+
+def test_subgroups_are_one_level_and_names_are_per_group(two):
+    A, admin, bob, ga, gb, la, lb = two
+    work, home = _grp(bob, "Work"), _grp(bob, "Home")
+    d1, d2 = _grp(bob, "Docs", work), _grp(bob, "Docs", home)
+    d0 = _grp(bob, "Docs")
+    assert len({d0, d1, d2}) == 3 and _grp(bob, "docs", work) == d1  # the same name, once per group
+    by = {g["id"]: g for g in _state(bob)["groups"]}
+    assert by[d1]["parent_id"] == work and by[d1]["color"] == "" and by[d0]["parent_id"] is None and by[d0]["color"]
+    # one level only, and only inside your own main groups
+    assert bob.post("/api/groups", json={"name": "Deep", "parent_id": d1}).status_code == 400
+    assert bob.post("/api/groups", json={"name": "Deep", "parent_id": ga}).status_code == 400
+    assert bob.patch(f"/api/groups/{home}", json={"parent_id": work}).status_code == 409  # it has subgroups
+    assert bob.patch(f"/api/groups/{d0}", json={"parent_id": d1}).status_code == 400
+    assert bob.patch(f"/api/groups/{d0}", json={"parent_id": ga}).status_code == 400
+    assert bob.patch(f"/api/groups/{d0}", json={"parent_id": d0}).status_code == 400
+    assert bob.patch(f"/api/groups/{d0}", json={"parent_id": "x"}).status_code in (400, 409)
+    assert admin.patch(f"/api/groups/{d1}", json={"parent_id": None}).status_code == 404
+    # a clash changes nothing; a new name and a new place together work
+    assert bob.patch(f"/api/groups/{d0}", json={"parent_id": work}).status_code == 409
+    assert {g["id"]: g for g in _state(bob)["groups"]} == by
+    assert bob.patch(f"/api/groups/{d0}", json={"parent_id": work, "name": "Manuals", "color": ""}).status_code == 200
+    g = next(g for g in _state(bob)["groups"] if g["id"] == d0)
+    assert (g["parent_id"], g["name"], g["color"]) == (work, "Manuals", "")
+
+
+def test_moving_a_subgroup_out_gives_it_a_colour(two):
+    A, admin, bob, *_ = two
+    work = _grp(bob, "Work", color="#112233")
+    sub = _grp(bob, "Docs", work)
+    assert bob.patch(f"/api/groups/{work}", json={"color": ""}).status_code == 200  # a main group always has a colour
+    assert bob.patch(f"/api/groups/{sub}", json={"name": "Papers"}).status_code == 200  # no parent_id: it stays where it is
+    by = {g["id"]: g for g in _state(bob)["groups"]}
+    assert by[work]["color"] == "#112233" and by[sub]["parent_id"] == work
+    assert bob.patch(f"/api/groups/{sub}", json={"parent_id": None}).status_code == 200
+    g = next(g for g in _state(bob)["groups"] if g["id"] == sub)
+    assert g["parent_id"] is None and g["color"] == "#112233"
+
+
+def test_deleting_groups_keeps_every_link(two):
+    A, admin, bob, *_ = two
+    work = _grp(bob, "Work", color="#112233")
+    docs, old, same = _grp(bob, "Docs", work), _grp(bob, "Old", work), _grp(bob, "Work", work)
+    _grp(bob, "Docs")  # a main group that already has the name
+    for i, g in enumerate((work, docs, old, same)):
+        _link(bob, f"https://w{i}.example", g)
+    n = len(_state(bob)["links"])
+    assert bob.delete(f"/api/groups/{old}").status_code == 200  # a subgroup: its links move up
+    assert _tree(bob)["Work"] == ["https://w0.example", "https://w2.example"]
+    assert bob.delete(f"/api/groups/{work}").status_code == 200  # a main group: subgroups become main groups
+    t = _tree(bob)
+    assert t["Docs"] == [] and t["Docs 2"] == ["https://w1.example"] and t["Work"] == ["https://w3.example"]
+    s = _state(bob)
+    assert len(s["links"]) == n and all(g["parent_id"] is None and g["color"] for g in s["groups"])
+    assert sorted(l["url"] for l in s["links"] if l["group_id"] is None and ".example" in l["url"] and "//w" in l["url"]) == [
+        "https://w0.example", "https://w2.example"]
+
+
+def test_subgroups_are_shared_with_their_group(shared):
+    A, admin, bob, carol, ga, gb, la, lb = shared
+    sub = _grp(admin, "Inside", ga)
+    ls = _link(admin, "https://sub.example", sub)
+    with A.db() as c:
+        c.execute("UPDATE links SET thumb='sub-pic.webp' WHERE id=?", (ls,))
+    open(os.path.join(A.THUMB_DIR, "sub-pic.webp"), "wb").write(b"x")
+    sb = _state(bob)
+    assert [(g["id"], g["parent_id"], g["owner"]) for g in sb["shared_groups"]] == [(ga, None, "admin"), (sub, ga, "admin")]
+    assert sorted(l["id"] for l in sb["shared_links"]) == sorted([la, ls])
+    assert bob.get("/thumbs/sub-pic.webp").status_code == 200 and carol.get("/thumbs/sub-pic.webp").status_code == 404
+    assert bob.post(f"/api/shared/links/{ls}/pin", json={"pinned": True}).status_code == 200
+    assert carol.post(f"/api/shared/links/{ls}/pin", json={"pinned": True}).status_code == 404
+    assert bob.post("/api/links/copy", json={"ids": [ls]}).get_json()["copied"] == 1
+    # still view only
+    assert bob.patch(f"/api/groups/{sub}", json={"name": "Mine"}).status_code == 404
+    assert bob.delete(f"/api/groups/{sub}").status_code == 404
+    assert bob.post("/api/groups", json={"name": "Mine", "parent_id": ga}).status_code == 400
+    assert bob.patch(f"/api/links/{ls}", json={"title": "Mine"}).status_code == 404
+    # a subgroup has no sharing of its own, and can't be left by itself
+    assert admin.post(f"/api/groups/{sub}/shares", json={"username": "carol"}).status_code == 400
+    assert bob.delete(f"/api/shared/{sub}").status_code == 404
+    # stop sharing: everything goes, bob's marks included
+    with A.db() as c:
+        uid = c.execute("SELECT id FROM users WHERE username='bob'").fetchone()[0]
+    assert admin.delete(f"/api/groups/{ga}/shares/{uid}").status_code == 200
+    sb = _state(bob)
+    assert sb["shared_groups"] == [] and sb["shared_links"] == []
+    assert bob.get("/thumbs/sub-pic.webp").status_code == 404
+    with A.db() as c:
+        assert c.execute("SELECT COUNT(*) FROM link_marks WHERE link_id=?", (ls,)).fetchone()[0] == 0
+
+
+def test_private_group_goes_into_a_shared_one_only_after_a_yes(shared):
+    A, admin, bob, carol, ga, gb, la, lb = shared
+    secret = _grp(admin, "Private")
+    ls = _link(admin, "https://private.example", secret)
+    r = admin.patch(f"/api/groups/{secret}", json={"name": "Renamed", "parent_id": ga})
+    assert r.status_code == 409 and r.get_json()["confirm_shared"] is True
+    assert next(g for g in _state(admin)["groups"] if g["id"] == secret)["name"] == "Private"  # nothing changed
+    assert ls not in [l["id"] for l in _state(bob)["shared_links"]]
+    assert admin.patch(f"/api/groups/{secret}", json={"parent_id": ga, "confirm_shared": True}).status_code == 200
+    assert ls in [l["id"] for l in _state(bob)["shared_links"]]
+    assert admin.patch(f"/api/groups/{secret}", json={"parent_id": None}).status_code == 200  # out again: private again
+    assert ls not in [l["id"] for l in _state(bob)["shared_links"]]
+    # a shared group is not put inside another one, and loses nothing when that is refused
+    r = admin.patch(f"/api/groups/{ga}", json={"parent_id": secret, "confirm_shared": True})
+    assert r.status_code == 409 and [g["id"] for g in _state(bob)["shared_groups"]] == [ga]
+    # deleting a shared main group: its subgroups are private afterwards
+    admin.patch(f"/api/groups/{secret}", json={"parent_id": ga, "confirm_shared": True})
+    admin.delete(f"/api/groups/{ga}")
+    assert _state(bob)["shared_groups"] == [] and _state(bob)["shared_links"] == []
+
+
+def test_api_key_names_groups_by_path(two):
+    A, admin, bob, *_ = two
+    garden = _grp(bob, "Garden", color="#3fa55a")
+    roses, other = _grp(bob, "Roses", garden), _grp(bob, "Zoo")
+    docs_in, docs = _grp(bob, "Docs", garden), _grp(bob, "Docs")
+    key = {"Authorization": "Bearer " + _key(bob, "ext")["key"]}
+    anon = A.app.test_client()
+    gs = [g for g in anon.get("/api/groups", headers=key).get_json()["groups"] if g["id"] in (garden, roses, other, docs_in, docs)]
+    assert [g["name"] for g in gs] == ["Garden", "Garden › Roses", "Garden › Docs", "Zoo", "Docs"]
+    assert gs[1]["color"] == "#3fa55a"
+    def add(i, name):
+        r = anon.post("/api/links", json={"url": f"https://p{i}.example", "group": name}, headers=key)
+        assert r.status_code == 201
+        return next(l for l in _state(bob)["links"] if l["id"] == r.get_json()["id"])["group_id"]
+    assert add(1, "Roses") == roses  # a Shortcut keeps working when its group moved into another one
+    assert add(2, "garden › roses") == roses
+    assert add(3, "Docs") == docs and add(4, "Garden › Docs") == docs_in  # a main group comes first
+    new = add(5, "Garden › Brand new")
+    assert next(g for g in _state(bob)["groups"] if g["id"] == new)["parent_id"] == garden
+    r = bob.post("/api/links", json={"url": "https://p1.example"})
+    assert r.status_code == 409 and 'in "Garden › Roses"' in r.get_json()["error"]
+
+
+BOOKMARKS = """<!DOCTYPE NETSCAPE-Bookmark-file-1><H1>Bookmarks</H1><DL><p>
+<DT><H3 PERSONAL_TOOLBAR_FOLDER="true">Bookmarks bar</H3><DL><p>
+  <DT><A HREF="https://loose.example">Loose</A>
+  <DT><H3>Work</H3><DL><p>
+    <DT><A HREF="https://work.example">Work</A>
+    <DT><H3>Docs</H3><DL><p>
+      <DT><A HREF="https://workdocs.example">Docs</A>
+      <DT><H3>2024</H3><DL><p><DT><A HREF="https://deep.example">Deep</A></DL><p>
+    </DL><p>
+  </DL><p>
+  <DT><H3>Home</H3><DL><p><DT><H3>Docs</H3><DL><p><DT><A HREF="https://homedocs.example">Docs</A></DL><p></DL><p>
+</DL><p></DL><p>"""
+
+
+def _import(c, text, **form):
+    r = c.post("/api/import", data={"file": (io.BytesIO(text.encode()), "f"), **form}, content_type="multipart/form-data")
+    assert r.status_code == 200, r.get_json()
+    return r.get_json()
+
+
+def test_folders_in_folders_become_subgroups(two):
+    A, admin, bob, *_ = two
+    assert _import(bob, BOOKMARKS)["added"] == 5
+    t = _tree(bob)
+    assert t["Work"] == ["https://work.example"] and t["Home"] == []
+    assert t["Work › Docs"] == ["https://deep.example", "https://workdocs.example"]  # deeper: in the nearest subgroup
+    assert t["Home › Docs"] == ["https://homedocs.example"] and "Docs" not in t and "Bookmarks bar" not in t
+    d = _import(bob, BOOKMARKS)  # again: nothing new, and each duplicate says where it was and is
+    assert d["added"] == 0 and len(d["duplicates"]) == 5
+    assert {(x["folder"], x["existing"]["group"]) for x in d["duplicates"]} == {
+        ("", ""), ("Work", "Work"), ("Work › Docs", "Work › Docs"), ("Home › Docs", "Home › Docs")}
+
+
+@pytest.mark.parametrize("kind", ["json", "html"])
+def test_export_and_import_keep_subgroups(two, kind):
+    A, admin, bob, *_ = two
+    _import(bob, BOOKMARKS)
+    docs = next(g for g in _state(bob)["groups"] if g["name"] == "Docs")
+    bob.patch(f"/api/groups/{docs['id']}", json={"color": "#abcdef"})
+    _grp(bob, "Empty", _grp(bob, "Hollow"))
+    before = _tree(bob)
+    text = bob.get("/api/export" + ("?format=json" if kind == "json" else "")).get_data(as_text=True)
+    add_user(admin, "dora")
+    dora = sign_in(A, "dora", "userpass11")
+    _import(dora, text)
+    assert _tree(dora) == (before if kind == "json" else {k: v for k, v in before.items() if v or any(
+        x.startswith(k + " ›") and before[x] for x in before)})
+    if kind == "json":
+        subs = {g["name"]: g["color"] for g in _state(dora)["groups"] if g["parent_id"]}
+        assert subs["Empty"] == "" and "#abcdef" in [g["color"] for g in _state(dora)["groups"]]
+
+
+def test_everything_into_one_group_ignores_folders(two):
+    A, admin, bob, *_ = two
+    g = _grp(bob, "All of it")
+    before = len(_state(bob)["groups"])
+    _import(bob, BOOKMARKS, group_id=str(g))
+    assert len(_state(bob)["groups"]) == before and len(_tree(bob)["All of it"]) == 5
+
+
+def _uid(A, name):
+    with A.db() as c:
+        return c.execute("SELECT id FROM users WHERE username=?", (name,)).fetchone()[0]
+
+
+def test_personal_backup_keeps_subgroups_and_never_shares_the_wrong_group(shared):
+    A, admin, bob, carol, ga, gb, la, lb = shared
+    sub = _grp(admin, "Docs", ga, color="#abcdef")
+    _grp(admin, "Follows", ga)
+    _link(admin, "https://sub.example", sub)
+    other = _grp(admin, "Other")
+    # a private subgroup with the same name as the shared main group
+    shared_name = next(g for g in _state(admin)["groups"] if g["id"] == ga)["name"]
+    private = _grp(admin, shared_name, other)
+    _link(admin, "https://private.example", private)
+    before = _tree(admin)
+    data = admin.post("/api/backup", json={"plain": True}).get_data()
+    r = admin.post("/api/restore", data={"file": (io.BytesIO(data), "b.zip")}).get_json()
+    assert r["shares_kept"] == [shared_name]
+    assert _tree(admin) == before
+    cols = {g["name"]: g["color"] for g in _state(admin)["groups"]}
+    assert cols["Docs"] == "#abcdef" and cols["Follows"] == ""
+    urls = [l["url"] for l in _state(bob)["shared_links"]]
+    assert "https://sub.example" in urls and "https://private.example" not in urls
+
+
+def test_restore_does_not_share_a_subgroup_by_its_name(shared):
+    """Only a subgroup in the backup has the shared group's name: the sharing ends."""
+    A, admin, bob, carol, ga, gb, la, lb = shared
+    _link(bob, "https://private.example", _grp(bob, "Team", _grp(bob, "Box")))
+    data = bob.post("/api/backup", json={"plain": True}).get_data()
+    assert bob.post(f"/api/groups/{_grp(bob, 'Team')}/shares", json={"username": "carol"}).status_code == 201
+    r = bob.post("/api/restore", data={"file": (io.BytesIO(data), "b.zip")}).get_json()
+    assert r["shares_ended"] == ["Team"] and r["shares_kept"] == []
+    assert _state(carol)["shared_groups"] == [] and _state(carol)["shared_links"] == []
+
+
+def test_restore_puts_groups_at_most_one_level_deep(two):
+    """A backup file can be made by anyone: a chain or a circle of groups becomes main groups."""
+    A, admin, bob, *_ = two
+    buf, db = io.BytesIO(), sqlite3.connect(":memory:")
+    db.execute("CREATE TABLE groups (id, parent_id, name, color, position)")
+    db.executemany("INSERT INTO groups VALUES (?,?,?,?,?)", [
+        (1, None, "A", "#111111", 1), (2, 1, "B", "", 2), (3, 2, "C", "", 3), (4, 5, "D", "#222222", 4), (5, 4, "E", "", 5), (6, 99, "F", "", 6)])
+    db.execute("CREATE TABLE links AS SELECT 1 AS id, 'https://c.example' AS url, 3 AS group_id, 'C' AS title, 1 AS created_at")
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr(A.BACKUP_DB, db.serialize())
+    A.restore_backup(_uid(A, "bob"), buf.getvalue(), "", {})
+    assert _tree(bob) == {"A": [], "A › B": [], "C": ["https://c.example"], "D": [], "E": [], "F": []}
+    assert all(g["color"] for g in _state(bob)["groups"] if not g["parent_id"])
+
+
+def test_deleting_everything_works_with_equal_names(two):
+    A, admin, bob, *_ = two
+    a, b = _grp(bob, "One"), _grp(bob, "Two")
+    _grp(bob, "Docs"), _grp(bob, "Docs", a), _grp(bob, "Docs", b)
+    with A.db() as c:  # the way an account, a restore and a reset remove groups
+        c.execute("DELETE FROM groups WHERE user_id=?", (_uid(A, "bob"),))
+    assert _state(bob)["groups"] == []
+    _grp(bob, "Docs"), _grp(bob, "Docs", _grp(bob, "One"))
+    assert admin.delete(f"/api/users/{_uid(A, 'bob')}").status_code == 200
+    with A.db() as c:
+        assert c.execute("SELECT COUNT(*) FROM groups WHERE name='Docs'").fetchone()[0] == 0

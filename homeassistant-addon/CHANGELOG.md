@@ -1,5 +1,31 @@
 # Changelog
 
+## 2.14.0
+
+Groups inside groups. Your groups and links stay exactly as they are; nothing changes until you make a subgroup. The database is changed once, by itself, at the first start: **make a backup before you update**, because going back to an older version afterwards is not supported.
+
+### New
+- **Subgroups.** A group can hold subgroups, one level deep. Open a group and press **+ Subgroup**, or choose **Inside group** in a group's **✎** window to put it inside another one or take it out again. Opening a group shows its own links first and then each subgroup under its name; the arrow in front of a group in the list folds them away. In **Sections** they are smaller sections inside their group's section, and on phones they are in the Groups sheet.
+- **Colours that belong together.** A subgroup gets a shade of its group's colour and follows it when that changes. Pick a colour yourself and its dot gets a ring in the group's colour.
+- **The same name twice.** *Work* and *Home* can both have a subgroup *Docs*. TileMark shows both names where needed: *Work › Docs*.
+- **Deleting keeps every link.** A subgroup's links move up to its group; the subgroups of a deleted group become main groups.
+
+### Sharing
+- A shared group is shared **with its subgroups**, still view only. A subgroup can't be shared by itself, and TileMark asks first when you put a group inside a shared one.
+
+### Import, export and backups
+- **Folders inside folders** in a bookmarks file become subgroups. Until now only the innermost folder's name was used, so *Work › Docs* and *Home › Docs* ended up in one group. Links in deeper folders go into the subgroup around them.
+- Both export files and all backups keep subgroups. Older files and backups import and restore as before.
+
+### API keys and the browser extension
+- `/api/groups` lists a subgroup as `Work › Docs`, so the browser extension and the Save to TileMark window show it without an update. `group` in `/api/links` takes that name too. A Shortcut that uses a group's own name keeps working when that group becomes a subgroup.
+
+### Fixed
+- The dot of a white group has a thin outline, so it can be seen on a white page.
+
+### Documentation
+- New section [Subgroups](https://sevagjb.github.io/TileMark/links-and-groups.html#subgroups) in the guide, and additions about sharing, import, backups and API keys. The settings page now names every choice that is kept per device.
+
 ## 2.13.0
 
 Give a group its own tile size. Nothing needs to be done after updating; every group keeps the size it has until you change it.

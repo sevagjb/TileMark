@@ -115,8 +115,8 @@ body .list.thumb-s .thumb { flex-basis: 96px; } body .list.thumb-l .thumb { flex
 .sec-head .n { color: var(--muted); font-size: 13px; }
 .sec-head .open { white-space: nowrap; margin-inline-start: auto; border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 13px; padding: 2px 6px; border-radius: 6px; }
 .sec-head .open:hover { color: var(--text); background: color-mix(in srgb, var(--c) 16%, transparent); }
-.section.collapsed .chev { transform: rotate(-90deg); }
-.section.collapsed .grid { display: none; }
+.section.collapsed > .sec-head .chev { transform: rotate(-90deg); }
+.section.collapsed > .grid { display: none; }
 .section { scroll-margin-top: calc(var(--hdr) + 8px); }
 .section.collapsed { margin-bottom: 8px; }
 .section.collapsed .sec-head { margin-bottom: 0; }
@@ -134,6 +134,44 @@ body .list.thumb-s .thumb { flex-basis: 96px; } body .list.thumb-l .thumb { flex
 .gitem .n { color: var(--muted); font-size: 12.5px; font-weight: 400; }
 .gitem .edit { border: 0; background: none; cursor: pointer; color: var(--muted); padding: 0 2px; display: none; }
 .gitem.on .edit { display: inline; }
+/* subgroups: a group that has some gets an arrow in front; they are listed under it, along a
+   line in the group's colour. Lists without any subgroup look exactly as before. */
+.tree > .gitem:not(.ghost) { padding-inline-start: 32px; }
+.tree > .gitem.has-subs:not(.ghost) { padding-inline-start: 4px; gap: 4px; }
+.tree > .gitem.has-subs .gname { margin-inline-start: 5px; }
+.gitem .tw { border: 0; background: none; color: var(--muted); cursor: pointer; width: 24px; height: 24px; margin-block: -3px; padding: 0; flex: none; display: grid; place-items: center; border-radius: 6px; }
+.gitem .tw:hover { color: var(--text); background: color-mix(in srgb, var(--c, var(--accent)) 18%, transparent); }
+.gitem .tw:focus-visible { outline: 2px solid var(--ring); }
+.gitem .tw svg { transition: transform .15s; } .gitem .tw[aria-expanded="true"] svg { transform: rotate(90deg); }
+[dir=rtl] .gitem .tw svg { transform: rotate(180deg); } [dir=rtl] .gitem .tw[aria-expanded="true"] svg { transform: rotate(90deg); }
+.gsubs { display: flex; flex-direction: column; gap: 4px; margin-inline-start: 15px; padding-inline-start: 10px; border-inline-start: 2px solid color-mix(in srgb, var(--c) 60%, var(--line)); }
+body.compact .gsubs { gap: 1px; }
+/* a hairline keeps a white (or nearly white) group's dot visible on a white page */
+:is(.gitem, .sec-head, .sub-head, .gbtn) .dot, .ptitle i { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--muted) 45%, transparent); }
+/* the dot of a subgroup with a colour of its own: a ring in its group's colour */
+:is(.gitem, .sec-head, .sub-head, .gbtn) .dot.ringed, .ptitle i.ringed { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--rc); margin-inline: 1px 4px; }
+.sub-head { display: flex; align-items: center; gap: 9px; margin: 18px 0 10px; padding: 7px 6px; cursor: pointer; user-select: none; border-radius: 6px 6px 0 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--c) 55%, var(--line)); }
+.sub-head:hover { background: color-mix(in srgb, var(--c) 8%, transparent); }
+.sub-head:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.sub-head.drop { outline: 2px dashed var(--c); outline-offset: 2px; }
+.sub-head .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--c); flex: none; }
+.sub-head .sec-name { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .sub-head .n { color: var(--muted); font-size: 13px; }
+.sub-head .gs { margin-inline-start: auto; }
+.sub-head:hover .gs-b { opacity: 1; }
+.sub-empty { color: var(--muted); font-size: 13px; margin: 0 6px; }
+.crumb { border: 0; background: none; color: var(--muted); font: inherit; font-weight: 400; cursor: pointer; padding: 2px 4px; border-radius: 6px; }
+.crumb:hover { color: var(--text); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.crumb + span { color: var(--muted); font-weight: 400; }
+.section .subs { margin: 14px 0 0 0; margin-inline-start: 12px; }
+.section.collapsed > .subs { display: none; }
+.section .subs .section { margin-bottom: 14px; padding-inline-start: 14px; border-inline-start: 2px solid color-mix(in srgb, var(--c) 55%, var(--line)); }
+.section .subs .sec-head { border-bottom-width: 1px; margin-bottom: 10px; } .section .subs .sec-name { font-size: 14.5px; }
+.section .subs .section.collapsed .sec-head { margin-bottom: 0; }
+.sec-head .addsub { border: 0; background: none; cursor: pointer; color: var(--muted); font-size: 13px; padding: 2px 6px; border-radius: 6px; white-space: nowrap; opacity: 0; }
+.sec-head:hover .addsub, .sec-head .addsub:focus-visible { opacity: 1; } .sec-head .addsub:hover { color: var(--text); background: color-mix(in srgb, var(--c) 16%, transparent); }
+@media (max-width: 1100px), (hover: none) { #addSub, .sec-head .addsub { display: none; } }  /* there: "Inside group" in the group's window */
+.lay-sections #addSub, .at-home #addSub { display: none; }
 .gitem.ghost { color: var(--muted); border: 1px dashed var(--line); margin-top: 8px; justify-content: center; }
 .side hr { border: 0; border-top: 1px solid var(--line); margin: 6px 4px; width: auto; align-self: stretch; }
 .slabel { color: var(--muted); font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; padding: 10px 10px 2px; }
@@ -405,6 +443,8 @@ dialog.sheet::backdrop { background: rgba(10,12,18,.42); }
 .sheet h2 { margin: 2px 18px 8px; font-size: 16px; }
 .sheet-list { overflow-y: auto; overscroll-behavior: contain; padding: 0 10px 14px; display: flex; flex-direction: column; gap: 3px; }
 .sheet-list .gitem { padding-block: 11px; }
+.sheet-list .gitem .tw { width: 36px; height: 40px; margin-block: -10px; margin-inline-start: -4px; }
+.sheet-list.tree > .gitem:not(.ghost) { padding-inline-start: 40px; } .sheet-list.tree > .gitem.has-subs:not(.ghost) { padding-inline-start: 4px; }
 body.compact .sheet-list .gitem { padding-block: 7px; }
 .sheet-list hr { border: 0; border-top: 1px solid var(--line); margin: 6px 4px; }
 .sheet .addsheet { padding: 0 16px 16px; display: flex; flex-direction: column; gap: 10px; }
@@ -494,6 +534,7 @@ body .list.thumb-xs .actions { top: 50%; transform: translateY(-50%); inset-inli
           <button class="btn danger" id="selDelete">Delete</button>
           <button class="btn" id="selAll">Select all</button>
           <button class="btn primary" id="selDone">Done</button></span>
+        <button class="btn not-selecting" id="addSub" type="button" hidden>+ Subgroup</button>
         <button class="btn only-sections not-selecting" id="newGroupBtn">+ New group</button>
         <button class="btn only-sections not-selecting" id="foldAll" title="Collapse all" aria-label="Collapse all"><svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 20l5-5 5 5"/><path d="M7 4l5 5 5-5"/></svg><span class="lbl">Collapse all</span></button>
         <button class="btn only-sections not-selecting" id="unfoldAll" title="Expand all" aria-label="Expand all"><svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 15l5 5 5-5"/><path d="M7 9l5-5 5 5"/></svg><span class="lbl">Expand all</span></button>
@@ -534,13 +575,14 @@ body .list.thumb-xs .actions { top: 50%; transform: translateY(-50%); inset-inli
 <dialog id="groupDlg"><form method="dialog">
   <h2 id="gHead">New group</h2>
   <label for="gName">Name</label><input id="gName" type="text" maxlength="60">
-  <label>Colour</label><div class="swatches" id="gColors"></div>
+  <div id="gInWrap"><label for="gIn">Inside group</label><select id="gIn"></select><p class="hint" id="gInHint" hidden></p></div>
+  <label>Colour</label><button class="btn" type="button" id="gFollow" style="margin-bottom:10px" hidden>Follow the group's colour</button><div class="swatches" id="gColors"></div>
   <div id="gPosWrap"><label for="gPos">Place in the list</label><select id="gPos"></select></div>
   <div id="gShareWrap" hidden>
     <label for="gShareUser">Share with</label>
     <div class="addrow"><input id="gShareUser" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Username of another account" list="gShareList"><datalist id="gShareList"></datalist>
       <button class="btn" type="button" id="gShareAdd">Share</button></div>
-    <p class="hint">They can see this group's links, with their titles, notes and pictures, but can't change anything. Stop sharing at any time.</p>
+    <p class="hint">They can see the links of this group and its subgroups, with their titles, notes and pictures, but can't change anything. Stop sharing at any time.</p>
     <div id="gShares"></div>
   </div>
   <div class="row"><button class="btn danger left" type="button" id="gDelete">Delete group</button>
@@ -841,7 +883,9 @@ function groupSizes() {
   if (!gSizes) { try { gSizes = JSON.parse(localStorage.getItem(gsKey()) || "{}") || {}; } catch { gSizes = {}; } }
   return gSizes;
 }
-const sizeOf = key => { const v = key == null ? "" : groupSizes()[String(key)]; return THUMBS.includes(v) ? v : thumbNow(); };
+// a subgroup without a size of its own has its group's size
+const sizeOf = key => { const m = groupSizes(), g = key == null ? null : group(+key);
+  const v = key == null ? "" : m[String(key)] || (g && g.parent_id ? m[String(g.parent_id)] : ""); return THUMBS.includes(v) ? v : thumbNow(); };
 function setGroupSize(key, v) {
   const m = groupSizes(), known = new Set(["none", ...S.groups.map(g => String(g.id)), ...S.shared_groups.map(g => String(g.id))]);
   if (v) m[key] = v; else delete m[key];
@@ -911,7 +955,7 @@ async function api(method, path, body) {
   else if (body) { opt.headers = { "Content-Type": "application/json" }; opt.body = JSON.stringify(body); }
   const r = await fetch(path, opt), d = await r.json().catch(() => ({}));
   if (r.status === 401 && !path.startsWith("api/login")) { location.href = "login"; throw new Error(t("Please sign in.")); }
-  if (!r.ok) throw new Error(d.error ? t(d.error) : t("Something went wrong ({code}).", { code: r.status }));
+  if (!r.ok) throw Object.assign(new Error(d.error ? t(d.error) : t("Something went wrong ({code}).", { code: r.status })), { data: d });
   return d;
 }
 // Messages: shown in the browser's top layer (a popover), so they appear above an open
@@ -928,6 +972,35 @@ const host = u => { try { return new URL(u).hostname.replace(/^www\./, ""); } ca
 // copy and mark them as favourites (for yourself), but never change them.
 const ownGroup = id => S.groups.find(g => g.id === id);
 const group = id => ownGroup(id) || (S.shared_groups || []).find(g => g.id === id);
+// Subgroups: a group with a parent_id lies inside that group, one level deep. arrange() puts
+// each subgroup right behind its group and works out what the page needs to show it: the
+// name with its group in front (path) and its colour. Without a colour of its own a subgroup
+// gets a shade of its group's colour; with one, its dot gets a ring in the group's colour.
+const SHADES = [74, 54, 34, 64, 44];  // lightness, in the order of the list: adding one at the end changes no other
+function shade(hex, i) {
+  const [r, g, b] = [1, 3, 5].map(k => parseInt(hex.slice(k, k + 2), 16) / 255), max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+  const h = !d ? 0 : max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  const sat = d ? Math.min(.7, d / (1 - Math.abs(max + min - 1))) : 0, l = SHADES[i % SHADES.length] / 100, a = sat * Math.min(l, 1 - l);
+  const part = n => { const k = (n + h * 2) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, "0"); };
+  return "#" + part(0) + part(8) + part(4);
+}
+function arrange(list) {
+  const ids = new Set(list.map(g => g.id)), out = [];
+  for (const g of list) if (!g.parent_id || !ids.has(g.parent_id)) {
+    const subs = list.filter(x => x.parent_id === g.id);
+    Object.assign(g, { parent_id: null, path: g.name, ownColor: g.color, ring: "" }); out.push(g);
+    subs.forEach((x, i) => { out.push(Object.assign(x, { path: g.name + " › " + x.name, ownColor: x.color, ring: x.color ? g.color : "", color: x.color || shade(g.color, i) })); });
+  }
+  return out;
+}
+const everyGroup = () => S.groups.concat(S.shared_groups);
+const subsOf = id => everyGroup().filter(g => g.parent_id === id);
+const mains = list => list.filter(g => !g.parent_id);
+// a link counts for its own group and for the group around that
+const inGroup = (l, id) => { if (l.group_id === id) return true; const g = group(l.group_id); return !!g && g.parent_id === id; };
+const ringDot = (node, g) => { if (g && g.ring) { node.classList.add("ringed"); node.style.setProperty("--rc", g.ring); } return node; };
+let openSubs = new Set(); try { openSubs = new Set(JSON.parse(localStorage.getItem("tm.openSubs") || "[]")); } catch {}  // groups unfolded in the list
+const saveOpenSubs = () => { try { localStorage.setItem("tm.openSubs", JSON.stringify([...openSubs])); } catch {} };
 const allLinks = () => S.links.concat(S.shared_links || []);
 
 // Layout, appearance and sorting are kept on the server per user (localStorage is only
@@ -953,6 +1026,7 @@ async function load() {
   lastLoad = Date.now();
   try { S = await api("GET", "api/state"); } catch (e) { toast(e.message); return; }
   S.shared_groups = S.shared_groups || []; S.shared_links = S.shared_links || [];
+  S.groups = arrange(S.groups); S.shared_groups = arrange(S.shared_groups);
   if (S.version) {  // the version under the name (and on hover), so nobody has to open Settings for it
     $("brandVer").textContent = /^\d/.test(S.version) ? "v" + S.version : S.version;
     document.querySelector(".brand").title = "TileMark " + S.version;
@@ -965,6 +1039,7 @@ async function load() {
   dupok = (S.prefs && S.prefs.dupok) || [];
   // "" is the start screen; a group or list that no longer exists also leads back to it
   if (filter && (filter === "none" ? !S.links.some(l => l.group_id === null) : !(filter in SPECIAL) && !group(+filter))) filter = "";
+  const at = group(+filter); if (at && at.parent_id) openSubs.add(at.parent_id);  // the open subgroup is always in sight
   render();
   clearTimeout(timer);
   if (S.links.some(l => l.status === "pending") || (S.check && S.check.running)) timer = setTimeout(load, 2000);
@@ -986,12 +1061,12 @@ function setFilter(f) {
 function visible() {
   const needle = q.trim().toLowerCase();
   if (needle) return allLinks().filter(l => { const g = group(l.group_id);
-    return (l.title + " " + l.url + " " + l.description + " " + (l.note || "") + " " + (g ? g.name : "")).toLowerCase().includes(needle); });
+    return (l.title + " " + l.url + " " + l.description + " " + (l.note || "") + " " + (g ? g.path : "")).toLowerCase().includes(needle); });
   if (cfg.layout === "sections") return allLinks();
   const byNew = (a, b) => b.created_at - a.created_at || b.id - a.id;
   if (filter === "recent") return allLinks().sort(byNew).slice(0, 30);
   if (filter === "opened") return allLinks().filter(l => l.opened_at).sort((a, b) => b.opened_at - a.opened_at).slice(0, 30);
-  const list = allLinks().filter(l => filter === "all" || (filter === "broken" ? l.broken : filter === "fav" ? l.pinned : filter === "none" ? l.group_id === null : l.group_id === +filter));
+  const list = allLinks().filter(l => filter === "all" || (filter === "broken" ? l.broken : filter === "fav" ? l.pinned : filter === "none" ? l.group_id === null : inGroup(l, +filter)));
   const mode = sortMode(), name = l => (l.title || host(l.url)).toLowerCase();
   if (mode === "newest") list.sort(byNew);
   else if (mode === "oldest") list.sort((a, b) => -byNew(a, b));
@@ -1003,24 +1078,40 @@ function visible() {
 function sideItem(label, key, color, n, g) {
   const c = el("div", { className: "gitem" + (filter === String(key) && !q.trim() ? " on" : ""), tabIndex: 0, role: "button" });
   if (color) c.style.setProperty("--c", color);
-  c.append(el("span", { className: "dot" }), el("span", { className: "gname", textContent: label }));
-  if (g && g.owner) c.append(el("span", { className: "owner", textContent: g.owner, title: t("Shared with you by {owner}", { owner: g.owner }) }));
+  c.append(ringDot(el("span", { className: "dot" }), g), el("span", { className: "gname", textContent: label }));
+  if (g && g.owner && !g.parent_id) c.append(el("span", { className: "owner", textContent: g.owner, title: t("Shared with you by {owner}", { owner: g.owner }) }));
   if (g && g.shares) c.append(el("span", { className: "shr", textContent: "⇄", title: t("Shared with others") }));
   c.append(el("span", { className: "n", textContent: n }));
-  if (g && g.owner) { const b = el("button", { className: "edit", title: t("About this shared group"), textContent: "ⓘ" });
-           b.onclick = e => { e.stopPropagation(); openShared(g); }; c.append(b); }
+  if (g && g.owner) { if (!g.parent_id) { const b = el("button", { className: "edit", title: t("About this shared group"), textContent: "ⓘ" });
+           b.onclick = e => { e.stopPropagation(); openShared(g); }; c.append(b); } }
   else if (g) { const b = el("button", { className: "edit", title: t("Edit group"), textContent: "✎" });
            b.onclick = e => { e.stopPropagation(); openGroup(g); }; c.append(b); dragGroup(c, g); }
   // clicking the open group (or list) again closes it, back to the start screen
   const pick = () => {
     if (q) { q = ""; $("search").value = ""; return setFilter(key); }
+    if (g && subsOf(g.id).length && filter !== String(key)) { openSubs.add(g.id); saveOpenSubs(); }
     setFilter(filter === String(key) ? "" : key);
   };
   c.onclick = pick;
-  c.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } };
+  c.onkeydown = e => { if (e.target === c && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); pick(); } };
   if (key === "none" || (typeof key === "number" && !(g && g.owner))) makeDrop(c, key);  // nothing is dropped on a shared group
   return c;
 }
+// The groups of a list as items, each with its subgroups folded away under it. item(g) makes
+// the item for one group.
+function groupItems(list, item) {
+  return mains(list).flatMap(g => {
+    const subs = subsOf(g.id), it = item(g); if (!subs.length) return [it];
+    const box = el("div", { className: "gsubs", hidden: !openSubs.has(g.id) }, ...subs.map(item)); box.style.setProperty("--c", g.color);
+    const b = el("button", { className: "tw", type: "button" }); b.innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
+    const show = on => { box.hidden = !on; b.setAttribute("aria-expanded", String(on)); b.title = on ? t("Hide subgroups") : t("Show subgroups"); b.setAttribute("aria-label", b.title + ": " + g.name); };
+    show(openSubs.has(g.id));
+    b.onclick = e => { e.stopPropagation(); box.hidden ? openSubs.add(g.id) : openSubs.delete(g.id); saveOpenSubs(); show(box.hidden); };
+    it.classList.add("has-subs"); it.prepend(b);
+    return [it, box];
+  });
+}
+const anySubs = () => everyGroup().some(g => g.parent_id);
 function makeDrop(c, key) {  // drop a card on a group to move it; drop a group on a group to reorder
   c.ondragover = e => { e.preventDefault(); c.classList.add("drop"); };
   c.ondragleave = () => c.classList.remove("drop");
@@ -1028,7 +1119,10 @@ function makeDrop(c, key) {  // drop a card on a group to move it; drop a group 
     const gid = +e.dataTransfer.getData("text/tilemark-group");
     const ids = e.dataTransfer.getData("text/tilemark").split(",").map(Number).filter(Boolean);
     try {
-      if (gid) { if (key !== "none" && gid !== key) await moveGroup(gid, S.groups.findIndex(g => g.id === key)); }
+      if (gid) { if (key !== "none" && gid !== key) {
+        const from = ownGroup(gid), to = ownGroup(key); if (!from || !to) return;
+        if (from.parent_id !== to.parent_id) return toast(t("Dragging changes the order. To put a group inside another one, use ✎ and Inside group."));
+        await moveGroup(gid, S.groups.findIndex(g => g.id === key)); } }
       else if (ids.length) { await api("POST", "api/links/bulk", { ids, group_id: key === "none" ? null : key }); selected.clear(); }
       else return;
       load();
@@ -1038,6 +1132,12 @@ function makeDrop(c, key) {  // drop a card on a group to move it; drop a group 
 async function moveGroup(gid, index) {
   const ids = S.groups.map(g => g.id).filter(i => i !== gid);
   ids.splice(Math.max(0, Math.min(index, ids.length)), 0, gid);
+  await api("POST", "api/groups/order", { ids });
+}
+// put group `gid` right behind its neighbour `after`, or first in its list (after = 0)
+async function placeGroup(gid, after, parent) {
+  const ids = S.groups.map(g => g.id).filter(i => i !== gid), first = S.groups.find(g => g.id !== gid && g.parent_id === parent);
+  ids.splice(after ? ids.indexOf(after) + 1 : first ? ids.indexOf(first.id) : ids.length, 0, gid);
   await api("POST", "api/groups/order", { ids });
 }
 const dragGroup = (node, g) => { node.draggable = true; node.ondragstart = e => { e.dataTransfer.setData("text/tilemark-group", g.id); e.dataTransfer.effectAllowed = "move"; }; };
@@ -1083,7 +1183,7 @@ function addGroupValue(current) {
   return ownGroup(+cfg.defgroup) ? cfg.defgroup : "";
 }
 function fillSelect(sel, value, noneLabel) {
-  sel.replaceChildren(el("option", { value: "", textContent: noneLabel }), ...S.groups.map(g => el("option", { value: g.id, textContent: g.name })));
+  sel.replaceChildren(el("option", { value: "", textContent: noneLabel }), ...S.groups.map(g => el("option", { value: g.id, textContent: g.path })));
   sel.value = value == null ? "" : String(value);
 }
 
@@ -1168,7 +1268,7 @@ function card(l, size = thumbNow()) {
                btn("↻", t("Refresh thumbnail"), async () => { await api("POST", "api/links/" + l.id + "/refresh"); load(); }),
                btn("✕", t("Delete"), () => removeLink(l)));
   }
-  if (g && cfg.layout === "panel" && (!isGroupView() || q.trim())) meta.append(el("span", { className: "tag" }, el("i"), g.name));
+  if (g && cfg.layout === "panel" && (!isGroupView() || q.trim())) meta.append(el("span", { className: "tag", title: g.path }, el("i"), g.path));
   const ttl = el("div", { className: "title" }); if (l.pinned) ttl.append(el("span", { className: "pin", textContent: "★", title: t("Favourite") }));
   ttl.append(l.title || host(l.url));
   const body = el("div", { className: "body" }, ttl);
@@ -1179,46 +1279,52 @@ function card(l, size = thumbNow()) {
   return a;
 }
 
-function section(key, name, color, links, g) {
-  const k = String(key), isC = !expanded.has(k) && !q.trim();
+// subs: [[subgroup, its links], …]. A group starts folded and remembers being opened; inside an
+// open group the subgroups start open and remember being folded ("-" + id).
+const foldKey = g => g && g.parent_id ? "-" + g.id : "";
+function section(key, name, color, links, g, subs = []) {
+  const k = String(key), fk = foldKey(g), isC = (fk ? expanded.has(fk) : !expanded.has(k)) && !q.trim(), all = links.concat(...subs.map(x => x[1]));
   const sec = el("section", { className: "section" + (isC ? " collapsed" : "") }); sec.style.setProperty("--c", color); sec.dataset.key = k;
   const head = el("div", { className: "sec-head", tabIndex: 0, role: "button", title: isC ? t("Expand") : t("Collapse") },
-    el("span", { className: "chev", textContent: "▾" }), el("span", { className: "dot" }),
+    el("span", { className: "chev", textContent: "▾" }), ringDot(el("span", { className: "dot" }), g),
     el("span", { className: "sec-name", textContent: name }));
-  if (g && g.owner) head.append(el("span", { className: "shr", textContent: t("shared by {owner}", { owner: g.owner }) }));
+  if (g && g.owner && !g.parent_id) head.append(el("span", { className: "shr", textContent: t("shared by {owner}", { owner: g.owner }) }));
   else if (g && g.shares) head.append(el("span", { className: "shr", textContent: "⇄", title: t("Shared with others") }));
-  head.append(el("span", { className: "n", textContent: links.length }));
-  if (g && g.owner) { const b = el("button", { className: "edit", type: "button", title: t("About this shared group"), textContent: "ⓘ" });
-           b.onclick = e => { e.stopPropagation(); openShared(g); }; head.append(b); }
+  head.append(el("span", { className: "n", textContent: all.length }));
+  if (g && g.owner) { if (!g.parent_id) { const b = el("button", { className: "edit", type: "button", title: t("About this shared group"), textContent: "ⓘ" });
+           b.onclick = e => { e.stopPropagation(); openShared(g); }; head.append(b); } }
   else if (g) { const b = el("button", { className: "edit", type: "button", title: t("Edit group"), textContent: "✎" });
            b.onclick = e => { e.stopPropagation(); openGroup(g); }; head.append(b); dragGroup(head, g); }
+  if (g && !g.owner && !g.parent_id) { const b = el("button", { className: "addsub", type: "button", textContent: t("+ Subgroup") });
+           b.onclick = e => { e.stopPropagation(); openGroup(null, g.id); }; head.append(b); }
   head.append(sizePicker(k));
   const open = el("button", { className: "open", type: "button", textContent: t("Open all"), title: t("Open all links of this group in tabs") });
-  open.onclick = e => { e.stopPropagation(); openMany(links); };
-  if (links.length) head.append(open);
+  open.onclick = e => { e.stopPropagation(); openMany(all); };
+  if (all.length) head.append(open);
   head.setAttribute("aria-expanded", String(!isC));
-  const toggle = () => { expanded.has(k) ? expanded.delete(k) : expanded.add(k); saveExpanded(); render(); };
+  const toggle = () => { const x = fk || k; expanded.has(x) ? expanded.delete(x) : expanded.add(x); saveExpanded(); render(); };
   head.onclick = toggle;
   head.onkeydown = e => { if (e.target === head && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); toggle(); } };
   if (!(g && g.owner)) makeDrop(head, key);
   const size = sizeOf(k);
   sec.append(head, el("div", { className: "grid thumb-" + size }, ...links.map(l => card(l, size))));
+  if (subs.length) sec.append(el("div", { className: "subs" }, ...subs.map(([x, ls]) => section(x.id, x.name, x.color, ls, x))));
   return sec;
 }
 function renderSections(list) {
   const searching = !!q.trim(), secs = [], keys = [];
   list = [...list].sort((a, b) => b.pinned - a.pinned);
-  for (const g of S.groups) { const ls = list.filter(l => l.group_id === g.id);
-    if (ls.length || !searching) { secs.push(section(g.id, g.name, g.color, ls, g)); keys.push(String(g.id)); } }
+  const add = g => { const ls = list.filter(l => l.group_id === g.id), subs = subsOf(g.id).map(x => [x, list.filter(l => l.group_id === x.id)]).filter(x => x[1].length || !searching);
+    if (ls.length || subs.length || !searching) { secs.push(section(g.id, g.name, g.color, ls, g, subs)); keys.push(String(g.id)); } };
+  mains(S.groups).forEach(add);
   const un = list.filter(l => l.group_id === null);
   if (un.length) { if (S.groups.length || S.shared_groups.length) { secs.push(section("none", t("Ungrouped"), "#9aa3b2", un)); keys.push("none"); }
                    else secs.push(el("div", { className: "grid thumb-" + thumbNow() }, ...un.map(l => card(l)))); }
-  for (const g of S.shared_groups) { const ls = list.filter(l => l.group_id === g.id);
-    if (ls.length || !searching) { secs.push(section(g.id, g.name, g.color, ls, g)); keys.push(String(g.id)); } }
+  mains(S.shared_groups).forEach(add);
   $("board").replaceChildren(...secs);
   $("foldAll").disabled = $("unfoldAll").disabled = searching || !keys.length;
   $("foldAll").onclick = () => { expanded.clear(); saveExpanded(); render(); };
-  $("unfoldAll").onclick = () => { for (const k of keys) expanded.add(k); saveExpanded(); render(); };
+  $("unfoldAll").onclick = () => { for (const k of [...expanded]) if (k.startsWith("-")) expanded.delete(k); for (const k of keys) expanded.add(k); saveExpanded(); render(); };
   $("count").textContent = (list.length === 1 ? t("{n} link", {n: list.length}) : t("{n} links", {n: list.length}));
   const empty = $("empty"); empty.hidden = list.length > 0 || S.groups.length > 0 || S.shared_groups.length > 0;
   if (!empty.hidden) empty.replaceChildren(el("b", { textContent: t("No links yet") }), addHint());
@@ -1228,7 +1334,7 @@ function renderSelection() {
   document.body.classList.toggle("selecting", selecting);
   $("selCount").textContent = t("{n} selected", { n: selected.size });
   const sel = $("selMove");
-  sel.replaceChildren(el("option", { value: "", textContent: t("Move to…") }), ...S.groups.map(g => el("option", { value: g.id, textContent: g.name })),
+  sel.replaceChildren(el("option", { value: "", textContent: t("Move to…") }), ...S.groups.map(g => el("option", { value: g.id, textContent: g.path })),
     el("option", { value: "none", textContent: t("No group") }));
   sel.disabled = $("selDelete").disabled = $("selRefresh").disabled = !selected.size;
 }
@@ -1239,7 +1345,7 @@ function renderHome() {
   else if (matchMedia("(hover: none)").matches) hint.replaceChildren(t("Choose a group to see its links."));
   else { const [a, b] = t("Choose a group, or press {key} to search.").split("{key}");
          hint.replaceChildren(a, el("kbd", { textContent: "/" }), b || ""); }
-  const g = S.groups.length + S.shared_groups.length, f = allLinks().filter(l => l.pinned).length;
+  const g = mains(everyGroup()).length, f = allLinks().filter(l => l.pinned).length;
   $("homeStats").textContent = !n ? "" : [n === 1 ? t("{n} link", { n }) : t("{n} links", { n }),
     g ? (g === 1 ? t("{n} group", { n: g }) : t("{n} groups", { n: g })) : "",
     f ? (f === 1 ? t("{n} favourite", { n: f }) : t("{n} favourites", { n: f })) : ""].filter(Boolean).join(" · ");
@@ -1256,14 +1362,16 @@ function render() {
     return renderSections(visible());
   }
   const searching = !!q.trim(), every = allLinks();
-  $("side").replaceChildren(...sideItems());
+  $("side").classList.toggle("tree", anySubs()); $("side").replaceChildren(...sideItems());
 
   fillSelect($("addGroup"), addGroupValue(ownGroup(+filter) ? filter : null), t("No group"));
   if (home) { $("board").replaceChildren(); $("empty").hidden = true; renderHome(); return; }
-  const list = visible(), g = group(+filter), pt = $("ptitle");
-  pt.replaceChildren();
+  const list = visible(), g = group(+filter), pt = $("ptitle"), up = g && g.parent_id ? group(g.parent_id) : null;
+  pt.replaceChildren(); $("addSub").hidden = searching || !g || !!g.owner || !!g.parent_id;
   if (searching) pt.append(t("Search results"));
-  else if (g) { pt.style.setProperty("--c", g.color); pt.append(el("i"), g.name);
+  else if (g) { pt.style.setProperty("--c", g.color);
+                if (up) { const b = el("button", { className: "crumb", type: "button", textContent: up.name }); b.onclick = () => setFilter(up.id); pt.append(b, el("span", { textContent: "›" })); }
+                pt.append(ringDot(el("i"), g), g.name);
                 if (g.owner) pt.append(el("small", { textContent: t("shared by {owner}", { owner: g.owner }) })); }
   else pt.append(t(SPECIAL[filter] || "All links"));
   const ss = $("sortSel"); ss.hidden = searching || filter === "recent" || filter === "opened"; ss.value = sortMode();
@@ -1271,24 +1379,41 @@ function render() {
   // one group open: its own size, if it has one; search results and the other lists use the default
   const gkey = searching ? null : g ? String(g.id) : filter === "none" ? "none" : null, size = sizeOf(gkey);
   $("gsize").replaceChildren(...(gkey ? [sizePicker(gkey)] : []));
-  $("board").replaceChildren(el("div", { className: "list thumb-" + size }, ...list.map(l => card(l, size))));
+  const rows = (ls, sz) => el("div", { className: "list thumb-" + sz }, ...ls.map(l => card(l, sz)));
+  const subs = g && !searching ? subsOf(g.id) : [];
+  if (subs.length) {  // the group's own links first, then each subgroup under its name
+    const own = list.filter(l => l.group_id === g.id);
+    $("board").replaceChildren(...(own.length ? [rows(own, size)] : []), ...subs.flatMap(x => { const ls = list.filter(l => l.group_id === x.id);
+      return [subHead(x, ls.length), ls.length ? rows(ls, sizeOf(x.id)) : el("p", { className: "sub-empty", textContent: t("No links in this subgroup yet.") })]; }));
+  } else $("board").replaceChildren(rows(list, size));
   $("count").textContent = (list.length === 1 ? t("{n} link", {n: list.length}) : t("{n} links", {n: list.length}));
   $("openAll").hidden = list.length < 2;
   $("refreshAll").hidden = $("selBtn").hidden = !!(g && g.owner);  // nothing to refresh or move in someone else's group
-  const empty = $("empty"); empty.hidden = list.length > 0;
-  if (!list.length) empty.replaceChildren(el("b", { textContent: every.length ? t("Nothing here") : t("No links yet") }),
+  const empty = $("empty"); empty.hidden = list.length > 0 || subs.length > 0;
+  if (!empty.hidden) empty.replaceChildren(el("b", { textContent: every.length ? t("Nothing here") : t("No links yet") }),
     searching ? t("No link matches your search.") : g && g.owner ? t("This shared group is empty.") : filter === "broken" ? t("No broken links.") : filter === "fav" ? t("No favourites yet. Use the ☆ on a card.")
       : filter === "opened" ? t("Links you open will be listed here.") : every.length ? (isPhone() ? t("This group is empty. Tap + to add a link.") : t("This group is empty. Paste a link above, or drag a card onto the group."))
       : addHint());
 }
 
+function subHead(g, n) {  // a subgroup's name above its links, in the Side panel layout: click to open just that one
+  const c = el("div", { className: "sub-head", tabIndex: 0, role: "button", title: t("Open this subgroup") }, ringDot(el("span", { className: "dot" }), g),
+    el("span", { className: "sec-name", textContent: g.name }), el("span", { className: "n", textContent: n }), sizePicker(g.id));
+  c.style.setProperty("--c", g.color);
+  c.onclick = () => setFilter(g.id);
+  c.onkeydown = e => { if (e.target === c && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setFilter(g.id); } };
+  if (!g.owner) makeDrop(c, g.id);
+  return c;
+}
+
 function sideItems() {
   const side = [], ungrouped = S.links.filter(l => l.group_id === null).length;
-  for (const g of S.groups) side.push(sideItem(g.name, g.id, g.color, S.links.filter(l => l.group_id === g.id).length, g));
+  const item = g => sideItem(g.name, g.id, g.color, linkCount(g.id), g);
+  side.push(...groupItems(S.groups, item));
   if (ungrouped && (S.groups.length || S.shared_groups.length)) side.push(sideItem(t("Ungrouped"), "none", "#9aa3b2", ungrouped));
   if (S.shared_groups.length) {
     side.push(el("div", { className: "slabel", textContent: t("Shared with me") }));
-    for (const g of S.shared_groups) side.push(sideItem(g.name, g.id, g.color, S.shared_links.filter(l => l.group_id === g.id).length, g));
+    side.push(...groupItems(S.shared_groups, item));
   }
   if (S.groups.length || S.shared_groups.length) side.push(el("hr"));
   const every = allLinks(), favs = every.filter(l => l.pinned).length, opened = every.filter(l => l.opened_at).length;
@@ -1319,40 +1444,42 @@ function linkCount(key) {
   if (key === "recent") return Math.min(30, every.length);
   if (key === "opened") return Math.min(30, every.filter(l => l.opened_at).length);
   if (key === "none") return S.links.filter(l => l.group_id === null).length;
-  return every.filter(l => l.group_id === +key).length;
+  return every.filter(l => inGroup(l, +key)).length;
 }
 function groupsButton() {
-  const b = $("groupsBtn"), n = S.groups.length + S.shared_groups.length, g = group(+filter);
+  const b = $("groupsBtn"), n = mains(everyGroup()).length, g = group(+filter);
   const sections = cfg.layout === "sections", none = sections || !filter || !!q.trim();
   b.style.setProperty("--c", !none && g ? g.color : "");
-  b.querySelector(".dot").hidden = none;
+  const dot = b.querySelector(".dot"); dot.hidden = none; dot.classList.remove("ringed"); if (!none) ringDot(dot, g);
   const searching = !sections && !!q.trim();
-  $("gbName").textContent = sections ? t("Jump to a group") : searching ? t("Search results") : none ? t("Choose a group") : g ? g.name : t(SPECIAL[filter] || "All links");
+  $("gbName").textContent = sections ? t("Jump to a group") : searching ? t("Search results") : none ? t("Choose a group") : g ? g.path : t(SPECIAL[filter] || "All links");
   $("gbN").textContent = searching ? visible().length : none ? "" : linkCount(filter);
   $("gbAll").textContent = n ? (n === 1 ? t("{n} group", { n }) : t("{n} groups", { n })) : "";
 }
 function jumpTo(key) {
-  const k = String(key); expanded.add(k); saveExpanded(); render();
+  const k = String(key), g = group(+key);
+  if (g && g.parent_id) { expanded.add(String(g.parent_id)); expanded.delete(foldKey(g)); } else expanded.add(k);
+  saveExpanded(); render();
   const sec = [...document.querySelectorAll("#board .section")].find(x => x.dataset.key === k);
   if (sec) sec.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "start" });
 }
 function openGroupsSheet() {
-  const list = $("sheetList");
+  const list = $("sheetList"); list.classList.toggle("tree", anySubs());
   if (cfg.layout === "sections") {
-    const items = S.groups.map(g => [g.name, g.id, g.color, g]);
-    if (S.links.some(l => l.group_id === null) && (S.groups.length || S.shared_groups.length)) items.push([t("Ungrouped"), "none", "#9aa3b2"]);
-    const shared = S.shared_groups.map(g => [g.name, g.id, g.color, g]);
-    const item = ([name, key, color, g]) => { const c = sideItem(name, key, color, linkCount(key), g); c.classList.remove("on");
+    const item = (name, key, color, g) => { const c = sideItem(name, key, color, linkCount(key), g); c.classList.remove("on");
       c.onclick = () => { $("groupsSheet").close(); jumpTo(key); };
-      c.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); c.onclick(); } }; return c; };
-    list.replaceChildren(...items.map(item), ...(shared.length ? [el("div", { className: "slabel", textContent: t("Shared with me") }), ...shared.map(item)] : []));
+      c.onkeydown = e => { if (e.target === c && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); c.onclick(); } }; return c; };
+    const ofGroup = g => item(g.name, g.id, g.color, g);
+    list.replaceChildren(...groupItems(S.groups, ofGroup),
+      ...(S.links.some(l => l.group_id === null) && (S.groups.length || S.shared_groups.length) ? [item(t("Ungrouped"), "none", "#9aa3b2")] : []),
+      ...(S.shared_groups.length ? [el("div", { className: "slabel", textContent: t("Shared with me") }), ...groupItems(S.shared_groups, ofGroup)] : []));
   } else list.replaceChildren(...sideItems());
   $("groupsSheet").showModal();
   const on = list.querySelector(".gitem.on"); if (on) on.scrollIntoView({ block: "nearest" });
 }
 $("groupsBtn").onclick = openGroupsSheet;
 // choosing a group (or a list) closes the sheet; the ✎ / ⓘ buttons open their window over it
-$("sheetList").addEventListener("click", e => { const it = e.target.closest(".gitem"); if (it && !e.target.closest(".edit")) $("groupsSheet").close(); });
+$("sheetList").addEventListener("click", e => { const it = e.target.closest(".gitem"); if (it && !e.target.closest(".edit, .tw")) $("groupsSheet").close(); });
 // Sheets close with a tap beside them, Esc, or a swipe down on the handle at the top
 for (const sh of document.querySelectorAll("dialog.sheet")) {
   sh.addEventListener("click", e => { if (e.target === sh) sh.close(); });
@@ -1430,27 +1557,44 @@ $("lSave").onclick = async () => {
 $("lDelete").onclick = async () => { $("linkDlg").close(); removeLink(editing); };
 
 // groups
-function openGroup(g) {
-  editingGroup = g; $("gHead").textContent = g ? t("Edit group") : t("New group"); $("gName").value = g ? g.name : "";
-  pickedColor = g ? g.color : COLORS[S.groups.length % COLORS.length]; $("gDelete").hidden = !g;
-  // position is chosen by neighbour name: t("First"), or "After <group>"
-  const others = S.groups.filter(x => !g || x.id !== g.id), at = g ? S.groups.findIndex(x => x.id === g.id) : others.length;
-  $("gPos").replaceChildren(el("option", { value: 0, textContent: t("First in the list") }),
-    ...others.map((o, i) => el("option", { value: i + 1, textContent: t("After") + " " + o.name })));
-  $("gPos").value = String(at); $("gPos").dataset.was = String(at);
-  $("gPosWrap").hidden = !others.length;
+let pickedParent = null;
+function openGroup(g, inside = null) {  // inside: make a new subgroup of that group
+  editingGroup = g; pickedParent = g ? g.parent_id : inside;
+  $("gHead").textContent = g ? (g.parent_id ? t("Edit subgroup") : t("Edit group")) : inside ? t("New subgroup") : t("New group"); $("gName").value = g ? g.name : "";
+  pickedColor = g ? g.ownColor : inside ? "" : COLORS[mains(S.groups).length % COLORS.length]; $("gDelete").hidden = !g;
+  const hasSubs = !!g && subsOf(g.id).length > 0, into = mains(S.groups).filter(x => !g || x.id !== g.id);
+  $("gIn").replaceChildren(el("option", { value: "", textContent: t("None: a main group") }), ...into.map(x => el("option", { value: x.id, textContent: x.name })));
+  $("gIn").value = pickedParent ? String(pickedParent) : ""; $("gIn").disabled = hasSubs || !!(g && g.shares);
+  $("gInWrap").hidden = !into.length;
+  const place = () => {  // the place among the groups it will lie between: t("First"), or "After <group>"
+    const others = S.groups.filter(x => x.parent_id === pickedParent && (!g || x.id !== g.id));
+    const row = S.groups.filter(x => x.parent_id === pickedParent), at = g && g.parent_id === pickedParent ? row[row.findIndex(x => x.id === g.id) - 1] : others[others.length - 1];
+    $("gPos").replaceChildren(el("option", { value: 0, textContent: t("First in the list") }), ...others.map(o => el("option", { value: o.id, textContent: t("After") + " " + o.name })));
+    $("gPos").value = String(at ? at.id : 0); $("gPos").dataset.was = g && g.parent_id === pickedParent ? $("gPos").value : "";
+    $("gPosWrap").hidden = !others.length;
+    const p = pickedParent && ownGroup(pickedParent), hint = $("gInHint");
+    hint.textContent = hasSubs ? t("This group has subgroups, so it can't go inside another group.") : g && g.shares ? t("This group is shared. Stop sharing it before you put it inside another group.")
+      : p && p.shares ? t("That group is shared: the people you share it with will see this group's links too.") : "";
+    hint.hidden = !hint.textContent; $("gFollow").hidden = !pickedParent;
+    $("gShareWrap").hidden = !g || !!pickedParent;
+  };
+  $("gIn").onchange = () => { pickedParent = +$("gIn").value || null;
+    if (pickedParent) pickedColor = ""; else if (!pickedColor) pickedColor = g ? g.color : COLORS[mains(S.groups).length % COLORS.length];
+    place(); draw(); };
+  $("gFollow").onclick = () => { pickedColor = ""; draw(); };
   const draw = () => {
-    const isCustom = !COLORS.includes(pickedColor);
+    const isCustom = !!pickedColor && !COLORS.includes(pickedColor);
+    $("gFollow").classList.toggle("primary", !pickedColor); $("gFollow").setAttribute("aria-pressed", String(!pickedColor));
     const pick = el("input", { type: "color", value: /^#[0-9a-f]{6}$/i.test(pickedColor) ? pickedColor : "#4c8bf5" });
     pick.setAttribute("aria-label", t("Choose any colour"));
-    pick.oninput = () => { pickedColor = pick.value; wrap.classList.add("on"); for (const b of $("gColors").querySelectorAll("button")) b.classList.remove("on"); };
+    pick.oninput = () => { pickedColor = pick.value; wrap.classList.add("on"); $("gFollow").classList.remove("primary"); for (const b of $("gColors").querySelectorAll("button")) b.classList.remove("on"); };
     const wrap = el("label", { className: "custom" + (isCustom ? " on" : "") }, pick, t("Other colour…"));
     $("gColors").replaceChildren(...COLORS.map(c => { const b = el("button", { type: "button", className: c === pickedColor ? "on" : "" });
       b.style.setProperty("--c", c); b.setAttribute("aria-label", t("Colour {c}", { c })); b.onclick = () => { pickedColor = c; draw(); }; return b; }), wrap);
   };
-  draw();
-  $("gShareWrap").hidden = !g; $("gShareUser").value = ""; $("gShares").replaceChildren(); $("gShareList").replaceChildren();
-  if (g) { refreshShares(g); fillShareList(); }
+  place(); draw();
+  $("gShareUser").value = ""; $("gShares").replaceChildren(); $("gShareList").replaceChildren();
+  if (g && !g.parent_id) { refreshShares(g); fillShareList(); }
   $("groupDlg").showModal(); $("gName").focus();
 }
 
@@ -1493,14 +1637,14 @@ function openShared(g) {
   sharedOpen = g; $("sgHead").textContent = g.name;
   $("sgOwner").textContent = t("Shared with you by {owner}. You can open and copy its links; only {owner} can change them.", { owner: g.owner });
   fillSelect($("sgGroup"), addGroupValue(null), t("No group"));
-  $("sgCopy").disabled = !S.shared_links.some(l => l.group_id === g.id);
+  $("sgCopy").disabled = !S.shared_links.some(l => inGroup(l, g.id));
   $("sharedDlg").showModal();
 }
-$("sgCopy").onclick = () => copyLinks(S.shared_links.filter(l => l.group_id === sharedOpen.id), +$("sgGroup").value || null, $("sharedDlg"));
+$("sgCopy").onclick = () => copyLinks(S.shared_links.filter(l => inGroup(l, sharedOpen.id)), +$("sgGroup").value || null, $("sharedDlg"));
 $("sgLeave").onclick = async () => {
   const g = sharedOpen;
   if (!confirm(t("Leave “{name}”? Its links disappear from your TileMark; links you copied stay. Only {owner} can share it with you again.", { name: g.name, owner: g.owner }))) return;
-  try { await api("DELETE", "api/shared/" + g.id); $("sharedDlg").close(); if (filter === String(g.id)) setFilter(""); load(); }
+  try { await api("DELETE", "api/shared/" + g.id); $("sharedDlg").close(); if (filter === String(g.id) || (group(+filter) || {}).parent_id === g.id) setFilter(""); load(); }
   catch (e) { toast(e.message); }
 };
 
@@ -1526,17 +1670,28 @@ $("gSave").onclick = async () => {
   const name = $("gName").value.trim(); if (!name) return toast(t("Give the group a name."));
   try {
     let gid = editingGroup && editingGroup.id;
-    if (gid) await api("PATCH", "api/groups/" + gid, { name, color: pickedColor });
-    else gid = (await api("POST", "api/groups", { name, color: pickedColor })).id;
-    if ($("gPos").value !== $("gPos").dataset.was) await moveGroup(gid, +$("gPos").value);
-    if (!editingGroup) { filter = String(gid); localStorage.setItem("tm.filter", filter); expanded.add(filter); saveExpanded(); }
+    const body = { name, color: pickedColor, parent_id: pickedParent };
+    if (gid) {
+      try { await api("PATCH", "api/groups/" + gid, body); }
+      catch (e) {  // into a shared group: only after a clear yes
+        if (!(e.data && e.data.confirm_shared)) throw e;
+        if (!confirm(e.message + "\n\n" + t("Put “{name}” inside it?", { name }))) return;
+        await api("PATCH", "api/groups/" + gid, { ...body, confirm_shared: true });
+      }
+    } else gid = (await api("POST", "api/groups", body)).id;
+    if ($("gPos").value !== $("gPos").dataset.was) await placeGroup(gid, +$("gPos").value, pickedParent);
+    if (pickedParent) { openSubs.add(pickedParent); saveOpenSubs(); }
+    if (!editingGroup) { filter = String(gid); localStorage.setItem("tm.filter", filter); expanded.add(pickedParent ? String(pickedParent) : filter); saveExpanded(); }
     $("groupDlg").close(); load();
   } catch (e) { toast(e.message); }
 };
 $("gName").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); $("gSave").click(); } };
 $("gDelete").onclick = async () => {
-  if (!confirm(t("Delete the group “{name}”?\nIts links are kept and become ungrouped.", { name: editingGroup.name }))) return;
-  try { await api("DELETE", "api/groups/" + editingGroup.id); $("groupDlg").close(); filter = ""; load(); } catch (e) { toast(e.message); }
+  const g = editingGroup, up = g.parent_id && ownGroup(g.parent_id);
+  if (!confirm(up ? t("Delete the subgroup “{name}”?\nIts links are kept and move up to “{group}”.", { name: g.name, group: up.name })
+    : subsOf(g.id).length ? t("Delete the group “{name}”?\nIts subgroups become main groups. Its own links are kept and become ungrouped.", { name: g.name })
+    : t("Delete the group “{name}”?\nIts links are kept and become ungrouped.", { name: g.name }))) return;
+  try { await api("DELETE", "api/groups/" + g.id); $("groupDlg").close(); filter = up ? String(up.id) : ""; load(); } catch (e) { toast(e.message); }
 };
 
 // link check and refreshing
@@ -1580,6 +1735,7 @@ $("refreshAll").onclick = () => refreshMany(visible().filter(l => !l.shared), " 
 $("selRefresh").onclick = () => refreshMany(S.links.filter(l => selected.has(l.id)), "");
 
 // select several links, then move or delete them together
+$("addSub").onclick = () => openGroup(null, +filter);
 $("selBtn").onclick = () => { selecting = true; render(); };
 $("selDone").onclick = () => { selecting = false; selected.clear(); render(); };
 $("selAll").onclick = () => { const v = visible().filter(l => !l.shared); const all = v.every(l => selected.has(l.id)); for (const l of v) all ? selected.delete(l.id) : selected.add(l.id); render(); };
@@ -1885,22 +2041,32 @@ function download(name, text, type) {
 }
 const today = () => new Date().toISOString().slice(0, 10);
 // items: [{url, title, note, group}] -> a TileMark file (importable here) or a browser bookmarks file
+// "Group › Subgroup" -> [group, subgroup]; a plain name -> [name]
+const splitPath = p => { const i = (p || "").indexOf(" › "); return !p ? [] : i < 1 ? [p] : [p.slice(0, i), p.slice(i + 3)]; };
 function tileMarkFile(items) {
-  const groups = [...new Set(items.map(i => i.group).filter(Boolean))].map((name, i) => ({ name, position: i }));
+  const groups = [], seen = new Set();
+  const add = (name, parent) => { const k = JSON.stringify([parent, name]); if (seen.has(k)) return; seen.add(k); groups.push({ name, position: groups.length, ...(parent ? { parent } : {}) }); };
+  for (const i of items) { const [a, b] = splitPath(i.group); if (a) add(a); if (b) add(b, a); }
   return JSON.stringify({ format: "tilemark-export", version: 1, exported_at: Math.floor(Date.now() / 1000), groups,
-    links: items.map((i, n) => ({ url: i.url, title: i.title || "", note: i.note || "", group: i.group || "", position: n })) }, null, 1);
+    links: items.map((i, n) => { const [a, b] = splitPath(i.group);
+      return { url: i.url, title: i.title || "", note: i.note || "", group: b || a || "", ...(b ? { group_parent: a } : {}), position: n }; }) }, null, 1);
 }
 function bookmarksFile(items) {
   const esc = t => String(t || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   const out = ["<!DOCTYPE NETSCAPE-Bookmark-file-1>", '<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=UTF-8">', "<TITLE>Bookmarks</TITLE>", "<H1>Bookmarks</H1>", "<DL><p>"];
-  const byGroup = new Map(); for (const i of items) { const g = i.group || ""; if (!byGroup.has(g)) byGroup.set(g, []); byGroup.get(g).push(i); }
-  for (const [g, list] of byGroup) {
-    const rows = list.map(i => (g ? "        " : "    ") + '<DT><A HREF="' + esc(i.url) + '">' + esc(i.title || i.url) + "</A>");
-    if (g) out.push("    <DT><H3>" + esc(g) + "</H3>", "    <DL><p>", ...rows, "    </DL><p>"); else out.push(...rows);
+  const row = (i, pad) => pad + '<DT><A HREF="' + esc(i.url) + '">' + esc(i.title || i.url) + "</A>";
+  const tree = new Map();  // group -> { own links, subgroups -> links }
+  for (const i of items) { const [g, sub] = splitPath(i.group); if (!g) { out.push(row(i, "    ")); continue; }
+    if (!tree.has(g)) tree.set(g, { own: [], subs: new Map() }); const n = tree.get(g);
+    if (!sub) n.own.push(i); else { if (!n.subs.has(sub)) n.subs.set(sub, []); n.subs.get(sub).push(i); } }
+  for (const [g, n] of tree) {
+    out.push("    <DT><H3>" + esc(g) + "</H3>", "    <DL><p>", ...n.own.map(i => row(i, "        ")));
+    for (const [sub, list] of n.subs) out.push("        <DT><H3>" + esc(sub) + "</H3>", "        <DL><p>", ...list.map(i => row(i, "            ")), "        </DL><p>");
+    out.push("    </DL><p>");
   }
   out.push("</DL><p>", ""); return out.join("\n");
 }
-const asItem = l => ({ url: l.url, title: l.title, note: l.note, group: (group(l.group_id) || {}).name || "" });
+const asItem = l => ({ url: l.url, title: l.title, note: l.note, group: (group(l.group_id) || {}).path || "" });
 
 // ---------------------------------------------------------------- export
 $("exportBtn").onclick = () => $("exportDlg").showModal();
@@ -1937,7 +2103,7 @@ $("revKeep").onclick = async () => {
   const picked = [...$("revList").querySelectorAll("input:checked")].map(b => review[+b.dataset.i]);
   let kept = 0;
   for (const d of picked) {
-    const gid = (S.groups.find(g => g.name.toLowerCase() === (d.folder || "").toLowerCase()) || {}).id || null;
+    const gid = (S.groups.find(g => g.path.toLowerCase() === (d.folder || "").toLowerCase()) || {}).id || null;
     try { await api("POST", "api/links", { url: d.url, title: d.title, note: d.note, group_id: gid, group: gid ? "" : d.folder, allow_duplicate: true }); kept++; }
     catch (e) { toast(e.message); }
   }
@@ -1971,7 +2137,7 @@ function renderDups() {
     const rows = ordered.map((l, i) => el("label", { className: "pick" },
       el("input", { type: "radio", name, value: l.id, checked: i === 0 }),
       el("div", {}, el("b", { textContent: l.title || host(l.url) }),
-        group(l.group_id) ? el("span", { className: "pill", textContent: group(l.group_id).name }) : "",
+        group(l.group_id) ? el("span", { className: "pill", textContent: group(l.group_id).path }) : "",
         l.pinned ? el("span", { className: "pill", textContent: t("★ favourite") }) : "",
         l.custom_thumb ? el("span", { className: "pill", textContent: t("own picture") }) : "",
         el("small", { textContent: l.url }), l.note ? el("small", { textContent: t("Note:") + " " + l.note }) : "")));

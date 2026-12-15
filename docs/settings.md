@@ -15,7 +15,7 @@ In both, each section is a card: click its title to open it. Only one card is op
 
 # 👤 Your account
 
-Your own choices (layout, appearance, language, cards, start screen) are saved **with your account**, so every device you use looks the same. The one exception is the **tile size**, which each device remembers for itself.
+Your own choices (layout, appearance, language, cards, start screen) are saved **with your account**, so every device you use looks the same. The exceptions are the **tile size**, the sizes of single groups, **Full width** and **Compact**: each device remembers those for itself.
 
 ## Username and password
 

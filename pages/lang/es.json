@@ -645,5 +645,7 @@
   "choose": "elegir",
   "open": "abrir",
   "close": "cerrar",
-  "Type a title, address, note or group name.": "Escribe un título, una dirección, una nota o el nombre de un grupo."
+  "Type a title, address, note or group name.": "Escribe un título, una dirección, una nota o el nombre de un grupo.",
+  "Waiting for Home Assistant…": "Esperando a Home Assistant…",
+  "Home Assistant ended this page's session. Reload the page to go on.": "Home Assistant terminó la sesión de esta página. Vuelve a cargar la página para continuar."
 }

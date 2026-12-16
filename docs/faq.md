@@ -97,6 +97,9 @@ The owner stopped sharing it, deleted it, or restored a backup without it. Links
 
 ## Home Assistant
 
+**The sidebar page shows "401: Unauthorized" when I come back to it.**
+Update TileMark: since 2.15.1 it waits a moment and goes on by itself. Home Assistant ends the session of a sidebar page after 15 minutes asleep or in a background tab and renews it when you return; before, TileMark was too quick and ended up on Home Assistant's error page. Reloading the page also helps.
+
 **The update doesn't show up in Home Assistant.**
 Home Assistant checks for updates now and then. Force it: **Settings → Apps → App store → ⋮ → Check for updates**.
 

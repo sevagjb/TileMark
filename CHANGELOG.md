@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.15.1
+
+One fix for the Home Assistant app. Nothing needs to be done after updating.
+
+### Fixed
+- **No more "401: Unauthorized" when you come back to TileMark in the sidebar.** Home Assistant ends the session of a sidebar page after 15 minutes asleep or in a background tab, and renews it when you return. TileMark asked for news at that same moment, was refused, and went to a page that Home Assistant didn't show. Now it waits a moment and goes on where you were. What you were doing, such as saving a link, is sent again by itself.
+
 ## 2.15.0
 
 A new way to search on computers, and a calmer top bar. Nothing needs to be done after updating.

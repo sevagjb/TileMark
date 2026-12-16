@@ -4,7 +4,7 @@ Your web links as picture tiles, in the Home Assistant sidebar. Save a link and 
 
 Every Home Assistant user gets **their own private TileMark**, with no separate login.
 
-![TileMark with groups on the left and the links of one group beside them](https://raw.githubusercontent.com/sevagjb/tilemark/v2.14.1/docs/images/side-panel.webp)
+![TileMark with groups on the left and the links of one group beside them](https://raw.githubusercontent.com/sevagjb/tilemark/v2.15.0/docs/images/side-panel.webp)
 
 The full guide, with every option explained, is on the website: <https://sevagjb.github.io/TileMark/>
 
@@ -36,7 +36,7 @@ Paste an address into the field at the top and press **Enter** (or **Add**). The
 
 ### The buttons on a card
 
-![The buttons on a card](https://raw.githubusercontent.com/sevagjb/tilemark/v2.14.1/docs/images/card-actions.webp)
+![The buttons on a card](https://raw.githubusercontent.com/sevagjb/tilemark/v2.15.0/docs/images/card-actions.webp)
 
 Click a card to open the link. Point at a card (on a phone they are always shown) to see its buttons:
 
@@ -50,7 +50,7 @@ Click a card to open the link. Point at a card (on a phone they are always shown
 
 ### Editing a link
 
-![The edit window](https://raw.githubusercontent.com/sevagjb/tilemark/v2.14.1/docs/images/edit-link.webp)
+![The edit window](https://raw.githubusercontent.com/sevagjb/tilemark/v2.15.0/docs/images/edit-link.webp)
 
 In the edit window you can give a link your own **title**, move it to another **group**, add a **note** (shown on the card and found by search), or use **your own picture**: choose an image file, or paste one with **Ctrl+V**.
 
@@ -71,7 +71,7 @@ Below your groups, TileMark keeps lists for you: **Ungrouped**, **Favourites**, 
 
 **Two layouts** (👤 Your account → Layout): **Side panel** (shown at the top of this page) or **Sections**, all groups on one page with large picture cards:
 
-![The Sections layout in dark mode](https://raw.githubusercontent.com/sevagjb/tilemark/v2.14.1/docs/images/sections-dark.webp)
+![The Sections layout in dark mode](https://raw.githubusercontent.com/sevagjb/tilemark/v2.15.0/docs/images/sections-dark.webp)
 
 **Keyboard shortcuts:** `/` search, `n` add a link, `Esc` close a menu, window or panel, clear the search, or close the open group. All of them: <https://sevagjb.github.io/TileMark/links-and-groups.html#keyboard-shortcuts>
 
@@ -79,7 +79,7 @@ Below your groups, TileMark keeps lists for you: **Ungrouped**, **Favourites**, 
 
 ## Importing bookmarks
 
-![The import window](https://raw.githubusercontent.com/sevagjb/tilemark/v2.14.1/docs/images/import.webp)
+![The import window](https://raw.githubusercontent.com/sevagjb/tilemark/v2.15.0/docs/images/import.webp)
 
 Click **Import** in the top bar (in a narrower window it is behind the button with two arrows, ⇅), then paste links (one per line) or choose a file:
 
@@ -100,13 +100,13 @@ Titles and pictures are fetched in the background, so a big import fills in over
 
 TileMark recognises when two addresses lead to the **same page**, even when they look a little different (`www.` or not, a slash at the end, tracking parameters, `youtu.be` versus `youtube.com`, a redirect).
 
-![Reviewing duplicates after an import](https://raw.githubusercontent.com/sevagjb/tilemark/v2.14.1/docs/images/import-review.webp)
+![Reviewing duplicates after an import](https://raw.githubusercontent.com/sevagjb/tilemark/v2.15.0/docs/images/import-review.webp)
 
 Links you already have are **never added twice and never thrown away silently**. After an import, a window lists them so you can download a copy, keep some anyway, or discard them. For duplicates you already have, a **Duplicates** button appears in the toolbar to clean them up one set at a time.
 
 ## Broken links
 
-![The Broken links list](https://raw.githubusercontent.com/sevagjb/tilemark/v2.14.1/docs/images/broken.webp)
+![The Broken links list](https://raw.githubusercontent.com/sevagjb/tilemark/v2.15.0/docs/images/broken.webp)
 
 **Once a week**, TileMark checks every link in the background. A link that no longer works gets a red **Broken** label and appears in **Broken links** in the left column. When a later check reaches it again, the label disappears by itself. Pages behind a sign-in and sites that are briefly down are not counted.
 
@@ -114,7 +114,7 @@ Links you already have are **never added twice and never thrown away silently**.
 
 ## Settings
 
-![Your account, sliding in from the right](https://raw.githubusercontent.com/sevagjb/tilemark/v2.14.1/docs/images/settings.webp)
+![Your account, sliding in from the right](https://raw.githubusercontent.com/sevagjb/tilemark/v2.15.0/docs/images/settings.webp)
 
 Two panels open from the top right and slide in from the side: **👤 Your account** for everyone, and **⚙ Settings** for admins. Each section is a card: click its title to open it, and a closed card shows a short status. Your own choices are saved with your account, so all your devices look the same; only the tile sizes, **Full width** and **Compact** are remembered per device.
 
@@ -161,7 +161,7 @@ If Home Assistant has an MQTT broker (for example the **Mosquitto broker** app w
 
 Only **counts, times and on/off states** are sent; nobody's links or addresses leave TileMark. The device page also has a **Visit** link that opens TileMark in the sidebar.
 
-![Home Assistant sensors in Settings](https://raw.githubusercontent.com/sevagjb/tilemark/v2.14.1/docs/images/settings-mqtt.webp)
+![Home Assistant sensors in Settings](https://raw.githubusercontent.com/sevagjb/tilemark/v2.15.0/docs/images/settings-mqtt.webp)
 
 An admin can check the connection, change the device name, use another broker or turn it off in **⚙ Settings → Home Assistant sensors**.
 

@@ -64,7 +64,7 @@ To change the order in the menu, move the lines in `languages.json`.
 - **Use the same word for the same thing.** The [glossary](glossary.md#names-in-each-language) lists the main names in every language.
 - **Keep the `{placeholders}` exactly as they are.** `{n}`, `{name}`, `{when}` … are filled in by TileMark. The tests fail if one is missing, misspelled or added.
 - **Keep line breaks (`\n`)** where the English has them; they separate the question from the explanation in confirmation boxes.
-- **Use the informal "you"** (du, je, tu), like the existing languages.
+- **Address people as the language already does:** the informal "you" in Dutch, German and Spanish (je, du, tú), and *vous* in French.
 - **Don't translate** TileMark, Home Assistant, MQTT, API, TLS, 2FA, Dockge or the names of buttons in other apps.
 
 ## Plural forms

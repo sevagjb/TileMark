@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.14.1
+
+Small fixes after 2.14.0. Nothing needs to be done after updating.
+
+### Fixed
+- **Arabic: English titles, notes, descriptions and group names read correctly.** Their full stop was on the wrong side, and a long one lost its beginning instead of its end. Arabic text on the page in another language gets the same care.
+- **The address field has its width back.** In 2.14.0 a long name such as *Home lab › Monitoring* made the group list next to it wider, so the field became too small to read.
+- **A group's name stays on one line** above its links. On windows up to 1300 pixels wide, **Open all in tabs** is an icon to make room, and if it still doesn't fit, buttons move to a second line.
+- **Arabic:** the text about resetting TileMark now uses the same name for **Restore the whole installation** as the card itself.
+
+### Documentation
+- **New page: [Glossary and rules](https://sevagjb.github.io/TileMark/glossary.html)**, with what each word means, the rules TileMark always follows, where each choice is kept, and the main names in all six languages.
+- All pictures are new and show TileMark as it looks now, also in the Home Assistant app's documentation.
+- The website's front page mentions subgroups, and the security page says where **Delete all my links** is.
+
 ## 2.14.0
 
 Groups inside groups. Your groups and links stay exactly as they are; nothing changes until you make a subgroup. The database is changed once, by itself, at the first start: **make a backup before you update**, because going back to an older version afterwards is not supported.

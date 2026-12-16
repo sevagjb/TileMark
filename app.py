@@ -1377,7 +1377,7 @@ class MqttBridge:
                 self.status = {"state": "off", "error": "", "broker": "", "source": ""}
             elif cfg.get("missing"):
                 self.status = {"state": "error", "broker": "", "source": "",
-                               "error": "No broker set" + (" and Home Assistant has no MQTT broker" if HA_ADDON else "") + "."}
+                               "error": "No broker set and Home Assistant has no MQTT broker." if HA_ADDON else "No broker set."}
             else:
                 self._connect(cfg)
         elif self.connected():

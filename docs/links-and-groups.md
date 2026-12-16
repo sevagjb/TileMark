@@ -83,7 +83,7 @@ Groups are like folders, or like the tab groups in your browser: each has a **na
 - **Edit a group:** the **✎** next to its name. There you change the name and colour (pick one, or **Other colour…** for any colour), choose its **Place in the list**, or **Delete group**. Deleting a group keeps its links; they become ungrouped.
 - **Move a link to a group:** drag the card onto the group in the left column, or use **✎** on the card.
 - **Reorder groups:** drag a group onto another one in the left column.
-- **Open all in tabs:** opens every link of the group at once. Your browser may ask you to allow pop-ups the first time.
+- **Open all in tabs** (two overlapping squares on a narrower window): opens every link of the group at once. Your browser may ask you to allow pop-ups the first time.
 
 ### Subgroups
 

@@ -23,6 +23,7 @@ What is planned next, and what each release brought. Changes per version in deta
 
 ### 2.15.1
 - [x] Home Assistant: coming back to the sidebar page after a while no longer shows "401: Unauthorized".
+- [x] No second scrollbar next to a long list of groups.
 
 ### 2.15.0
 - [x] A search window behind a magnifier (or `/`) instead of the search field in the top bar, so the bar fits on one row beside Home Assistant's menu; phones keep their search field.

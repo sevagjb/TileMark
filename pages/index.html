@@ -102,6 +102,7 @@ dialog.find .find-row input { flex: 1; min-width: 0; width: auto; border: 0; bac
 .chip .edit { border: 0; background: none; padding: 0 0 0 2px; cursor: pointer; color: var(--muted); display: none; }
 .chip.on .edit { display: inline; }
 main { max-width: 1500px; margin: 0 auto; padding: 18px 20px 60px; }
+@media (min-width: 761px) { body.lay-panel main { padding-bottom: 18px; } }  /* with the side list's own height this is exactly the window: no second scrollbar */
 .tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; row-gap: 8px; justify-content: flex-end; margin-bottom: 14px; color: var(--muted); font-size: 13.5px; }
 .tools .spacer { flex: 1; }
 .tools .btn .ico { display: none; }  /* Open all, Collapse all, Expand all: icons on phones, words on wider screens */

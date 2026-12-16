@@ -3142,3 +3142,29 @@ def test_deleting_everything_works_with_equal_names(two):
     assert admin.delete(f"/api/users/{_uid(A, 'bob')}").status_code == 200
     with A.db() as c:
         assert c.execute("SELECT COUNT(*) FROM groups WHERE name='Docs'").fetchone()[0] == 0
+
+
+# ------------------------------------------------------------- the glossary
+def test_glossary_matches_the_app(fresh):
+    """docs/glossary.md gives the names in every language and the names in the code: they
+    must be the ones the app really uses."""
+    text = open(os.path.join(ROOT, "docs", "glossary.md"), encoding="utf-8").read()
+    part = lambda title: text.split(f"\n## {title}\n")[1].split("\n## ")[0]
+    rows = [[c.strip() for c in line.strip("|").split("|")] for line in part("Names in each language").splitlines() if line.startswith("|")]
+    langs = json.load(open(os.path.join(ROOT, "pages", "lang", "languages.json"), encoding="utf-8"))
+    assert rows[0] == [l["name"] for l in langs]  # every language, in the order of the menu
+    files = [json.load(open(os.path.join(ROOT, "pages", "lang", l["code"] + ".json"), encoding="utf-8")) for l in langs if l["code"] != "en"]
+    assert len(rows) > 15
+    for row in rows[2:]:
+        assert row[1:] == [f[row[0]] for f in files], row[0]
+    code = part("Names in the code")
+    with fresh.db() as c:
+        tables = {r[0]: {x["name"] for x in c.execute(f"PRAGMA table_info({r[0]})")}
+                  for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+    for name in ("groups", "group_shares", "link_marks", "sessions", "user_settings", "settings"):
+        assert f"`{name}`" in code and name in tables, name
+    for table, col in re.findall(r"`(links)\.(\w+)`", code) + [("groups", "parent_id"), ("groups", "color")]:
+        assert col in tables[table], (table, col)
+    for key in ("layout", "style", "theme", "thumb"):
+        line = next(l for l in code.splitlines() if f"`{key}`" in l)
+        assert re.findall(r"`(\w+)`", line)[1:] == list(fresh.PREF_KEYS[key]), key

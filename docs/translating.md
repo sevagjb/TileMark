@@ -61,6 +61,7 @@ To change the order in the menu, move the lines in `languages.json`.
 
 ## Rules for translations
 
+- **Use the same word for the same thing.** The [glossary](glossary.md#names-in-each-language) lists the main names in every language.
 - **Keep the `{placeholders}` exactly as they are.** `{n}`, `{name}`, `{when}` … are filled in by TileMark. The tests fail if one is missing, misspelled or added.
 - **Keep line breaks (`\n`)** where the English has them; they separate the question from the explanation in confirmation boxes.
 - **Use the informal "you"** (du, je, tu), like the existing languages.

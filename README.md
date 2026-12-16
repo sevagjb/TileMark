@@ -145,6 +145,7 @@ Add the repository, install **TileMark**, turn on **Show in sidebar** and start 
 | [Home Assistant sensors](docs/home-assistant-sensors.md) | Sensors and notifications over MQTT |
 | [Settings](docs/settings.md) | Every option, card by card |
 | [Questions and troubleshooting](docs/faq.md) | Common questions and fixes |
+| [Glossary and rules](docs/glossary.md) | What each word means, the rules TileMark always follows, where each choice is kept |
 | [Translating TileMark](docs/translating.md) | Add a language or improve one |
 
 The same guide, as a website: **<https://sevagjb.github.io/TileMark/>**

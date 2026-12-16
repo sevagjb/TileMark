@@ -33,6 +33,7 @@ PAGES = [
     ("home-assistant-sensors.md", "Home Assistant sensors"),
     ("settings.md", "Settings"),
     ("faq.md", "Questions and troubleshooting"),
+    ("glossary.md", "Glossary and rules"),
     ("translating.md", "Translating TileMark"),
     ("extension-privacy.md", "Extension privacy"),
 ]

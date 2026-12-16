@@ -44,7 +44,7 @@ header { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, va
 .brand .bname { display: flex; flex-direction: column; line-height: 1.05; }
 .brand .ver { font-size: 11px; font-weight: 500; color: var(--muted); letter-spacing: 0; }
 .brand .ver:empty { display: none; }
-.add { flex: 2 .4 360px; min-width: 0; max-width: 520px; display: flex; background: var(--panel); border: 1px solid var(--line);
+.add { flex: 1 1 360px; min-width: 0; max-width: 600px; display: flex; background: var(--panel); border: 1px solid var(--line);
        border-radius: 10px; overflow: hidden; }
 .add:focus-within { border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 22%, transparent); }
 .add input { flex: 1; min-width: 0; border: 0; background: none; padding: 9px 12px; outline: none; }
@@ -52,7 +52,35 @@ header { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, va
 .add button { border: 0; background: var(--accent); color: var(--on-accent); padding: 0 16px; font-weight: 600; cursor: pointer; }
 .search { flex: 3 1 240px; min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; outline: none; }
 .search:focus { border-color: var(--ring); }
-#searchBtn, .iowrap { display: none; }
+/* Computers: the magnifier opens a window to search in (findDlg). Phones: it opens the search row below the bar. */
+@media (min-width: 761px) { .search { display: none; } #searchBtn { margin-inline-start: auto; } .bar > #searchBtn, .iowrap > .btn { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; height: 40px; } }
+.iowrap { display: none; }
+@media (max-width: 1100px) { #importBtn, #exportBtn { display: none; } .iowrap { display: inline-flex; } }
+dialog.find { margin: 8vh auto auto; padding: 0; width: min(640px, calc(100vw - 32px)); max-height: min(720px, 84vh); overflow: hidden; flex-direction: column; border-radius: 16px; }
+dialog.find[open] { display: flex; }
+.find-row { display: flex; align-items: center; gap: 12px; padding: 0 18px; color: var(--muted); flex: none; }
+dialog.find .find-row input { flex: 1; min-width: 0; width: auto; border: 0; background: none; padding: 17px 0; font-size: 18px; outline: none; color: var(--text); }
+.find-list { overflow-y: auto; padding: 8px; border-top: 1px solid var(--line); scroll-padding: 8px; }
+.find-list:empty { display: none; }
+.fi { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 10px; color: inherit; text-decoration: none; cursor: pointer; }
+.fi.on { background: color-mix(in srgb, var(--ring) 16%, var(--panel)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ring) 55%, var(--line)); }
+.fi .fp { flex: none; width: 52px; height: 34px; border-radius: 6px; overflow: hidden; display: grid; place-items: center; font-weight: 700; text-transform: uppercase;
+  background: color-mix(in srgb, var(--c, var(--muted)) 22%, var(--panel)); color: color-mix(in srgb, var(--c, var(--muted)) 75%, var(--text)); }
+.fi .fp img.full { width: 100%; height: 100%; object-fit: cover; } .fi .fp img.icon { width: 22px; height: 22px; object-fit: contain; }
+.fi .ft { flex: 1; min-width: 0; } .fi .ft > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fi .ft b { font-weight: 600; } .fi .ft small { color: var(--muted); font-size: 12.5px; }
+.fi .fg { flex: none; max-width: 38%; display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12.5px; }
+.fi .fg i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--c); } .fi .fg span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fi.all { color: var(--muted); justify-content: center; padding-block: 11px; margin-top: 4px; } .fi.all.on { color: var(--text); }
+.find-foot { flex: none; display: flex; gap: 16px; flex-wrap: wrap; padding: 10px 18px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12.5px; }
+.find-foot kbd, .find-row kbd { font: inherit; font-size: 11.5px; border: 1px solid var(--line); border-radius: 5px; padding: 1px 6px; margin-inline-end: 5px; background: var(--bg); }
+/* The word you searched for, above the cards, with × to clear it */
+.qchip { display: inline-flex; align-items: center; border: 1px solid color-mix(in srgb, var(--ring) 55%, var(--line)); background: color-mix(in srgb, var(--ring) 12%, var(--panel)); color: var(--text); border-radius: 999px; min-width: 0; max-width: 320px; }
+.qchip button { border: 0; background: none; cursor: pointer; padding: 6px 12px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qchip button + button { flex: none; padding-inline: 4px 12px; color: var(--muted); } .qchip button:hover { color: var(--accent); }
+.qchip button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; border-radius: 999px; }
+@media (max-width: 760px) { body:has(.bar.searching) .qchip { display: none; } }  /* there the search row shows the word */
+@media (hover: none) { .find-foot:has(kbd) { display: none; } }  /* no keyboard, no key hints */
 .iowrap { position: relative; }
 .iomenu { position: absolute; top: calc(100% + 6px); inset-inline-end: 0; z-index: 8; min-width: 150px; padding: 5px; background: var(--panel);
           border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); display: flex; flex-direction: column; }
@@ -122,7 +150,7 @@ body .list.thumb-s .thumb { flex-basis: 96px; } body .list.thumb-l .thumb { flex
 .section.collapsed { margin-bottom: 8px; }
 .section.collapsed .sec-head { margin-bottom: 0; }
 .layout { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 24px; align-items: start; }
-.side { position: sticky; top: 80px; max-height: calc(100vh - 100px); overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding-block: 2px; padding-inline: 2px 4px; }
+.side { position: sticky; top: calc(var(--hdr) + 16px); max-height: calc(100vh - var(--hdr) - 36px); overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding-block: 2px; padding-inline: 2px 4px; }
 .gitem { display: flex; align-items: center; gap: 9px; padding: 8px 10px; border-radius: 9px; cursor: pointer; user-select: none; border: 1px solid transparent; }
 .gitem:hover { background: color-mix(in srgb, var(--c, var(--accent)) 10%, transparent); }
 .gitem:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
@@ -517,7 +545,7 @@ body .list.thumb-xs .actions { top: 50%; transform: translateY(-50%); inset-inli
       <button type="submit">Add</button>
     </form>
     <input class="search" id="search" type="search" dir="auto" placeholder="Search" aria-label="Search links">
-    <button class="btn" id="searchBtn" title="Search" aria-label="Search" aria-expanded="false"><svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg></button>
+    <button class="btn" id="searchBtn" title="Search ( / )" aria-label="Search" aria-expanded="false"><svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg></button>
     <button class="btn" id="importBtn">Import</button>
     <button class="btn" id="exportBtn">Export</button>
     <span class="iowrap"><button class="btn" id="ioBtn" title="Import and export" aria-label="Import and export" aria-haspopup="menu" aria-expanded="false"><svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 20V5"/><path d="M4 9l4-4 4 4"/><path d="M16 4v15"/><path d="M12 15l4 4 4-4"/></svg></button>
@@ -533,7 +561,7 @@ body .list.thumb-xs .actions { top: 50%; transform: translateY(-50%); inset-inli
     <nav class="side" id="side" aria-label="Groups"></nav>
     <section>
       <button class="gbtn" id="groupsBtn" type="button" aria-haspopup="dialog" aria-controls="groupsSheet"><span class="dot"></span><span class="gb-name" id="gbName"></span><span class="gb-n" id="gbN"></span><span class="gb-all" id="gbAll"></span><span class="chev" aria-hidden="true"></span></button>
-      <div class="tools"><span class="ptitle" id="ptitle"></span><span id="count"></span><span id="gsize"></span><span class="spacer"></span>
+      <div class="tools"><span class="ptitle" id="ptitle"></span><span class="qchip" id="qchip" hidden><button type="button" id="qAgain" title="Change the search"></button><button type="button" id="qClear" title="Clear the search" aria-label="Clear the search">✕</button></span><span id="count"></span><span id="gsize"></span><span class="spacer"></span>
         <span class="bulk"><b id="selCount">0 selected</b>
           <select id="selMove" aria-label="Move selected links to a group"></select>
           <button class="btn" id="selRefresh">Refresh</button>
@@ -849,6 +877,12 @@ body .list.thumb-xs .actions { top: 50%; transform: translateY(-50%); inset-inli
 </form></dialog>
 <div id="toast" role="status" popover="manual"></div>
 
+<dialog id="findDlg" class="find" aria-label="Search links">
+  <div class="find-row"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+    <input id="findQ" type="text" dir="auto" autocomplete="off" spellcheck="false" placeholder="Search your links" role="combobox" aria-expanded="false" aria-controls="findList" aria-autocomplete="list" aria-label="Search links"></div>
+  <div class="find-list" id="findList" role="listbox" aria-label="Search results"></div>
+  <div class="find-foot" id="findFoot"></div>
+</dialog>
 <dialog id="groupsSheet" class="sheet" aria-labelledby="groupsHead">
   <div class="grab" aria-hidden="true"></div>
   <h2 id="groupsHead">Groups</h2>
@@ -1064,10 +1098,13 @@ function setFilter(f) {
   render();
 }
 
-function visible() {
-  const needle = q.trim().toLowerCase();
-  if (needle) return allLinks().filter(l => { const g = group(l.group_id);
+function matching(text) {  // the links a search finds; the search window and the cards use the same rule
+  const needle = text.trim().toLowerCase();
+  return allLinks().filter(l => { const g = group(l.group_id);
     return (l.title + " " + l.url + " " + l.description + " " + (l.note || "") + " " + (g ? g.path : "")).toLowerCase().includes(needle); });
+}
+function visible() {
+  if (q.trim()) return matching(q);
   if (cfg.layout === "sections") return allLinks();
   const byNew = (a, b) => b.created_at - a.created_at || b.id - a.id;
   if (filter === "recent") return allLinks().sort(byNew).slice(0, 30);
@@ -1154,6 +1191,14 @@ const dragGroup = (node, g) => { node.draggable = true; node.ondragstart = e => 
 // opened from Home Assistant's page instead, which is not sandboxed. Elsewhere (TileMark's
 // own address) nothing changes. Returns false when the browser blocked the tab, true when
 // it opened or when that can't be known.
+function followLink(l, e) {  // open a link the way you chose, and remember that it was opened
+  try { navigator.sendBeacon("api/links/" + l.id + "/opened"); l.opened_at = Math.floor(Date.now() / 1000); setTimeout(render, 0); } catch {}
+  if (!isWeb(l.url)) { e.preventDefault(); return; }
+  if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || cfg.open === "same") return;
+  if (inFrameOfSameSite()) { e.preventDefault(); openTab(l.url); return; }  // see openTab
+  const w = window.open(l.url, "_blank", "noopener,noreferrer");
+  if (w !== undefined) e.preventDefault();
+}
 function inFrameOfSameSite() {
   try { return window.top !== window && !!window.top.document.body; } catch { return false; }
 }
@@ -1243,12 +1288,7 @@ function card(l, size = thumbNow()) {
   };
   a.onclick = e => {  // plain click: open a fresh, independent tab
     if (selecting) { e.preventDefault(); if (!ro) { selected.has(l.id) ? selected.delete(l.id) : selected.add(l.id); render(); } return; }
-    try { navigator.sendBeacon("api/links/" + l.id + "/opened"); l.opened_at = Math.floor(Date.now() / 1000); setTimeout(render, 0); } catch {}
-    if (!isWeb(l.url)) { e.preventDefault(); return; }
-    if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || cfg.open === "same") return;
-    if (inFrameOfSameSite()) { e.preventDefault(); openTab(l.url); return; }  // see openTab
-    const w = window.open(l.url, "_blank", "noopener,noreferrer");
-    if (w !== undefined) e.preventDefault();
+    followLink(l, e);
   };
   const th = el("div", { className: "thumb" });
   const letter = () => el("span", { className: "letter", textContent: (host(l.url)[0] || "?") });
@@ -1360,6 +1400,7 @@ function render() {
   renderSelection();
   $("gsize").replaceChildren();
   showDupCount();
+  $("qchip").hidden = !q.trim(); $("qAgain").textContent = "“" + q.trim() + "”";
   const home = cfg.layout === "panel" && !filter && !q.trim();
   $("home").hidden = !home; document.body.classList.toggle("at-home", home);
   groupsButton();
@@ -1532,7 +1573,54 @@ $("ioBtn").onclick = e => { e.stopPropagation(); showIo($("ioMenu").hidden); };
 for (const b of $("ioMenu").querySelectorAll("button")) b.onclick = () => { showIo(false); $(b.dataset.go).click(); };
 document.addEventListener("click", e => { if (!$("ioMenu").hidden && !e.target.closest(".iowrap")) showIo(false); });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("ioMenu").hidden) { e.preventDefault(); showIo(false); $("ioBtn").focus(); } });
-$("searchBtn").onclick = () => showSearch(!document.querySelector(".bar").classList.contains("searching"));
+$("searchBtn").onclick = () => isPhone() ? showSearch(!document.querySelector(".bar").classList.contains("searching")) : openFind();
+function startSearch() { if (isPhone()) { showSearch(true); $("search").select(); } else openFind(); }  // the / key, and the word above the results
+// computers: a window to search in. It lists the first links found while you type; "Show all"
+// puts every result on the page, as cards.
+const FIND_MAX = 7;
+let findAt = 0;
+function setQuery(v) { q = v; $("search").value = v; render(); }
+function openFind() {
+  if ($("findDlg").open) return;
+  if (drawer) { closeDrawer(); if (drawer) return; }  // a panel that must stay open says so itself
+  $("findQ").value = q; renderFind(); $("findDlg").showModal(); $("findQ").focus(); $("findQ").select();
+}
+function showAll() { const v = $("findQ").value.trim(); $("findDlg").close(); setQuery(v); scrollTo(0, 0); }
+function renderFind() {
+  const text = $("findQ").value.trim(), low = text.toLowerCase(), box = $("findList"); findAt = 0;
+  const found = text ? matching(text) : [], rank = l => { const n = (l.title || host(l.url)).toLowerCase(); return n.startsWith(low) ? 0 : n.includes(low) ? 1 : 2; };
+  found.sort((a, b) => rank(a) - rank(b));  // names first; the sort is stable
+  const rows = found.slice(0, FIND_MAX).map(l => {
+    const g = group(l.group_id), a = el("a", { className: "fi", href: isWeb(l.url) ? l.url : "#", target: cfg.open === "same" ? "_top" : "_blank", rel: "noopener noreferrer", tabIndex: -1 });
+    if (g) a.style.setProperty("--c", g.color);
+    const letter = () => document.createTextNode(host(l.url)[0] || "?"), pic = el("span", { className: "fp" });
+    if (l.thumb) { const img = el("img", { className: l.thumb_kind === "image" ? "full" : "icon", src: "thumbs/" + l.thumb, alt: "" }); img.onerror = () => img.replaceWith(letter()); pic.append(img); } else pic.append(letter());
+    a.append(pic, el("span", { className: "ft" }, el("b", {}, el("bdi", { textContent: l.title || host(l.url) })), el("small", {}, el("bdi", { textContent: l.note || host(l.url) }))));
+    if (g) a.append(el("span", { className: "fg" }, el("i"), el("span", { textContent: g.path })));
+    a.onclick = e => { $("findDlg").close(); followLink(l, e); };
+    return a;
+  });
+  if (found.length) { const n = found.length, all = el("div", { className: "fi all", textContent: n === 1 ? t("Show it on the page") : t("Show all {n} results on the page", { n }) }); all.onclick = showAll; rows.push(all); }
+  rows.forEach((x, i) => { x.id = "find" + i; x.setAttribute("role", "option"); x.onmousemove = () => { if (findAt !== i) markFind(i, false); }; });
+  box.replaceChildren(...rows);
+  $("findQ").setAttribute("aria-expanded", String(rows.length > 0));
+  const key = (k, txt) => el("span", {}, el("kbd", { textContent: k }), txt);
+  $("findFoot").replaceChildren(...(rows.length ? [key("↑ ↓", t("choose")), key("Enter", t("open")), key("Esc", t("close"))]
+    : [el("span", { textContent: text ? t("No link matches your search.") : t("Type a title, address, note or group name.") })]));
+  markFind(0, false);
+}
+function markFind(i, scroll = true) {
+  const rows = [...$("findList").children]; findAt = i;
+  rows.forEach((x, n) => { x.classList.toggle("on", n === i); x.setAttribute("aria-selected", String(n === i)); });
+  if (rows[i]) { $("findQ").setAttribute("aria-activedescendant", rows[i].id); if (scroll) rows[i].scrollIntoView({ block: "nearest" }); } else $("findQ").removeAttribute("aria-activedescendant");
+}
+$("findQ").oninput = renderFind;
+$("findQ").onkeydown = e => {
+  const n = $("findList").children.length; if (e.isComposing || !n) return;
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); markFind((findAt + (e.key === "ArrowDown" ? 1 : n - 1)) % n); }
+  else if (e.key === "Enter") { e.preventDefault(); $("findList").children[findAt].click(); }
+};
+$("qAgain").onclick = startSearch; $("qClear").onclick = () => setQuery("");
 $("search").addEventListener("blur", () => { if (!$("search").value) setTimeout(() => { if (document.activeElement !== $("searchBtn")) showSearch(false); }, 150); });
 $("addGroup").addEventListener("change", e => { if (!ownGroup(+filter)) addGroupPicked = e.target.value; });
 $("openAll").onclick = () => openMany(visible());
@@ -2179,11 +2267,12 @@ document.addEventListener("keydown", e => {
     if (e.defaultPrevented) return;  // already used: a menu or the selection was closed
     if (t === $("search") && $("search").value) { $("search").value = ""; q = ""; render(); }
     else if (typing) t.blur();
+    else if (q.trim()) setQuery("");
     else if (cfg.layout === "panel" && filter && !q.trim()) setFilter("");  // close the open group
     return;
   }
   if (typing) return;
-  if (e.key === "/") { e.preventDefault(); $("search").focus(); $("search").select(); }
+  if (e.key === "/") { e.preventDefault(); startSearch(); }
   else if (e.key === "n") { e.preventDefault(); if (isPhone()) $("fab").click(); else $("addUrl").focus(); }
 });
 

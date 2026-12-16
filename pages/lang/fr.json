@@ -635,5 +635,15 @@
   "This group has subgroups, so it can't go inside another group.": "Ce groupe a des sous-groupes, il ne peut donc pas aller dans un autre groupe.",
   "This group is shared. Stop sharing it before you put it inside another group.": "Ce groupe est partagé. Arrêtez le partage avant de le placer dans un autre groupe.",
   "That group is shared: the people you share it with will see this group's links too.": "Ce groupe-là est partagé : les personnes avec qui vous le partagez verront aussi les liens de ce groupe.",
-  "A subgroup is shared together with its group. Share the group instead.": "Un sous-groupe est partagé avec son groupe. Partagez plutôt le groupe."
+  "A subgroup is shared together with its group. Share the group instead.": "Un sous-groupe est partagé avec son groupe. Partagez plutôt le groupe.",
+  "Search ( / )": "Rechercher ( / )",
+  "Search your links": "Rechercher dans vos liens",
+  "Change the search": "Modifier la recherche",
+  "Clear the search": "Effacer la recherche",
+  "Show it on the page": "L'afficher sur la page",
+  "Show all {n} results on the page": "Afficher les {n} résultats sur la page",
+  "choose": "choisir",
+  "open": "ouvrir",
+  "close": "fermer",
+  "Type a title, address, note or group name.": "Saisissez un titre, une adresse, une note ou un nom de groupe."
 }

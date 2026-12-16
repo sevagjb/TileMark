@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.15.0
+
+A new way to search on computers, and a calmer top bar. Nothing needs to be done after updating.
+
+### New
+- **The search window.** The search field in the top bar is now a **magnifier**. Click it, or press `/`, and a window opens over the page. It lists links while you type, with their picture and group, and the ones with your word in the title come first. Choose with the arrow keys or the mouse; `Enter` opens the link.
+- **Show all results on the page.** The last line in the window shows every result as cards, as before. Your word stays above them: click it to change the search, or ✕ to clear it.
+- On **phones** nothing changes: the magnifier opens the search field, as it did.
+
+### Better
+- **The top bar fits on one row** in a narrower window, such as beside Home Assistant's menu, and the address field is about twice as wide there. Up to 1100 pixels wide, **Import** and **Export** share one button with two arrows.
+- **The list of groups follows the height of the top bar.** It no longer slides under the bar, or gives a second scrollbar, when the bar needs two rows.
+
+### Documentation
+- The guide, README, website and the Home Assistant app's pages explain the search window, with new pictures.
+- **[Working on TileMark](https://github.com/sevagjb/TileMark/blob/main/CONTRIBUTING.md)** is new: the checklist that goes with every change.
+
 ## 2.14.1
 
 Small fixes after 2.14.0. Nothing needs to be done after updating.

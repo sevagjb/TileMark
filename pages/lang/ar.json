@@ -908,5 +908,15 @@
   "This group has subgroups, so it can't go inside another group.": "تحتوي هذه المجموعة على مجموعات فرعية، لذلك لا يمكن وضعها داخل مجموعة أخرى.",
   "This group is shared. Stop sharing it before you put it inside another group.": "هذه المجموعة مشتركة. أوقف مشاركتها قبل وضعها داخل مجموعة أخرى.",
   "That group is shared: the people you share it with will see this group's links too.": "تلك المجموعة مشتركة: سيرى من تشاركها معهم روابط هذه المجموعة أيضًا.",
-  "A subgroup is shared together with its group. Share the group instead.": "تُشارَك المجموعة الفرعية مع مجموعتها. شارك المجموعة بدلًا من ذلك."
+  "A subgroup is shared together with its group. Share the group instead.": "تُشارَك المجموعة الفرعية مع مجموعتها. شارك المجموعة بدلًا من ذلك.",
+  "Search ( / )": "بحث ( / )",
+  "Search your links": "ابحث في روابطك",
+  "Change the search": "تغيير البحث",
+  "Clear the search": "مسح البحث",
+  "Show it on the page": "عرضه في الصفحة",
+  "Show all {n} results on the page": "عرض كل النتائج ({n}) في الصفحة",
+  "choose": "اختيار",
+  "open": "فتح",
+  "close": "إغلاق",
+  "Type a title, address, note or group name.": "اكتب عنوانًا أو رابطًا أو ملاحظة أو اسم مجموعة."
 }

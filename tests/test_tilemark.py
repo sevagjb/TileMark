@@ -3168,3 +3168,46 @@ def test_glossary_matches_the_app(fresh):
     for key in ("layout", "style", "theme", "thumb"):
         line = next(l for l in code.splitlines() if f"`{key}`" in l)
         assert re.findall(r"`(\w+)`", line)[1:] == list(fresh.PREF_KEYS[key]), key
+
+
+# ------------------------------------------------------------------- 2.15.0
+def test_search_window(fresh):
+    """Computers search in a window behind the magnifier or the / key; phones keep the field.
+    The window and the cards must find the same links, so both use matching()."""
+    page = setup_admin(fresh).get("/").get_data(as_text=True)
+    assert '<dialog id="findDlg" class="find"' in page and 'role="combobox"' in page and 'role="listbox"' in page
+    assert "if (q.trim()) return matching(q);" in page and "matching(text) : []" in page
+    assert page.count("function matching(") == 1 and page.count("toLowerCase().includes(needle)") == 1
+    assert 'e.key === "/") { e.preventDefault(); startSearch(); }' in page
+    for files in _lang_files().values():
+        for text in ("Search your links", "Show all {n} results on the page", "Type a title, address, note or group name."):
+            assert files[text], text
+
+
+def test_release_is_written_up_everywhere():
+    """CONTRIBUTING.md: the newest version is in the roadmap, and every picture is shown somewhere."""
+    read = lambda *p: open(os.path.join(ROOT, *p), encoding="utf-8").read()
+    newest = re.search(r"^## (\d+\.\d+\.\d+)$", read("CHANGELOG.md"), re.M).group(1)
+    assert f"\n### {newest}\n" in read("ROADMAP.md"), f"add {newest} to the roadmap, under Done"
+    texts = read("README.md") + read("scripts", "site", "index.html") + "".join(
+        read("docs", f) for f in os.listdir(os.path.join(ROOT, "docs")) if f.endswith(".md"))
+    script = read("scripts", "screenshots.py")
+    for picture in os.listdir(os.path.join(ROOT, "docs", "images")):
+        assert f"images/{picture}" in texts, f"{picture} isn't used anywhere"
+        assert f'save("{picture[:-5]}"' in script, f"scripts/screenshots.py doesn't make {picture}"
+
+
+def test_pull_request_checklist():
+    """Every point of the checklist is explained, and a pull request passes only with all of them ticked."""
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    import check_list
+    points = check_list.points()
+    guide = open(os.path.join(ROOT, "CONTRIBUTING.md"), encoding="utf-8").read()
+    assert re.findall(r"^\d+\. \*\*([^*]+)\.\*\*", guide, re.M) == points and len(points) == 10
+    template = open(os.path.join(ROOT, ".github", "pull_request_template.md"), encoding="utf-8").read()
+    assert check_list.open_points(template) == points  # nothing is ticked beforehand
+    assert check_list.open_points("") == points and check_list.open_points(None) == points
+    done = template.replace("- [ ]", "- [x]")
+    assert check_list.open_points(done) == []
+    assert check_list.open_points(done.replace("\n", "\r\n")) == []  # as GitHub's web page sends it
+    assert check_list.open_points(done.replace("- [x] **Pictures", "- [ ] **Pictures")) == ["Pictures"]

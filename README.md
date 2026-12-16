@@ -44,7 +44,7 @@
 - Coloured groups with subgroups, drag-and-drop order, favourites and notes
 - Sort by your order, newest, oldest, name or site
 - Select many links to move, refresh or delete together
-- Search across titles, addresses, notes and groups
+- Search from anywhere with the magnifier or `/`: results while you type, across titles, addresses, notes and groups
 - Your own picture for any card (upload or paste)
 - Share a group with someone else on the same TileMark: they can view and copy, only you change it
 
@@ -124,6 +124,10 @@ Add the repository, install **TileMark**, turn on **Show in sidebar** and start 
 <td width="50%"><img src="docs/images/import-review.webp" alt="Reviewing duplicates after an import"><br><sub><b>Import review</b>: duplicates are listed, never lost</sub></td>
 </tr>
 <tr>
+<td><img src="docs/images/search.webp" alt="The search window with results while you type"><br><sub><b>Search</b>: press <code>/</code>, type, press Enter</sub></td>
+<td><img src="docs/images/subgroups.webp" alt="A group with its subgroups"><br><sub><b>Subgroups</b>: groups inside a group, in matching colours</sub></td>
+</tr>
+<tr>
 <td><img src="docs/images/settings.webp" alt="Your account as a side panel with cards"><br><sub><b>Your account</b>: a side panel with one card per topic</sub></td>
 <td><img src="docs/images/arabic.webp" alt="TileMark in Arabic"><br><sub><b>Six languages</b>, including Arabic right to left</sub></td>
 </tr>
@@ -147,6 +151,7 @@ Add the repository, install **TileMark**, turn on **Show in sidebar** and start 
 | [Questions and troubleshooting](docs/faq.md) | Common questions and fixes |
 | [Glossary and rules](docs/glossary.md) | What each word means, the rules TileMark always follows, where each choice is kept |
 | [Translating TileMark](docs/translating.md) | Add a language or improve one |
+| [Working on TileMark](CONTRIBUTING.md) | The checklist that goes with every change |
 
 The same guide, as a website: **<https://sevagjb.github.io/TileMark/>**
 

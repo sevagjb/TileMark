@@ -21,6 +21,13 @@ What is planned next, and what each release brought. Changes per version in deta
 
 ## Done
 
+### 2.15.0
+- [x] A search window behind a magnifier (or `/`) instead of the search field in the top bar, so the bar fits on one row beside Home Assistant's menu; phones keep their search field.
+- [x] A checklist for every change: app, translations, README, guide, website, Home Assistant pages and pictures.
+
+### 2.14.1
+- [x] Arabic text direction in cards, the width of the address field, and new pictures; the glossary and rules page.
+
 ### 2.14.0
 - [x] Subgroups: a group inside a group, one level deep, in both layouts and on phones, shared together with their group, and kept by import, export and backups.
 

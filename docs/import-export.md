@@ -6,7 +6,7 @@ Bring your existing bookmarks into TileMark in one go, and take your links out a
 
 ![The import window](images/import.webp)
 
-Click **Import** in the top bar. You can:
+Click **Import** in the top bar. In a narrower window and on a phone, **Import** and **Export** share one button with two arrows (⇅). You can:
 
 - **paste links**, one per line, into the box; or
 - **choose a file**:

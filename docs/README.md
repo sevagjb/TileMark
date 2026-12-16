@@ -19,4 +19,4 @@ Everything TileMark can do, explained step by step. New here? Start with **Getti
 | [Glossary and rules](glossary.md) | What each word means, the rules TileMark always follows, where each choice is kept, and earlier names. |
 | [Translating TileMark](translating.md) | How the languages are organised, and how to add or improve one. |
 
-Also: what changed in each version is in the [changelog](../CHANGELOG.md), and what's coming is in the [roadmap](../ROADMAP.md).
+Also: what changed in each version is in the [changelog](../CHANGELOG.md), and what's coming is in the [roadmap](../ROADMAP.md). Changing something yourself? [Working on TileMark](../CONTRIBUTING.md) has the checklist that goes with every change.

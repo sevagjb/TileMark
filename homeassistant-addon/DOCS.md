@@ -65,6 +65,8 @@ Groups are like folders, or like the tab groups in your browser: each has a **na
 - **Open all in tabs** (two overlapping squares on a narrower window) opens every link of a group at once.
 - **Share a group** with someone else on the same TileMark: **✎** → **Share with** → their username → **Share**. They see it under **Shared with me** and can open, search and copy its links (**⧉**, or **ⓘ → Copy all**), set favourites for themselves and leave it; only you change it. Admins pick the username from a list; everyone else types it exactly, unless an admin turns on the list for everyone in **⚙ Settings → Installation**. Details: [Sharing a group](https://sevagjb.github.io/TileMark/links-and-groups.html#sharing-a-group).
 
+**Searching:** click the **magnifier** at the top or press `/`, and type. Choose a link with the arrow keys or the mouse, or take the last line to show all results on the page. On a phone the magnifier opens a search field. Details: [Search](https://sevagjb.github.io/TileMark/links-and-groups.html#search).
+
 Below your groups, TileMark keeps lists for you: **Ungrouped**, **Favourites**, **All links**, **Recently added**, **Recently opened**, and, when there are any, **Broken links** and **Duplicates**.
 
 **Two layouts** (👤 Your account → Layout): **Side panel** (shown at the top of this page) or **Sections**, all groups on one page with large picture cards:
@@ -79,7 +81,7 @@ Below your groups, TileMark keeps lists for you: **Ungrouped**, **Favourites**, 
 
 ![The import window](https://raw.githubusercontent.com/sevagjb/tilemark/v2.14.1/docs/images/import.webp)
 
-Click **Import** in the top bar, then paste links (one per line) or choose a file:
+Click **Import** in the top bar (in a narrower window it is behind the button with two arrows, ⇅), then paste links (one per line) or choose a file:
 
 - a **bookmarks / favorites export** from Edge, Chrome, Firefox, Brave or Safari (`.html`): each folder becomes a group;
 - a **TileMark file** (`.json`, from **Export**), with groups, colours, notes, favourites and pictures;

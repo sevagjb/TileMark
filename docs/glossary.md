@@ -4,7 +4,7 @@ What the words in TileMark mean, the rules it always follows, and where each cho
 
 **On this page:** [Names](#names) · [Rules](#rules) · [Where each choice is kept](#where-each-choice-is-kept) · [Names in each language](#names-in-each-language) · [Names in the code](#names-in-the-code) · [Earlier names](#earlier-names)
 
-What changed in each version is in the [changelog](../CHANGELOG.md); what is planned is in the [roadmap](../ROADMAP.md).
+What changed in each version is in the [changelog](../CHANGELOG.md); what is planned is in the [roadmap](../ROADMAP.md). What must be checked with every change is in [Working on TileMark](../CONTRIBUTING.md).
 
 ## Names
 
@@ -32,6 +32,7 @@ What changed in each version is in the [changelog](../CHANGELOG.md); what is pla
 | **Layout** | How groups and links are arranged: **Side panel** (groups on the left, links beside them) or **Sections** (all groups on one page). |
 | **Style** and **Mode** | The style is the set of colours: **Classic** or **Workshop**. The mode is light, dark or following your device. |
 | **Tile size** | Extra small, Small, Medium or Large. A group can have a size of its own. |
+| **Search window** | The window behind the magnifier, or the `/` key, that lists links while you type. Phones have a search field instead. |
 | **Start screen** | What you see in the Side panel layout when no group is open. |
 | **👤 Your account** | The panel for everyone: your sign-in, your own choices and your own links. |
 | **⚙ Settings** | The panel for admins: the whole installation. |
@@ -98,6 +99,10 @@ These hold everywhere in TileMark. A change that breaks one of them is a mistake
 - **Stopping takes effect at once.** The group disappears for the other person; the copies they made are theirs.
 - **The owner decides, never a file.** Your own backup doesn't say who a group was shared with. [Backups and shared groups](backups.md#backups-and-shared-groups)
 
+### Searching
+
+- **One search, one result.** The search window and the cards on the page look in the same places: title, address, description, note and group name. The window only shows fewer and puts titles first. [Search](links-and-groups.md#search)
+
 ### Groups
 
 - **One level deep.** A subgroup has no subgroups of its own.
@@ -141,6 +146,7 @@ The names as they are in the interface, for whoever writes or translates a text.
 | Link check | Linkcontrole | Link-Prüfung | Vérification des liens | Comprobación de enlaces | فحص الروابط |
 | Side panel | Zijpaneel | Seitenleiste | Panneau latéral | Panel lateral | لوحة جانبية |
 | Sections | Secties | Abschnitte | Sections | Secciones | أقسام |
+| Search | Zoeken | Suchen | Rechercher | Buscar | بحث |
 | Start screen | Startscherm | Startbildschirm | Écran d'accueil | Pantalla de inicio | شاشة البدء |
 | Tile size | Tegelgrootte | Kachelgröße | Taille des tuiles | Tamaño de los mosaicos | حجم البطاقات |
 | Your account | Je account | Dein Konto | Votre compte | Tu cuenta | حسابك |
@@ -184,5 +190,6 @@ Older release notes, posts and links may still use these.
 | Settings, one window for everyone | **👤 Your account** for yourself, **⚙ Settings** for admins | 2.8.0 |
 | The API key, one per account | **API keys**, one per device or app. The old one is called **Default**. | 2.11.0 |
 | Appearance: light or dark | **Style** and **Mode** | 2.12.0 |
+| The search field in the top bar, on computers | The **magnifier** and the **search window** | 2.15.0 |
 
 Firefox and Edge call browser extensions "add-ons" in their stores. In TileMark's own texts it is always the **browser extension**.

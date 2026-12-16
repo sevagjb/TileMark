@@ -5,6 +5,7 @@ Your web links as picture tiles, in the Home Assistant sidebar. Coloured groups 
 ![TileMark with groups on the left and the links of one group beside them](https://raw.githubusercontent.com/sevagjb/tilemark/v2.14.1/docs/images/side-panel.webp)
 
 - **Save a link** and TileMark adds its title, description and picture.
+- **Find a link** with the magnifier or the `/` key: results show while you type.
 - **Import** your browser bookmarks in one go; folders become groups and subgroups.
 - **Two layouts**, light and dark, in English, Nederlands, Deutsch, Français, Español and العربية.
 - **Home Assistant backups** include TileMark; each person can also download their own backup.

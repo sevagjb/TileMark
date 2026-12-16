@@ -11,9 +11,9 @@ Everything you do day to day happens on one page. This guide walks through it fr
 | **TileMark** (top left) | The version you are running is shown under the name. |
 | **Paste a link and press Enter** | Saves a link. The list next to it chooses the group it goes to. On a phone this is the round **+** button at the bottom instead (see [On a phone](#on-a-phone)). |
 | **Add** | Same as pressing Enter. |
-| **Search** | Finds links by title, address, description, note or group name, across all your groups. |
+| **Magnifier** | Opens the [search window](#search). The `/` key does the same. |
 | **Import** | Brings in browser bookmarks, a list of links or a TileMark file. See [Import and export](import-export.md). |
-| **Export** | Downloads your links as a TileMark file or a bookmarks file. |
+| **Export** | Downloads your links as a TileMark file or a bookmarks file. In a narrower window, **Import** and **Export** share one button with two arrows (⇅). |
 | **Light bulb** | Opens this guide on the website. |
 | **👤** | Opens [Your account](settings.md): your sign-in and your own choices, in a panel that slides in from the right. |
 | **⚙** | Opens [Settings](settings.md#-settings-admin), the settings of the whole installation. Only admins see this button. |
@@ -198,9 +198,17 @@ Group sizes are kept **on this device only**, like the tile size itself: they ar
 
 ## Search
 
-Type in **Search** to find links by title, address, description, note or the name of their group or subgroup. Results come from all your groups; clear the field (or press **Esc**) to go back.
+Click the **magnifier** in the top bar, or press `/`. A search window opens over the page.
 
-On a phone, tap the magnifier next to the name to open the search field. It closes again when you leave it empty.
+![The search window with the results of a search](images/search.webp)
+
+TileMark looks in the title, address, description, note and the name of the group or subgroup of every link, in all your groups and the ones shared with you. While you type, the window lists the first 7 links it finds, those with your word in the **title** first.
+
+- **Open a link:** click it, or choose it with `↑` and `↓` and press `Enter`.
+- **See everything:** the last line, **Show all results on the page**, shows every result as cards, so you can edit, select or move them. Your word stays above the cards: click it to change the search, or **✕** to clear it and go back.
+- **Close the window:** press `Esc` or click beside it. A search shown on the page stays until you clear it.
+
+**On a phone**, the magnifier opens a search field under the top bar, and the cards on the page change while you type. The field closes again when you leave it empty.
 
 ## Keyboard shortcuts
 
@@ -210,7 +218,7 @@ TileMark can be used without a mouse. The shortcuts work on a computer with a ke
 
 | Key | What it does |
 | --- | --- |
-| `/` | Jump to the search field and select what's in it. |
+| `/` | Open the search window, with your last word selected if a search is still shown on the page. |
 | `n` | Jump to the field for adding a link. |
 | `Esc` | Does the first of these that applies: close a menu (such as Import and export), close a window or the 👤 / ⚙ panel, stop selecting links, clear the search, leave the field you're typing in, or close the open group and go back to the start screen. |
 
@@ -219,7 +227,8 @@ TileMark can be used without a mouse. The shortcuts work on a computer with a ke
 | Key | Where | What it does |
 | --- | --- | --- |
 | `Enter` | The field for adding a link | Saves the link. Pasting several links at once (one per line) opens **Import** with them instead. |
-| `Enter` | **Search** | Nothing extra: results show while you type. `Esc` clears it. |
+| `↑` `↓` | The search window | Choose a result. After the last one it starts again at the top. |
+| `Enter` | The search window | Opens the chosen link, or shows all results on the page. `Esc` closes the window. |
 | `Enter` | A group's **Name**, **Share with**, a two-factor code | Saves, shares or confirms, the same as the button next to it. |
 
 **Moving around**

@@ -635,5 +635,15 @@
   "This group has subgroups, so it can't go inside another group.": "Deze groep heeft subgroepen en kan daarom niet in een andere groep.",
   "This group is shared. Stop sharing it before you put it inside another group.": "Deze groep is gedeeld. Stop met delen voordat je de groep in een andere zet.",
   "That group is shared: the people you share it with will see this group's links too.": "Die groep is gedeeld: de mensen met wie je deelt, zien dan ook de links van deze groep.",
-  "A subgroup is shared together with its group. Share the group instead.": "Een subgroep wordt samen met de groep gedeeld. Deel in plaats daarvan de groep."
+  "A subgroup is shared together with its group. Share the group instead.": "Een subgroep wordt samen met de groep gedeeld. Deel in plaats daarvan de groep.",
+  "Search ( / )": "Zoeken ( / )",
+  "Search your links": "Zoek in je links",
+  "Change the search": "Zoekopdracht wijzigen",
+  "Clear the search": "Zoekopdracht wissen",
+  "Show it on the page": "Toon op de pagina",
+  "Show all {n} results on the page": "Toon alle {n} resultaten op de pagina",
+  "choose": "kiezen",
+  "open": "openen",
+  "close": "sluiten",
+  "Type a title, address, note or group name.": "Typ een titel, adres, notitie of groepsnaam."
 }

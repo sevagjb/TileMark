@@ -1,0 +1,30 @@
+name: Checks
+
+# Before a pull request is merged: the tests, and the checklist from CONTRIBUTING.md.
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  checklist:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Every point of the checklist is ticked
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+        run: python3 scripts/check_list.py
+
+  tests:
+    if: github.event.action != 'edited'  # a changed description doesn't change the code
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt pytest pyyaml "amqtt==0.12.*" "markdown==3.*"
+      - run: pytest -q

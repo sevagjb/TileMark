@@ -62,7 +62,7 @@ Groups are like folders, or like the tab groups in your browser: each has a **na
 - **Subgroups:** open a group and press **+ Subgroup**, or choose **Inside group** under **✎**. One level deep; a subgroup takes a shade of its group's colour. Details: [Subgroups](https://sevagjb.github.io/TileMark/links-and-groups.html#subgroups).
 - **Drag** a card onto a group to move it, drag groups to reorder them, and drag cards inside a group to put them in your own order.
 - **Select** (top right) lets you tick several links and move, refresh or delete them together.
-- **Open all in tabs** opens every link of a group at once.
+- **Open all in tabs** (two overlapping squares on a narrower window) opens every link of a group at once.
 - **Share a group** with someone else on the same TileMark: **✎** → **Share with** → their username → **Share**. They see it under **Shared with me** and can open, search and copy its links (**⧉**, or **ⓘ → Copy all**), set favourites for themselves and leave it; only you change it. Admins pick the username from a list; everyone else types it exactly, unless an admin turns on the list for everyone in **⚙ Settings → Installation**. Details: [Sharing a group](https://sevagjb.github.io/TileMark/links-and-groups.html#sharing-a-group).
 
 Below your groups, TileMark keeps lists for you: **Ungrouped**, **Favourites**, **All links**, **Recently added**, **Recently opened**, and, when there are any, **Broken links** and **Duplicates**.
@@ -112,9 +112,9 @@ Links you already have are **never added twice and never thrown away silently**.
 
 ## Settings
 
-![The Settings window](https://raw.githubusercontent.com/sevagjb/tilemark/v2.3.3/docs/images/settings.webp)
+![Your account, sliding in from the right](https://raw.githubusercontent.com/sevagjb/tilemark/v2.3.3/docs/images/settings.webp)
 
-Two panels open from the top right and slide in from the side: **👤 Your account** for everyone, and **⚙ Settings** for admins. Each section is a card: click its title to open it, and a closed card shows a short status. Your own choices are saved with your account, so all your devices look the same; only the tile size, **Full width** and **Compact** are remembered per device.
+Two panels open from the top right and slide in from the side: **👤 Your account** for everyone, and **⚙ Settings** for admins. Each section is a card: click its title to open it, and a closed card shows a short status. Your own choices are saved with your account, so all your devices look the same; only the tile sizes, **Full width** and **Compact** are remembered per device.
 
 | Card | What you set there |
 | --- | --- |

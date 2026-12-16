@@ -9,7 +9,7 @@ TileMark is made for a household: everyone gets their own private links, and not
 - The admin adds everyone else. Each person has their **own links, groups, settings, API keys and backups**.
 - **Links are private per person.** Other people never see your links unless you [share a group](links-and-groups.md#sharing-a-group) with them, and TileMark has no screen where an admin can browse them. An admin is still trusted with a lot, though; see [What an admin can do](#what-an-admin-can-do).
 - **Usernames are private too.** Only admins see the list of accounts (in **People**, and when sharing a group). Everyone else shares by typing an exact username, and trying many wrong names pauses sharing for 10 minutes. An admin can show the list to everyone in **⚙ Settings → Installation**.
-- Layout, appearance, language and sort order are saved **with the account**, so every device looks the same.
+- Layout, appearance, language and sort order are saved **with the account**, so every device looks the same. A few choices, such as the tile size, are [kept on each device](glossary.md#where-each-choice-is-kept).
 
 ### Adding people (admin)
 
@@ -41,7 +41,7 @@ TileMark keeps everyone's links apart, but it is not a safe against the admin, w
 
 **👤 Your account → Username and password** changes your **username** or **password**. Saving needs your **current password**. A new password signs you out on your other devices.
 
-**Delete all my links**, in the same card, empties your library for a fresh start: all your links, groups and pictures are deleted. Your account, settings and passkeys stay, and other people's links aren't touched. It asks you to confirm and for your current password, and it can't be undone, so press **Download backup first** if you might want them back.
+**👤 Your account → Delete all my links**, the last card, empties your library for a fresh start: all your links, groups and pictures are deleted. Your account, settings and passkeys stay, and other people's links aren't touched. It asks you to confirm and for your current password, and it can't be undone, so press **Download backup first** if you might want them back.
 
 **Sign out** is at the bottom of **👤 Your account**, whichever card is open.
 

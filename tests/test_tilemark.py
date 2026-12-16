@@ -3211,3 +3211,18 @@ def test_pull_request_checklist():
     assert check_list.open_points(done) == []
     assert check_list.open_points(done.replace("\n", "\r\n")) == []  # as GitHub's web page sends it
     assert check_list.open_points(done.replace("- [x] **Pictures", "- [ ] **Pictures")) == ["Pictures"]
+
+
+# ------------------------------------------------------------------- 2.15.1
+def test_expired_home_assistant_session_is_waited_out(fresh):
+    """Home Assistant answers 401 (plain text) while it renews the sidebar page's session. The
+    page must wait and ask again, not go to the sign-in page. TileMark's own 401 stays JSON,
+    which is how the page tells them apart."""
+    page = open(os.path.join(ROOT, "pages", "index.html"), encoding="utf-8").read()
+    assert len(re.findall(r"(?<!\w)fetch\(", page)) == 1, "use send() or api(), so an expired session is waited out"
+    assert "hassio_ingress" in page and '.includes("json")) return r;' in page
+    waits = json.loads(re.search(r"const HA_WAITS = (\[[^\]]+\])", page).group(1))
+    assert 60_000 < sum(waits) < 90_000  # Home Assistant tries again every minute
+    setup_admin(fresh)
+    r = fresh.app.test_client().get("/api/state")
+    assert r.status_code == 401 and r.is_json

@@ -211,6 +211,7 @@ Home Assistant shows an update for TileMark like for any app; the **Changelog** 
 ## Troubleshooting
 
 - **No title or picture for a link.** Sites that need a sign-in (Instagram, for example) often have none; use **✎** to add your own picture. For pages inside your network (`192.168.x.x`, `homeassistant.local` …) TileMark doesn't fetch anything unless an admin allows it in **⚙ Settings → Installation**. Local links can always be saved.
+- **"401: Unauthorized" when you come back to the page.** Update to 2.15.1 or newer, or reload the page: Home Assistant had ended the page's session while it was in the background.
 - **TileMark is not in the sidebar.** Turn on **Show in sidebar** on the Info tab, and check that the app is started.
 - **The direct address asks for a password I don't have.** Set one first in **👤 Your account → Username and password**, from the sidebar.
 - **No device in Home Assistant.** Check that the MQTT integration is set up, and that **⚙ Settings → Home Assistant sensors** says **Connected**.

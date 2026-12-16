@@ -102,6 +102,7 @@ dialog.find .find-row input { flex: 1; min-width: 0; width: auto; border: 0; bac
 .chip .edit { border: 0; background: none; padding: 0 0 0 2px; cursor: pointer; color: var(--muted); display: none; }
 .chip.on .edit { display: inline; }
 main { max-width: 1500px; margin: 0 auto; padding: 18px 20px 60px; }
+@media (min-width: 761px) { body.lay-panel main { padding-bottom: 18px; } }  /* with the side list's own height this is exactly the window: no second scrollbar */
 .tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; row-gap: 8px; justify-content: flex-end; margin-bottom: 14px; color: var(--muted); font-size: 13.5px; }
 .tools .spacer { flex: 1; }
 .tools .btn .ico { display: none; }  /* Open all, Collapse all, Expand all: icons on phones, words on wider screens */
@@ -989,11 +990,27 @@ const isGroupView = () => filter === "none" || !!group(+filter);
 let selecting = false, selected = new Set(), dragIds = [];
 let S = { groups: [], links: [], shared_groups: [], shared_links: [] }, filter = localStorage.getItem("tm.filter") || "", q = "", timer = null, editing = null, editingGroup = null, pickedColor = COLORS[0];
 
+// In the Home Assistant sidebar, Home Assistant itself refuses requests (401) when its own
+// session for the page has ended: after 15 minutes asleep or in a background tab. It renews that
+// session as soon as the page is shown again, at the same moment TileMark asks for news. So wait
+// and ask again; going to the sign-in page would only show Home Assistant's "401: Unauthorized".
+// Such a request never reached TileMark (its own 401 is JSON), so sending it again is safe.
+const IN_HA = /^\/api\/hassio_ingress\//.test(location.pathname);
+const HA_WAITS = [300, 700, 1500, 3000, 5000, 10000, 20000, 25000];  // together just over a minute: Home Assistant retries every minute
+async function send(path, opt) {
+  for (let i = 0; ; i++) {
+    const r = await fetch(path, opt);
+    if (r.status !== 401 || !IN_HA || (r.headers.get("Content-Type") || "").includes("json")) return r;
+    if (i === HA_WAITS.length) throw new Error(t("Home Assistant ended this page's session. Reload the page to go on."));
+    if (i === 3) toast(t("Waiting for Home Assistant…"));
+    await new Promise(ok => setTimeout(ok, HA_WAITS[i]));
+  }
+}
 async function api(method, path, body) {
   const opt = { method };
   if (body instanceof FormData) opt.body = body;
   else if (body) { opt.headers = { "Content-Type": "application/json" }; opt.body = JSON.stringify(body); }
-  const r = await fetch(path, opt), d = await r.json().catch(() => ({}));
+  const r = await send(path, opt), d = await r.json().catch(() => ({}));
   if (r.status === 401 && !path.startsWith("api/login")) { location.href = "login"; throw new Error(t("Please sign in.")); }
   if (!r.ok) throw Object.assign(new Error(d.error ? t(d.error) : t("Something went wrong ({code}).", { code: r.status })), { data: d });
   return d;
@@ -2054,7 +2071,7 @@ function showBackupHow(a) {
 }
 async function downloadBackup(extra = {}) {
   const body = { password: $("bkPass").value, plain: $("bkPlain").checked, ...extra };
-  const r = await fetch("api/backup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const r = await send("api/backup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   if (r.status === 401) { location.href = "login"; return; }
   if (r.status === 428) {  // no personal key yet
     const d = await r.json().catch(() => ({}));

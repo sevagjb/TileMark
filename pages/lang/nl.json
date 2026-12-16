@@ -645,5 +645,7 @@
   "choose": "kiezen",
   "open": "openen",
   "close": "sluiten",
-  "Type a title, address, note or group name.": "Typ een titel, adres, notitie of groepsnaam."
+  "Type a title, address, note or group name.": "Typ een titel, adres, notitie of groepsnaam.",
+  "Waiting for Home Assistant…": "Wachten op Home Assistant…",
+  "Home Assistant ended this page's session. Reload the page to go on.": "Home Assistant heeft de sessie van deze pagina beëindigd. Laad de pagina opnieuw om verder te gaan."
 }

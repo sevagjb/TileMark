@@ -918,5 +918,7 @@
   "choose": "اختيار",
   "open": "فتح",
   "close": "إغلاق",
-  "Type a title, address, note or group name.": "اكتب عنوانًا أو رابطًا أو ملاحظة أو اسم مجموعة."
+  "Type a title, address, note or group name.": "اكتب عنوانًا أو رابطًا أو ملاحظة أو اسم مجموعة.",
+  "Waiting for Home Assistant…": "في انتظار Home Assistant…",
+  "Home Assistant ended this page's session. Reload the page to go on.": "أنهى Home Assistant جلسة هذه الصفحة. أعد تحميل الصفحة للمتابعة."
 }

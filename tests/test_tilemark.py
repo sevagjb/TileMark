@@ -2510,7 +2510,8 @@ def test_upload_limits(fresh):
     big = io.BytesIO(b"x" * (26 * 1024 * 1024))
     r = c.post(f"/api/links/{lid}/thumb", data={"file": (big, "big.png")})
     assert r.status_code == 413 and r.get_json()["error"] == "This file is too large (at most 25 MB)."
-    assert fresh.UPLOAD_LIMITS == {"import_links": 100 * 1024 * 1024, "api_restore": 500 * 1024 * 1024}
+    assert fresh.UPLOAD_LIMITS == {"import_links": 100 * 1024 * 1024, "api_restore": 500 * 1024 * 1024,
+                                   "restore_backup_file": 500 * 1024 * 1024}
     # an import may be larger than the normal limit
     text = ("https://example.com/b\n" + "#" * 1000 + "\n") * 30_000  # about 30 MB, one real link
     r = c.post("/api/import", data={"file": (io.BytesIO(text.encode()), "links.txt")})

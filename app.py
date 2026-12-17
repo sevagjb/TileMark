@@ -106,7 +106,26 @@ app.config["MAX_CONTENT_LENGTH"] = 25 * MB
 UPLOAD_LIMITS = {"import_links": 100 * MB,  # a bookmarks file or a TileMark file with pictures
                  "api_restore": 500 * MB,   # a personal backup holds every thumbnail
                  "restore_backup_file": 500 * MB}
+OLD_COOKIE = "tilemark"  # the sign-in cookie's name until 2.17
+
+
 class _Sessions(SecureCookieSessionInterface):
+    # A browser keeps cookies per address and ignores the port. So two TileMarks on one
+    # machine (:8080 and :8081) shared one cookie name, and signing in on one signed you out
+    # of the other. Now the name is different for every installation.
+    def get_cookie_name(self, app):
+        return f"{OLD_COOKIE}_{_install_mark()[:8]}"
+
+    def open_session(self, app, request):
+        s = super().open_session(app, request)
+        if s is not None and not s and self.get_cookie_name(app) not in request.cookies and request.cookies.get(OLD_COOKIE):
+            try:  # signed in before 2.17: carried over, so nobody has to sign in again
+                data = self.get_signing_serializer(app).loads(request.cookies[OLD_COOKIE], max_age=int(app.permanent_session_lifetime.total_seconds()))
+                s.update(data)
+            except BadSignature:  # another TileMark's, or too old
+                pass
+        return s
+
     def get_cookie_secure(self, app):
         # https visitors get an https-only cookie, whether they reach the app directly
         # or through a reverse proxy (which reports the scheme in X-Forwarded-Proto).
@@ -209,6 +228,7 @@ def init_db():
         # 2.17: a key is for adding links (''), or for reading the library ('sync'); never both
         if "scope" not in [x["name"] for x in c.execute("PRAGMA table_info(api_keys)")]:
             c.execute("ALTER TABLE api_keys ADD COLUMN scope TEXT NOT NULL DEFAULT ''")
+            c.execute("ALTER TABLE api_keys ADD COLUMN last_ip TEXT NOT NULL DEFAULT ''")  # where a follower asks from
         # The one key of 2.10 and earlier (also in an older backup that was just restored)
         # becomes the account's first key, so Shortcuts and the extension keep working.
         for r in c.execute("SELECT id, api_key_hash FROM users WHERE api_key_hash != ''").fetchall():
@@ -1337,7 +1357,20 @@ class MqttBridge:
                 clouds[f"{prefix}/sensor/{node}/{c.key}_last/config"] = {**common, "name": f"{c.name} last upload",
                     "unique_id": f"tilemark_{node}_{c.key}_last", "state_topic": state, "device_class": "timestamp",
                     "value_template": "{{ value_json." + c.key + "_last }}", "icon": "mdi:cloud-upload"}
+        # one entity for each TileMark that follows an account here. Which ones were announced is
+        # kept, so that a removed one can still be taken away.
+        rows = {r["id"]: r["name"] for r in sync_key_rows()}
+        known = [int(i) for i in get_setting("mqtt_followers", "").split(",") if i]
+        for i in sorted({*rows, *known} if every else rows):
+            item = "value_json.followers['%d']" % i
+            clouds[f"{prefix}/binary_sensor/{node}/follower_{i}/config"] = {**common, "name": f"Follower {rows.get(i, i)}",
+                "unique_id": f"tilemark_{node}_follower_{i}", "state_topic": state, "device_class": "connectivity",
+                "value_template": "{{ " + item + ".state }}", "payload_on": "ON", "payload_off": "OFF",
+                "json_attributes_topic": state, "json_attributes_template": "{{ {'address': " + item + ".address} | tojson }}"}
         if every or followers():
+            clouds[f"{prefix}/sensor/{node}/follows/config"] = {**common, "name": "Follows",
+                "unique_id": f"tilemark_{node}_follows", "state_topic": state, "value_template": "{{ value_json.follows }}",
+                "icon": "mdi:server-network"}
             clouds[f"{prefix}/binary_sensor/{node}/main_server/config"] = {**common, "name": "Main server",
                 "unique_id": f"tilemark_{node}_main_server", "state_topic": state, "device_class": "connectivity",
                 "value_template": "{{ value_json.main_server }}", "payload_on": "ON", "payload_off": "OFF"}
@@ -1376,7 +1409,12 @@ class MqttBridge:
         copies = [f for _, f in followers()]  # several accounts: good only when all are, and the one longest ago
         sync = min((f["last"] for f in copies), default=0)
         more = {"main_server": "ON" if all(map(_follow_ok, copies)) else "OFF",
-                "last_sync": iso(sync - sync % 3600)} if copies else {}  # whole hours: not a new value every 5 minutes
+                "last_sync": iso(sync - sync % 3600),
+                "follows": ", ".join(sorted({urlsplit(f["url"]).netloc for f in copies}))[:250]} if copies else {}  # whole hours: not a new value every 5 minutes
+        asked = {str(r["id"]): {"state": "ON" if time.time() - r["last_used"] < FOLLOWER_LOST else "OFF", "address": r["last_ip"]}
+                 for r in sync_key_rows()}
+        if asked:
+            more["followers"] = asked
         return {**more, "links": links, "broken": broken, "last_check": iso(last), "last_backup": iso(backup),
                 "backup_encryption": "ON" if backup_encryption_on() else "OFF",
                 **{k: v for c in CLOUDS.values() if (st := c.state())
@@ -1453,7 +1491,9 @@ class MqttBridge:
 
     def _announce(self, client):
         now = self.discovery(self.cfg["prefix"])
-        for topic in self.discovery(self.cfg["prefix"], every=True):  # an empty message takes an entity away
+        everything = self.discovery(self.cfg["prefix"], every=True)
+        set_setting("mqtt_followers", ",".join(str(r["id"]) for r in sync_key_rows()))
+        for topic in everything:  # an empty message takes an entity away
             client.publish(topic, json.dumps(now[topic]) if topic in now else "", qos=1, retain=True)
         client.publish(f"{self.base()}/availability", "online", qos=1, retain=True)
         self.last_payload = None
@@ -1688,7 +1728,7 @@ def key_user(scope=""):
             return None
         now = int(time.time())
         if now - k["last_used"] > 60:
-            c.execute("UPDATE api_keys SET last_used=? WHERE id=?", (now, k["id"]))
+            c.execute("UPDATE api_keys SET last_used=?, last_ip=? WHERE id=?", (now, _visitor_ip() if scope else "", k["id"]))
         return c.execute("SELECT * FROM users WHERE id=?", (k["user_id"],)).fetchone()
 
 
@@ -1810,13 +1850,23 @@ def _recovery_left(user):
 _fails, _peer_fails, _acct_fails, _fails_lock = {}, {}, {}, threading.Lock()
 PEER_LIMIT, PEER_WINDOW = 20, 60
 ACCOUNT_LIMIT, ACCOUNT_WINDOW = 10, 15 * 60
-KNOWN_COOKIE, KNOWN_DAYS = "tilemark_device", 400
+KNOWN_DAYS = 400
+
+
+def _known_cookie():
+    return "tilemark_device_" + _install_mark()[:8]  # its own name too, see _Sessions
 
 
 def _client():
     peer = request.remote_addr or "?"
     fwd = request.headers.get("X-Forwarded-For", "").split(",")[-1].strip()
     return peer, f"{peer}|{fwd}" if fwd else peer
+
+
+def _visitor_ip():
+    """The address a request came from, to show to people: never used to decide anything."""
+    peer, visitor = _client()
+    return visitor.split("|")[-1][:64]
 
 
 def _account_key(username):
@@ -1867,7 +1917,7 @@ def _devices():
 def _known_device(uid):
     """True when this browser has signed in to account `uid` before."""
     try:
-        uids = _devices().loads(request.cookies.get(KNOWN_COOKIE, ""))
+        uids = _devices().loads(request.cookies.get(_known_cookie(), ""))
     except BadSignature:
         return False
     return isinstance(uids, list) and uid in uids
@@ -1876,7 +1926,7 @@ def _known_device(uid):
 def _remember_device(uid):
     """Marks this browser as one of the account's own devices (see the throttle above)."""
     try:
-        old = _devices().loads(request.cookies.get(KNOWN_COOKIE, ""))
+        old = _devices().loads(request.cookies.get(_known_cookie(), ""))
     except BadSignature:
         old = []
     uids = [uid] + [i for i in (old if isinstance(old, list) else []) if isinstance(i, int) and i != uid][:4]
@@ -1884,7 +1934,7 @@ def _remember_device(uid):
 
     @after_this_request
     def _set(resp):
-        resp.set_cookie(KNOWN_COOKIE, value, max_age=KNOWN_DAYS * 86400, httponly=True, samesite="Lax", secure=secure)
+        resp.set_cookie(_known_cookie(), value, max_age=KNOWN_DAYS * 86400, httponly=True, samesite="Lax", secure=secure)
         return resp
 
 
@@ -2622,7 +2672,7 @@ def _key_name(d):
 @app.get("/api/apikeys")
 def list_api_keys():
     with db() as c:
-        rows = c.execute("SELECT id, name, prefix, created_at, last_used FROM api_keys WHERE user_id=? AND scope=? ORDER BY created_at, id",
+        rows = c.execute("SELECT id, name, prefix, created_at, last_used, last_ip FROM api_keys WHERE user_id=? AND scope=? ORDER BY created_at, id",
                          (me(), _key_scope(request.args))).fetchall()
     return jsonify(keys=[dict(r) for r in rows], max=MAX_API_KEYS)
 
@@ -2643,6 +2693,8 @@ def make_api_key():
             return jsonify(error="You already have a key with that name."), 409
         kid = c.execute("INSERT INTO api_keys (user_id, name, hash, prefix, created_at, scope) VALUES (?,?,?,?,?,?)",
                         (me(), name, _key_hash(key), key[:11] if scope else key[:7], int(time.time()), scope)).lastrowid
+    if scope:
+        mqtt.reannounce()  # the follower gets its own entity
     return jsonify(key=key, id=kid, name=name)
 
 
@@ -2656,6 +2708,7 @@ def rename_api_key(kid):
                      "AND scope=(SELECT scope FROM api_keys WHERE id=?)", (me(), name, kid, kid)).fetchone():
             return jsonify(error="You already have a key with that name."), 409
         n = c.execute("UPDATE api_keys SET name=? WHERE id=? AND user_id=?", (name, kid, me())).rowcount
+    mqtt.reannounce()
     return (jsonify(ok=True), 200) if n else (jsonify(error="Not found"), 404)
 
 
@@ -2664,6 +2717,7 @@ def drop_api_key(kid):
     """Removes one key: whatever uses it stops working, the other keys keep working."""
     with db() as c:
         n = c.execute("DELETE FROM api_keys WHERE id=? AND user_id=?", (kid, me())).rowcount
+    mqtt.reannounce()
     return (jsonify(ok=True), 200) if n else (jsonify(error="Not found"), 404)
 
 
@@ -3972,7 +4026,7 @@ def list_backups():
 SAFETY_PREFIX, KEEP_SAFETY = "tilemark-before-restore-", 3
 RESET_PREFIX = "tilemark-before-reset-"  # the copy kept when the installation is reset
 KEEP_ON_RESTORE = ("node_id", "secret_key", "cookie_key_v2", "mqtt_enabled", "mqtt_host", "mqtt_port", "mqtt_user", "mqtt_pass", "mqtt_tls",
-                   "mqtt_prefix", "mqtt_name", "mqtt_url", "cloud_onedrive", "cloud_google")
+                   "mqtt_prefix", "mqtt_name", "mqtt_url", "mqtt_followers", "cloud_onedrive", "cloud_google")
 
 
 def daily_backup():
@@ -4961,6 +5015,15 @@ def followers():
     return [(i, f) for i in ids if (f := following(i))]
 
 
+FOLLOWER_LOST = 3 * FOLLOW_EVERY + 60  # a follower that skipped three rounds counts as disconnected
+
+
+def sync_key_rows():
+    """The TileMarks that may follow an account here: one per sync key."""
+    with db() as c:
+        return c.execute("SELECT id, name, last_used, last_ip FROM api_keys WHERE scope='sync' ORDER BY id").fetchall()
+
+
 def _install_mark():
     """Tells this installation from others, without saying anything about it."""
     return hashlib.sha256(b"tilemark-install" + str(app.secret_key).encode()).hexdigest()[:16]
@@ -5442,8 +5505,8 @@ def api_restore():
     try:
         report = {}
         links, groups, skipped = restore_backup(me(), f.read(), request.form.get("password", ""), report)
-    except RestoreError as e:
-        return jsonify(error=str(e)), 400
+    except RestoreError as e:  # whole: the page offers an admin to restore it as what it is
+        return jsonify(error=str(e), whole=str(e) == WHOLE_NOT_OWN), 400
     return jsonify(ok=True, links=links, groups=groups, skipped=skipped, **report)
 
 

@@ -49,7 +49,7 @@ The bar at the top says **View only · … is not connected**, and the card says
 | **New key needed** | The sync key was removed on the server, or TileMark was restored on a new machine. Make a new key on the server and enter it. |
 | **There is no TileMark 2.17 or newer at that address.** | Update the server, or check the address: is it TileMark's own page? |
 
-With the [Home Assistant sensors](home-assistant-sensors.md) you also get **Main server** (connected or not) and **Last sync**.
+With the [Home Assistant sensors](home-assistant-sensors.md), the copy also has **Main server** (connected or not), **Follows** (its address) and **Last sync**. The main server has a **Follower** sensor for each sync key, so you see there whether the copy still follows.
 
 ## Stopping
 

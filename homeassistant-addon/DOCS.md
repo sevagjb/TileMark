@@ -163,10 +163,11 @@ If Home Assistant has an MQTT broker (for example the **Mosquitto broker** app w
 | **OneDrive**, **Google Drive** | Whether the cloud storage for backups is connected. Only there while you use it. |
 | **OneDrive last upload**, **Google Drive last upload** | When the last backup was uploaded. |
 | **Main server** | Whether the server this TileMark follows is connected. Only there while an account follows. |
+| **Follows** | The address of that server. |
 | **Last sync** | When the copy was last up to date, in whole hours. |
 | **Link check** (event) | Fires when a check of all links finishes (weekly, or an admin's **Check now**), with `checked`, `broken` and `new_broken`. |
 
-Only **counts, times and on/off states** are sent; nobody's links or addresses go to Home Assistant. The device page also has a **Visit** link that opens TileMark in the sidebar.
+**Nobody's links, titles or notes** go to Home Assistant: only counts, times and on/off states, and while this TileMark follows another one, the address of that server. The device page also has a **Visit** link that opens TileMark in the sidebar.
 
 ![Home Assistant sensors in Settings](https://raw.githubusercontent.com/sevagjb/tilemark/v2.16.1/docs/images/settings-mqtt.webp)
 

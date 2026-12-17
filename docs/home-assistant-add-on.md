@@ -40,7 +40,7 @@ Leave the port empty if you only use the sidebar. TileMark can then only be reac
 
 Everything TileMark stores is in the app's data folder, so **Home Assistant backups include TileMark**. The app pauses for a moment while Home Assistant makes a backup, so the copy is always consistent.
 
-TileMark's own daily backup is **off** in the app, because Home Assistant already covers it, and Home Assistant can encrypt its backups itself. You can switch TileMark's on in **⚙ Settings → Installation** if you want both, and encrypt them as well.
+TileMark's own daily backup is **off** in the app, because Home Assistant already covers it, and Home Assistant can encrypt its backups itself. You can switch TileMark's on in **⚙ Settings → Installation** if you want both, and encrypt them as well. Do that to let TileMark upload its own backups to your [OneDrive or Google Drive](backups.md#cloud-backup-admin).
 
 Each person can always download a backup of their own links. It is encrypted with their TileMark password; accounts made by Home Assistant have none until they set one in **Your account**, so until then use **More options → A different password**. See [Backups](backups.md).
 
@@ -49,6 +49,7 @@ Each person can always download a backup of their own links. It is encrypted wit
 If Home Assistant has an MQTT broker (for example the **Mosquitto broker** app with the **MQTT** integration), TileMark shows up by itself as a device called **TileMark (Home Assistant)**:
 
 - sensors for the number of **links** and **broken links**, the time of the **last link check** and of the **last backup**, and whether **backup encryption** is on;
+- with [cloud backup](backups.md#cloud-backup-admin): whether **OneDrive** or **Google Drive** is connected, and the time of the **last upload**;
 - an **event** when a check of all links finishes (weekly, or an admin's **Check now**), for a notification;
 - a **Visit** link on the device page that opens TileMark in the sidebar.
 

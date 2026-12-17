@@ -4,6 +4,7 @@ What is planned next, and what each release brought. Changes per version in deta
 
 ## Next (medium)
 
+- [ ] **Home Assistant app follows your server (2.17.0):** a view-only copy of your Docker TileMark in the Home Assistant app, updated by itself every few minutes, with a read-only key and its own sensors.
 - [ ] **Browser extension for Safari:** waits for an Apple developer account. Edge, Chrome and Firefox have it from their stores (see Done).
 - [ ] **Shared groups, later steps** (after testing 2.9.0): a "may change" level next to view only (the database already has room for it), your own order for groups shared with you, and whether stopping a share should still remove its links from the other person straight away. (Notes on shared links stay visible to members, as decided in 2.9.0.)
 
@@ -17,9 +18,13 @@ What is planned next, and what each release brought. Changes per version in deta
 - Keep a readable copy of the page (12), so the text survives if the site goes away.
 - Screenshot thumbnails for sites without a preview image (needs a headless browser; would make the image much larger).
 - Desktop installer without Docker; Android app.
-- Sync between two installations (for example the Home Assistant app and a Docker one), one-way mirror first. For now: use one installation from everywhere (the app's own port), or move links with Backup or Export and Import.
+- Sync in both directions between two installations. For now: use one installation from everywhere (the app's own port), or move links with Backup or Export and Import.
 
 ## Done
+
+### 2.16.0
+- [x] Cloud backup: the daily backups to your own OneDrive or Google Drive, encrypted, the newest 30 kept, with restore from the cloud.
+- [x] A Connections card in Settings, and Home Assistant sensors for the cloud connection and the last upload.
 
 ### 2.15.1
 - [x] Home Assistant: coming back to the sidebar page after a while no longer shows "401: Unauthorized".

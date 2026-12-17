@@ -13,9 +13,11 @@ This works with the [Home Assistant app](home-assistant-add-on.md) **and** with 
 | **Last link check** | Sensor (time) | When all links were last checked: by the weekly check, or by an admin's **Check now**. |
 | **Last backup** | Sensor (time) | When the newest daily backup of the whole installation was made. Empty while there is none. |
 | **Backup encryption** | Binary sensor | On when the daily backups are encrypted, off when they are not. |
+| **OneDrive**, **Google Drive** | Binary sensor | Connected or disconnected. It turns to disconnected when you must sign in again, or after three failed uploads in a row. Only there while you use [cloud backup](backups.md#cloud-backup-admin). |
+| **OneDrive last upload**, **Google Drive last upload** | Sensor (time) | When the last backup was uploaded. |
 | **Link check** | Event | Fires when a check of all links finishes (weekly, or an admin's **Check now**), with `checked`, `broken` and `new_broken`. |
 
-Only **counts, times and on/off states** are sent. Nobody's links, titles or addresses ever leave TileMark.
+Only **counts, times and on/off states** are sent. Nobody's links, titles or addresses go to Home Assistant, and neither does the name of your cloud account.
 
 The device page also shows the TileMark version, and a **Visit** link back to TileMark: the sidebar page in Home Assistant, or the address you use for Docker. In the Home Assistant app the link is there while **Show in sidebar** is on, on the app's Info tab.
 
@@ -73,6 +75,27 @@ actions:
       message: >-
         Found {{ trigger.to_state.attributes.new_broken }} new broken links
         ({{ trigger.to_state.attributes.broken }} in total).
+```
+
+## A notification when cloud uploads stop
+
+This automation warns you when nothing was uploaded to your cloud storage for two days, whatever the cause: an expired sign-in, a full cloud, or a TileMark that isn't running. Replace the entity with your TileMark's **OneDrive last upload** or **Google Drive last upload** entity, and the notify action with your phone:
+
+```yaml
+alias: TileMark cloud backup stopped
+triggers:
+  - trigger: template  # two days without an upload
+    value_template: >-
+      {{ now() - as_datetime(states('sensor.tilemark_home_assistant_onedrive_last_upload'), now()) > timedelta(days=2) }}
+  - trigger: state  # or TileMark itself not seen for two days
+    entity_id: sensor.tilemark_home_assistant_onedrive_last_upload
+    to: "unavailable"
+    for: "48:00:00"
+actions:
+  - action: notify.mobile_app_your_phone
+    data:
+      title: TileMark
+      message: No backup was uploaded to OneDrive for two days. Look in Settings, Connections.
 ```
 
 ## Several TileMarks in one Home Assistant

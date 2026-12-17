@@ -133,6 +133,7 @@ Two panels open from the top right and slide in from the side: **👤 Your accou
 | **People** *(admin)* | Everyone with an account, their number of links, admin rights, remove an account. |
 | **Installation** *(admin)* | The weekly link check, TileMark's own daily backup, showing the list of accounts to everyone when sharing, fetching local addresses. |
 | **Restore the whole installation** *(admin)* | TileMark's own daily backups: encrypt them, download, restore, make one now. |
+| **Connections** *(admin)* | Your OneDrive or Google Drive for TileMark's backups, and the state of the connection to Home Assistant. |
 | **Home Assistant sensors** *(admin)* | The MQTT device; see **Sensors and notifications** below. |
 | **Reset TileMark** *(admin)* | Deletes every account, link and setting, so TileMark starts again as if just installed. A copy is kept unless you choose otherwise. |
 
@@ -143,6 +144,7 @@ The version you are running is shown at the bottom of **👤 Your account**.
 Everything TileMark stores is in the app's data folder, so **Home Assistant backups include TileMark**. The app pauses for a moment while Home Assistant makes a backup, so the copy is always consistent.
 
 - TileMark's own **daily backup** is **off** in the app, because Home Assistant already covers it (and Home Assistant can encrypt its own backups). An admin can switch it on in **⚙ Settings → Installation** to have both, and encrypt it under **Restore the whole installation**.
+- **Cloud backup:** an admin can connect their own **OneDrive** or **Google Drive** in **⚙ Settings → Connections**. This turns the daily backup on, uploads each one, and keeps the newest 30. Only encrypted backups are uploaded, so turn on encryption too. Step by step: [Cloud backup](https://sevagjb.github.io/TileMark/backups.html#cloud-backup-admin).
 - Each person can always **download a backup of their own links** in **👤 Your account → Backup and restore**. It is encrypted with their TileMark password; accounts made by Home Assistant have none until one is set in **Your account**, so until then use **More options → A different password** (it can't be recovered if forgotten).
 - **Shared groups:** your own backup never holds who a group is shared with. Restoring it on the same TileMark keeps sharing for groups that come back with the same name; a Home Assistant backup (or TileMark's daily backup) brings everything back as it was, sharing included. See [Backups and shared groups](https://sevagjb.github.io/TileMark/backups.html#backups-and-shared-groups).
 
@@ -157,9 +159,11 @@ If Home Assistant has an MQTT broker (for example the **Mosquitto broker** app w
 | **Last link check** | When all links were last checked: by the weekly check, or by an admin's **Check now**. |
 | **Last backup** | When the newest daily backup of the whole installation was made. Empty while daily backups are off. |
 | **Backup encryption** | On when the daily backups are encrypted, off when they are not. |
+| **OneDrive**, **Google Drive** | Whether the cloud storage for backups is connected. Only there while you use it. |
+| **OneDrive last upload**, **Google Drive last upload** | When the last backup was uploaded. |
 | **Link check** (event) | Fires when a check of all links finishes (weekly, or an admin's **Check now**), with `checked`, `broken` and `new_broken`. |
 
-Only **counts, times and on/off states** are sent; nobody's links or addresses leave TileMark. The device page also has a **Visit** link that opens TileMark in the sidebar.
+Only **counts, times and on/off states** are sent; nobody's links or addresses go to Home Assistant. The device page also has a **Visit** link that opens TileMark in the sidebar.
 
 ![Home Assistant sensors in Settings](https://raw.githubusercontent.com/sevagjb/tilemark/v2.15.1/docs/images/settings-mqtt.webp)
 
@@ -183,6 +187,8 @@ actions:
         Found {{ trigger.to_state.attributes.new_broken }} new broken links
         ({{ trigger.to_state.attributes.broken }} in total).
 ```
+
+**A notification when cloud uploads stop:** the [website](https://sevagjb.github.io/TileMark/home-assistant-sensors.html#a-notification-when-cloud-uploads-stop) has a ready-made automation.
 
 **Two TileMarks showing as one device?** That happens when one was made from the other's database or backup. Press **New ID** in **⚙ Settings → Home Assistant sensors** on one of them, then give each a clear device name.
 

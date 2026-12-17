@@ -123,7 +123,7 @@ Use it after signing in on someone else's computer, or if you think someone know
 
 Afterwards the welcome screen asks for a **new setup code** from the container log; in the Home Assistant app, the first person to open TileMark from the sidebar becomes the admin.
 
-A **copy of the whole installation** is kept in the data folder first, listed as **Before reset** under [Restore the whole installation](backups.md#restoring-the-whole-installation-admin). Restoring it brings everything back. Tick **Also delete every backup in the data folder** for a completely clean start: then no copy is kept and the daily backups are deleted too.
+A **copy of the whole installation** is kept in the data folder first, listed as **Before reset** under [Restore the whole installation](backups.md#restoring-the-whole-installation-admin). Restoring it brings everything back. Connections to [cloud storage](backups.md#cloud-backup-admin) are removed too, but the backups in the cloud stay. Tick **Also delete every backup in the data folder** for a completely clean start: then no copy is kept and the daily backups are deleted too.
 
 Only removing your own links? Use [Delete all my links](#your-account) instead.
 

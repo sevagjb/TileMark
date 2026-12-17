@@ -1364,6 +1364,8 @@ def test_every_message_has_a_translation():
                 msgs |= {k.value.value for k in n.keywords if k.arg == "error" and isinstance(k.value, ast.Constant)}
             if name in ("RestoreError", "FullRestoreError") and n.args and isinstance(n.args[0], ast.Constant):
                 msgs.add(n.args[0].value)
+            if name in ("CloudError", "_sign_in_failed"):  # shown in Connections; may be a choice between texts
+                msgs |= {x.value for arg in n.args for x in ast.walk(arg) if isinstance(x, ast.Constant) and str(x.value).endswith(".")}
         if isinstance(n, ast.FunctionDef) and n.name == "_check_new_credentials":
             msgs |= {r.value.value for r in ast.walk(n) if isinstance(r, ast.Return) and isinstance(r.value, ast.Constant) and r.value.value}
     for page in ("index.html", "login.html", "save.html", "passkey.js"):
@@ -3226,3 +3228,297 @@ def test_expired_home_assistant_session_is_waited_out(fresh):
     setup_admin(fresh)
     r = fresh.app.test_client().get("/api/state")
     assert r.status_code == 401 and r.is_json
+
+
+# ------------------------------------------------------------------- 2.16.0: cloud backup
+ADMIN_PW = "adminpass1"
+
+
+class FakeCloud(BaseHTTPRequestHandler):
+    """A small stand-in for Microsoft's and Google's sign-in and storage."""
+    def log_message(self, *a):
+        pass
+
+    def answer(self, code, data=None, headers=(), raw=None):
+        body = raw if raw is not None else json.dumps(data or {}).encode()
+        if code == 204:
+            body = b""
+        self.send_response(code)
+        self.send_header("Content-Type", "application/octet-stream" if raw is not None else "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        for k, v in headers:
+            self.send_header(k, v)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def handle_any(self):
+        from urllib.parse import parse_qs, unquote, urlsplit
+        w, u = self.server.world, urlsplit(self.path)
+        path, q = unquote(u.path), {k: v[0] for k, v in parse_qs(u.query).items()}
+        body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        base = f"http://127.0.0.1:{self.server.server_port}"
+        w["log"].append((self.command, path))
+        if path.endswith("/device"):
+            return self.answer(200, {"device_code": "dev", "user_code": "ABCD-EFGH", "expires_in": 900, "interval": 1,
+                                     "verification_uri": "https://example.com/device"})
+        if path.endswith("/token"):
+            form = {k: v[0] for k, v in parse_qs(body.decode()).items()}
+            w["tokens"].append(form)
+            if "device_code" in form and w["sign_in"] != "done":
+                return self.answer(400, {"error": w["sign_in"]})
+            if form.get("refresh_token") and (w["expired"] or form["refresh_token"] != w["refresh"]):
+                return self.answer(400, {"error": "invalid_grant"})
+            w["n"] += 1
+            w["refresh"], w["access"] = f"refresh{w['n']}", f"access{w['n']}"
+            import base64
+            who = base64.urlsafe_b64encode(json.dumps({"email": w["email"]}).encode()).decode().rstrip("=")
+            return self.answer(200, {"access_token": w["access"], "refresh_token": w["refresh"], "expires_in": 3600, "id_token": f"x.{who}.y"})
+        if path.startswith("/session/"):  # where the pieces of an upload go: no sign-in is sent along
+            assert "Authorization" not in self.headers
+            f = w["files"][path.split("/")[2]]
+            f["data"] += body
+            if w["lose"]:
+                f["data"] = f["data"][:-1]
+            return self.answer(200 if len(f["data"]) >= f["want"] or w["lose"] else 202, {"id": f["id"], "size": len(f["data"])})
+        if w["down"]:
+            return self.answer(503)
+        if w["full"] and self.command != "GET":
+            return self.answer(507, {"error": {"code": "quotaLimitReached"}})
+        if self.headers.get("Authorization") != "Bearer " + w["access"]:
+            return self.answer(401)
+        data = json.loads(body) if body.startswith(b"{") else {}
+
+        def add(name, folder, want=0, kind="file"):
+            w["n"] += 1
+            f = {"id": f"f{w['n']}", "name": name, "folder": folder, "data": b"", "want": want, "kind": kind}
+            w["files"][f["id"]] = f
+            return f
+        # -- OneDrive
+        if path == "/ms/special/approot":
+            return self.answer(200, {"id": "root"})
+        if path == "/ms/special/approot/children":
+            folders = [f for f in w["files"].values() if f["kind"] == "folder"]
+            if self.command == "GET":
+                return self.answer(200, {"value": [{"id": f["id"], "name": f["name"], "folder": {}} for f in folders]})
+            if any(f["name"] == data["name"] for f in folders):
+                return self.answer(409)
+            return self.answer(201, {"id": add(data["name"], "", kind="folder")["id"]})
+        m = re.fullmatch(r"/ms/special/approot:/([^/]+):/children", path)
+        if m:
+            return self.answer(200, {"value": [{"id": f["id"], "name": f["name"], "size": len(f["data"])}
+                                               for f in w["files"].values() if f["folder"] == m[1]]})
+        m = re.fullmatch(r"/ms/special/approot:/([^/]+)/([^/]+):/createUploadSession", path)
+        if m:
+            for k in [k for k, f in w["files"].items() if (f["folder"], f["name"]) == (m[1], m[2])]:
+                del w["files"][k]  # "replace"
+            return self.answer(200, {"uploadUrl": f"{base}/session/{add(m[2], m[1], w['want'])['id']}"})
+        # -- Google Drive
+        if path == "/g/about":
+            return self.answer(200, {"user": {"emailAddress": w["email"]}})
+        if path == "/g/files" and self.command == "GET":
+            kind = re.search(r"key='tilemark' and value='(\w+)'", q["q"])[1]
+            folder = re.search(r"key='folder' and value='([^']+)'", q["q"])
+            return self.answer(200, {"files": [{"id": f["id"], "name": f["name"], "size": str(len(f["data"])), "appProperties": {"folder": f["folder"]}}
+                                               for f in w["files"].values() if f["kind"] == kind and (not folder or f["folder"] == folder[1])]})
+        if path in ("/g/files", "/gu/files"):
+            f = add(data["name"], data["appProperties"]["folder"], int(self.headers.get("X-Upload-Content-Length") or 0), data["appProperties"]["tilemark"])
+            return self.answer(200, {"id": f["id"]}, [("Location", f"{base}/session/{f['id']}")] if path == "/gu/files" else ())
+        m = re.fullmatch(r"/(?:ms/items|g/files)/(\w+)(?:/content)?", path)
+        if m and self.command == "DELETE":
+            return self.answer(204 if w["files"].pop(m[1], None) else 404)
+        if m:
+            return self.answer(200, raw=w["files"][m[1]]["data"])
+        return self.answer(400, {"error": path})
+
+    do_GET = do_POST = do_PUT = do_DELETE = handle_any
+
+
+@pytest.fixture(params=["onedrive", "google"])
+def cloud(request, fresh):
+    from http.server import ThreadingHTTPServer
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), FakeCloud)
+    w = srv.world = {"log": [], "tokens": [], "files": {}, "n": 0, "refresh": "", "access": "", "email": "alex@example.com", "want": 1,
+                     "sign_in": "authorization_pending", "expired": False, "down": False, "full": False, "lose": False}
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{srv.server_port}"
+    c = fresh.CLOUDS[request.param]
+    c.client_id, c.client_secret = "id", "secret" if request.param == "google" else ""
+    c.device_url, c.token_url, c.api, c.upload_api = base + "/device", base + "/token", base + {"onedrive": "/ms", "google": "/g"}[request.param], base + "/gu"
+    admin = setup_admin(fresh)
+    yield fresh, admin, c, w
+    srv.shutdown()
+
+
+def _connect(admin, c, w):
+    r = admin.post(f"/api/cloud/{c.key}", json={"action": "connect"})
+    assert r.status_code == 200, r.get_json()
+    w["sign_in"] = "done"
+    c.poll_sign_in()
+    w["sign_in"] = "authorization_pending"
+
+
+def _encrypt(A, admin):
+    r = admin.post("/api/backups/encryption", json={"action": "on", "password": ADMIN_PW})
+    assert r.status_code == 200, r.get_json()
+
+
+def _card(admin, c):
+    return next(x for x in admin.get("/api/cloud").get_json()["clouds"] if x["id"] == c.key)
+
+
+def _backups(w):
+    return sorted(f["name"] for f in w["files"].values() if f["name"].startswith("tilemark-"))
+
+
+def test_cloud_sign_in(cloud):
+    A, admin, c, w = cloud
+    r = admin.post(f"/api/cloud/{c.key}", json={"action": "connect"}).get_json()
+    card = next(x for x in r["clouds"] if x["id"] == c.key)
+    assert card["pending"] == {"code": "ABCD-EFGH", "url": "https://example.com/device"} and card["state"] == "off"
+    assert c.poll_sign_in() is True and c.state() is None  # still waiting
+    w["sign_in"] = "access_denied"
+    assert c.poll_sign_in() is False and _card(admin, c)["sign_in_error"] == "Access was refused."
+    admin.post(f"/api/cloud/{c.key}", json={"action": "connect"})
+    admin.post(f"/api/cloud/{c.key}", json={"action": "cancel"})
+    assert c.poll_sign_in() is False and _card(admin, c)["pending"] is None
+    _connect(admin, c, w)
+    card = _card(admin, c)
+    assert (card["state"], card["account"], card["sign_in_error"]) == ("connected", "alex@example.com", "")
+    text = admin.get("/api/cloud").get_data(as_text=True)
+    assert "refresh" not in text and "device_code" not in text  # the keys never leave the server
+    admin.post(f"/api/cloud/{c.key}", json={"action": "disconnect"})
+    assert _card(admin, c)["state"] == "off" and c.state() is None
+
+
+def test_cloud_uploads_only_encrypted_backups_and_keeps_30(cloud, monkeypatch):
+    A, admin, c, w = cloud
+    admin.post("/api/links", json={"url": "https://a.example"})
+    admin.post("/api/backups")
+    _connect(admin, c, w)
+    A.cloud_step()
+    assert _backups(w) == []  # encryption is off: nothing leaves
+    assert admin.post(f"/api/cloud/{c.key}", json={"action": "upload"}).status_code == 400
+    _encrypt(A, admin)
+    path = A.cloud_backup_file()
+    w["want"] = os.path.getsize(path)
+    monkeypatch.setattr(A.OneDrive, "CHUNK", 1000)  # in pieces
+    A.cloud_step()
+    name = os.path.basename(path)
+    assert _backups(w) == [name] and c.state()["problem"] == ""
+    stored = next(f for f in w["files"].values() if f["name"] == name)
+    assert stored["data"] == open(path, "rb").read() and stored["data"].startswith(A.MAGIC_FULL)
+    n = len(w["log"])
+    A.cloud_step()
+    assert len(w["log"]) == n  # it is there already: not asked again
+    # 40 older ones of our own and one of another TileMark: the newest 30 of our own stay
+    own = c.state()["folder"]
+    for i in range(40):
+        w["files"][f"old{i}"] = {"id": f"old{i}", "name": f"tilemark-2020-{1 + i // 28:02d}-{1 + i % 28:02d}.tmk", "folder": own, "data": b"x",
+                                 "kind": "backup" if c.key == "google" else "file"}
+    w["files"]["other"] = {**w["files"]["old0"], "id": "other", "folder": "other 123456"}
+    admin.post("/api/backups")  # made again today
+    w["want"] = os.path.getsize(A.cloud_backup_file())
+    A.cloud_step()
+    mine = sorted(f["name"] for f in w["files"].values() if f["folder"] == own and f["name"].startswith("tilemark-"))
+    assert len(mine) == 30 and mine[-1] == name and mine.count(name) == 1 and "old39" in w["files"] and "old0" not in w["files"]
+    assert "other" in w["files"]
+
+
+def test_cloud_trouble(cloud):
+    """Nothing old is removed while uploading fails; it counts as lost after three failures, or when
+    only signing in again helps."""
+    A, admin, c, w = cloud
+    _encrypt(A, admin)
+    _connect(admin, c, w)
+    own, w["want"] = c.state()["folder"], os.path.getsize(A.cloud_backup_file())
+    for i in range(35):
+        w["files"][f"old{i}"] = {"id": f"old{i}", "name": f"tilemark-2020-{1 + i // 28:02d}-{1 + i % 28:02d}.tmk", "folder": own, "data": b"x",
+                                 "kind": "backup" if c.key == "google" else "file"}
+    now = A.time.time()
+    w["down"] = True
+    assert A.cloud_upload(c, now) is False
+    assert c.state()["problem"] == "The cloud service can't be reached." and c.connected()
+    n = len(w["log"])
+    A.cloud_upload(c, now + 60)
+    assert len(w["log"]) == n  # waits before trying again
+    w.update(down=False, full=True)
+    A.cloud_upload(c, now + 1000)
+    assert c.state()["problem"] == "The cloud storage is full." and c.connected()
+    w.update(full=False, lose=True)
+    A.cloud_upload(c, now + 10000)
+    assert c.state()["problem"] == "The upload did not arrive complete." and not c.connected()
+    assert len([k for k in w["files"] if k.startswith("old")]) == 35
+    w["lose"] = False
+    assert A.cloud_upload(c, now + 100000) is True and c.connected() and c.state()["fails"] == 0
+    # access withdrawn: sign in again, to the same folder
+    w["expired"], c._access = True, ("", "", 0)
+    admin.post(f"/api/cloud/{c.key}", json={"action": "upload"})
+    A.cloud_step()
+    assert _card(admin, c)["state"] == "login" and not c.connected()
+    w["expired"] = False
+    _connect(admin, c, w)
+    assert c.connected() and c.state()["folder"] == own and c.state()["last"] > 0
+    w["email"] = "someone@example.com"
+    _connect(admin, c, w)
+    assert c.state()["folder"] != own and c.state()["last"] == 0  # another account: a new start
+
+
+def test_cloud_connection_never_in_a_backup_and_survives_a_restore(cloud, tmp_path):
+    A, admin, c, w = cloud
+    admin.post("/api/links", json={"url": "https://a.example"})
+    _encrypt(A, admin)
+    _connect(admin, c, w)
+    admin.post("/api/backups")
+    w["want"] = os.path.getsize(A.cloud_backup_file())
+    A.cloud_step()
+    z = zipfile.ZipFile(io.BytesIO(A.read_full_backup(A.cloud_backup_file(), ADMIN_PW, 1)))
+    assert b"refresh" + str(w["n"]).encode() not in z.read("tilemark.db") and b"cloud_" + c.key.encode() not in z.read("tilemark.db")
+    admin.post("/api/links", json={"url": "https://b.example"})
+    cid = c.state()["cid"]
+    # restore it from the cloud
+    r = admin.get(f"/api/cloud/{c.key}/backups").get_json()["backups"]
+    assert len(r) == 1 and r[0]["own"] is True
+    url = f"/api/cloud/{c.key}/restore"
+    assert admin.post(url, json={"id": "nope", "confirm": r[0]["date"]}).status_code == 404
+    assert admin.post(url, json={"id": r[0]["id"], "confirm": "x"}).status_code == 400
+    assert admin.post(url, json={"id": r[0]["id"], "confirm": r[0]["date"], "secret": "wrong"}).status_code == 400
+    done = admin.post(url, json={"id": r[0]["id"], "confirm": r[0]["date"], "secret": ADMIN_PW})
+    assert done.status_code == 200, done.get_json()
+    assert done.get_json()["links"] == 1 and c.state()["cid"] == cid
+    A.wipe_installation()  # a reset forgets the connection, and leaves the cloud alone
+    assert c.state() is None and len(_backups(w)) == 1
+
+
+def test_cloud_is_for_admins(two):
+    A, admin, bob, *_ = two
+    assert bob.get("/api/cloud").status_code == 403
+    assert bob.post("/api/cloud/google", json={"action": "connect"}).status_code == 403
+    assert bob.get("/api/cloud/google/backups").status_code == 403
+    assert bob.post("/api/cloud/google/restore", json={}).status_code == 403
+    assert admin.post("/api/cloud/dropbox", json={"action": "connect"}).status_code == 404
+    assert admin.post("/api/cloud/google", json={"action": "connect"}).status_code == 400  # an image without IDs
+    assert not any(c["available"] for c in admin.get("/api/cloud").get_json()["clouds"])
+
+
+def test_cloud_sensors(cloud, broker):
+    A, admin, c, w = cloud
+    listener, got = _listen(broker)
+    admin.post("/api/mqtt", json={"enabled": True, "host": "127.0.0.1", "port": broker})
+    A.mqtt.cfg = None
+    A.mqtt.step()
+    node = A.mqtt.node()
+    topic, last = f"homeassistant/binary_sensor/{node}/{c.key}/config", f"homeassistant/sensor/{node}/{c.key}_last/config"
+    assert _wait(lambda: f"tilemark/{node}/state" in got) and not got.get(topic)
+    _encrypt(A, admin)
+    _connect(admin, c, w)
+    assert _wait(lambda: got.get(topic) and got.get(last))
+    assert json.loads(got[topic])["device_class"] == "connectivity" and json.loads(got[last])["device_class"] == "timestamp"
+    w["want"] = os.path.getsize(A.cloud_backup_file())
+    A.cloud_step()
+    assert _wait(lambda: json.loads(got[f"tilemark/{node}/state"]).get(c.key + "_last"))
+    state = got[f"tilemark/{node}/state"]
+    assert json.loads(state)[c.key] == "ON" and "example.com" not in state  # on/off and a time, no account
+    admin.post(f"/api/cloud/{c.key}", json={"action": "disconnect"})
+    assert _wait(lambda: got.get(topic) == "" and got.get(last) == "")
+    A.mqtt._disconnect()
+    listener.loop_stop()

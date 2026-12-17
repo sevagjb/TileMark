@@ -20,6 +20,13 @@ LABEL org.opencontainers.image.source="https://github.com/sevagjb/TileMark" \
       io.hass.version="${VERSION}"
 
 ENV TILEMARK_VERSION=$VERSION
+# TileMark's own registration at Microsoft and Google, for the cloud backup (see "cloud backup"
+# in app.py). Empty when you build the image yourself: then that service can't be chosen,
+# unless you set your own IDs here or on the container.
+ARG ONEDRIVE_CLIENT_ID=""
+ARG GOOGLE_CLIENT_ID=""
+ARG GOOGLE_CLIENT_SECRET=""
+ENV ONEDRIVE_CLIENT_ID=$ONEDRIVE_CLIENT_ID GOOGLE_CLIENT_ID=$GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET=$GOOGLE_CLIENT_SECRET
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 DATA_DIR=/data
 WORKDIR /app
 

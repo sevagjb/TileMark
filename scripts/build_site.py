@@ -36,6 +36,7 @@ PAGES = [
     ("glossary.md", "Glossary and rules"),
     ("translating.md", "Translating TileMark"),
     ("extension-privacy.md", "Extension privacy"),
+    ("cloud-privacy.md", "Cloud backup privacy"),
 ]
 EXTRA = [("CHANGELOG.md", "changelog.md", "Changelog"), ("ROADMAP.md", "roadmap.md", "Roadmap")]  # from the repository root
 

@@ -29,7 +29,7 @@
 - **Links you can see.** Every link gets the picture and title its site publishes, so you find things at a glance instead of reading a list of names.
 - **Organised your way.** Coloured groups in your own order, favourites on top, notes on cards, and two layouts to choose from.
 - **Everywhere you are.** One page in any browser, on any device. Save from a browser button, your phone's Share menu, or a script.
-- **Yours, and private.** Runs on your own server with one container and one data folder. No cloud service, no tracking. Each person in your home gets their own private links, shares a group only when they choose to, and backups are encrypted with your login password.
+- **Yours, and private.** Runs on your own server with one container and one data folder. No cloud service needed, no tracking. Each person in your home gets their own private links, shares a group only when they choose to, and backups are encrypted with your login password.
 - **Tidy by itself.** Duplicates are recognised, tracking junk is stripped from addresses, and a weekly check finds links that stopped working.
 - **At home in Home Assistant.** Install it as an app with its own sidebar page, and get sensors and notifications through MQTT.
 
@@ -69,6 +69,7 @@
 - Two-factor sign-in with any authenticator app, and passkeys
 - See and sign out your signed-in devices
 - Encrypted backups, unlocked with your login password or a recovery key
+- Daily backups to your own OneDrive or Google Drive, if you want: 30 days kept, always encrypted
 - Never visits addresses inside your network unless you allow it
 - Hardened: runs as a normal user, not root, with strict browser security rules and upload limits
 - Delete all your own links, or (admin) reset the whole installation, with a safety copy first

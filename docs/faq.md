@@ -46,6 +46,9 @@ Yes, in your own OneDrive or Google Drive. An admin connects it in **⚙ Setting
 **Why can't I choose OneDrive or Google Drive?**
 The official image has both. If you built the image yourself, register your own app at Microsoft or Google and set `ONEDRIVE_CLIENT_ID`, or `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, on the container. See [Container options](getting-started.md#container-options).
 
+**Can Home Assistant show the links of my server?**
+Yes. Let TileMark in Home Assistant follow your server: it becomes a view-only copy that takes over every change. See [A copy of another TileMark](follow.md).
+
 **Are my backups encrypted?**
 Your own backups are, with your login password. The daily backups of the whole installation are encrypted once an admin turns it on in **⚙ Settings → Restore the whole installation**. See [Backups](backups.md).
 

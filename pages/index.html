@@ -46,6 +46,9 @@ header { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, va
 .brand .ver:empty { display: none; }
 .add { flex: 1 1 360px; min-width: 0; max-width: 600px; display: flex; background: var(--panel); border: 1px solid var(--line);
        border-radius: 10px; overflow: hidden; }
+.ronote { flex: 1 1 360px; min-width: 0; max-width: 600px; display: flex; align-items: center; gap: 8px; border: 1px dashed var(--line); border-radius: 12px; padding: 7px 12px; font-size: 13.5px; color: var(--muted); }
+.ronote > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ronote a { color: inherit; white-space: nowrap; margin-inline-start: auto; }
+.ronote[hidden], .viewonly .add, .viewonly .fab, .viewonly #importBtn, .viewonly #ioMenu [data-go=importBtn], .viewonly #newGroupBtn, .viewonly #selBtn, .viewonly #refreshAll, .viewonly #dupBtn, .viewonly .addsub, .viewonly #addSub, .viewonly .own-only { display: none !important; }
 .add:focus-within { border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 22%, transparent); }
 .add input { flex: 1; min-width: 0; border: 0; background: none; padding: 9px 12px; outline: none; }
 .add select { border: 0; border-inline-start: 1px solid var(--line); background-color: var(--panel); padding: 0 8px; max-width: 130px; text-overflow: ellipsis; outline: none; cursor: pointer; }
@@ -548,6 +551,7 @@ body .list.thumb-xs .actions { top: 50%; transform: translateY(-50%); inset-inli
       <select id="addGroup" aria-label="Group"></select>
       <button type="submit">Add</button>
     </form>
+    <div class="ronote" id="roNote" hidden><span id="roText"></span><a id="roOpen" target="_blank" rel="noopener"></a></div>
     <input class="search" id="search" type="search" dir="auto" placeholder="Search" aria-label="Search links">
     <button class="btn" id="searchBtn" title="Search ( / )" aria-label="Search" aria-expanded="false"><svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg></button>
     <button class="btn" id="importBtn">Import</button>
@@ -761,7 +765,7 @@ body .list.thumb-xs .actions { top: 50%; transform: translateY(-50%); inset-inli
     <div id="sessList"></div>
     <div class="row" style="justify-content:flex-start;margin-top:8px"><button class="btn" type="button" id="sessOthers">Sign out all other devices</button></div>
   </div></details>
-  <details class="sec" data-k="save"><summary><span class="st">Save from anywhere</span><span class="sum" id="sum-save"></span></summary><div class="secb">
+  <details class="sec own-only" data-k="save"><summary><span class="st">Save from anywhere</span><span class="sum" id="sum-save"></span></summary><div class="secb">
     <p class="hint"><b>Browser button:</b> drag this to your favorites bar, then click it on any page to save that page.</p>
     <div class="row" style="justify-content:flex-start;margin-top:8px"><a class="btn" id="bmLink" href="#" style="text-decoration:none;cursor:grab">🔖 Save to TileMark</a></div>
     <p class="hint" id="pwaHint"></p>
@@ -772,7 +776,29 @@ body .list.thumb-xs .actions { top: 50%; transform: translateY(-50%); inset-inli
     <div class="row" style="justify-content:flex-start;margin-top:8px">
     <button class="btn" type="button" id="keyNew">Create API key</button></div>
   </div></details>
-  <details class="sec" data-k="check"><summary><span class="st">Link check</span><span class="sum" id="sum-check"></span></summary><div class="secb">
+  <details class="sec" data-k="sync"><summary><span class="st">Copy of another TileMark</span><span class="sum" id="sum-sync"></span></summary><div class="secb">
+    <div id="syFollow" hidden>
+      <div id="syState"></div>
+      <div id="syKeyBox" hidden><label for="syNewKey">Sync key</label><input id="syNewKey" type="password" autocomplete="off" spellcheck="false">
+        <div class="row" style="justify-content:flex-start;margin-top:8px"><button class="btn primary" type="button" id="syKeyGo">Save key</button></div></div>
+      <p class="hint">You see the links, groups, notes and pictures of the other TileMark here. Change them there; the changes arrive here within a few minutes.</p>
+      <div class="row" style="justify-content:flex-start;margin-top:8px;flex-wrap:wrap"><button class="btn" type="button" id="syNow">Sync now</button><button class="btn danger" type="button" id="syStop">Stop following</button></div>
+    </div>
+    <div id="syOff">
+      <h4 class="sub">Show the links of another TileMark here</h4>
+      <p class="hint">For example in Home Assistant, to have the links of your own server there too. This account becomes a view-only copy: it follows every change by itself, and nothing can be changed here. Your current links here are put aside, and come back if you stop and choose so.</p>
+      <label for="syUrl">Address of the other TileMark</label><input id="syUrl" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://links.example.com">
+      <label for="syKey">Sync key, made in your account there</label><input id="syKey" type="password" autocomplete="off" spellcheck="false">
+      <p class="hint" id="syHttp" hidden>This address is not encrypted: others on the network could read the key and your links. Use an https address if you have one.</p>
+      <div class="row" style="justify-content:flex-start;margin-top:8px"><button class="btn primary" type="button" id="syGo">Follow</button></div>
+      <h4 class="sub">Let another TileMark follow this one</h4>
+      <p class="hint">Make a sync key and enter it in your account on the other TileMark. With it, that TileMark can read all links, notes and pictures of this account, and change nothing. Remove the key to stop it.</p>
+      <div id="syKeys"></div>
+      <div id="syShow" hidden><p class="hint" id="syFor"></p><input class="keybox" id="syVal" type="text" readonly><p class="hint">Copy it now; it is shown only this once.</p></div>
+      <div class="row" style="justify-content:flex-start;margin-top:8px"><button class="btn" type="button" id="syMake">Create sync key</button></div>
+    </div>
+  </div></details>
+  <details class="sec own-only" data-k="check"><summary><span class="st">Link check</span><span class="sum" id="sum-check"></span></summary><div class="secb">
     <p class="hint">Finds links that no longer work and lists them under "Broken links". A link counts as broken when its address cannot be reached twice in a row, or the site says the page is gone.</p>
     <p class="hint" id="ckState"></p>
     <div class="row" style="justify-content:flex-start;margin-top:8px"><button class="btn" type="button" id="ckNow">Check now</button>
@@ -786,14 +812,16 @@ body .list.thumb-xs .actions { top: 50%; transform: translateY(-50%); inset-inli
       <label for="bkPass">A different password instead (for example to give the file to someone)</label><input id="bkPass" type="password" autocomplete="new-password">
       <label class="check"><input id="bkPlain" type="checkbox"> No encryption: a plain zip file that anyone can open</label>
     </details>
+    <div class="own-only">
     <h4 class="sub">Restore</h4>
     <p class="hint">Replaces all your current links and groups with the ones from a backup file (older backups work too). Your account and other people's links stay as they are.</p>
     <input id="rsFile" type="file" accept=".tmk,.lbk,.zip">
     <label for="rsPass">Password: your login password (from the day of the backup, or today's), or the backup's own password</label><input id="rsPass" type="password" autocomplete="off">
     <p class="hint err" id="rsPassErr" role="alert" hidden></p>
     <div class="row" style="justify-content:flex-start;margin-top:12px"><button class="btn danger" type="button" id="rsGo">Restore from backup</button></div>
+    </div>
   </div></details>
-  <details class="sec danger-zone" data-k="clear"><summary><span class="st">Delete all my links</span></summary><div class="secb">
+  <details class="sec danger-zone own-only" data-k="clear"><summary><span class="st">Delete all my links</span></summary><div class="secb">
     <p class="hint">Deletes all your links, groups and pictures, for a fresh start. Your account, settings and passkeys stay. Download a backup first if you might want them back.</p>
     <div class="row" style="justify-content:flex-start;margin-top:8px"><button class="btn" type="button" id="clBackup">Download backup first</button><button class="btn danger" type="button" id="clGo">Delete all my links</button></div>
   </div></details>
@@ -839,6 +867,10 @@ body .list.thumb-xs .actions { top: 50%; transform: translateY(-50%); inset-inli
     </div>
     <div id="bkList"></div>
     <div class="row" style="justify-content:flex-start;margin-top:8px"><button class="btn" type="button" id="bkNow">Make a backup now</button></div>
+    <h4 class="sub">Restore from a file</h4>
+    <p class="hint">For a daily backup that is not in this list, for example one you downloaded from OneDrive, Google Drive or an old server. A backup of only your own links goes in Your account, under Backup and restore.</p>
+    <input id="bfFile" type="file" accept=".tmk,.zip" aria-label="Backup file">
+    <div class="row" style="justify-content:flex-start;margin-top:12px"><button class="btn danger" type="button" id="bfGo">Restore from file</button></div>
   </div></details>
   <details class="sec" data-k="connections"><summary><span class="st">Connections</span><span class="sum" id="sum-connections"></span></summary><div class="secb">
     <p class="hint">What this TileMark is connected to. Connect your own cloud storage to keep the daily backups there too: each new backup is uploaded by itself, and the newest 30 are kept. Only encrypted backups are uploaded.</p>
@@ -1097,6 +1129,7 @@ async function load() {
     $("brandVer").textContent = /^\d/.test(S.version) ? "v" + S.version : S.version;
     document.querySelector(".brand").title = "TileMark " + S.version;
   }
+  showFollowNote();
   $("settingsBtn").hidden = !(S.me && S.me.is_admin);  // Settings holds only the installation's (admin) settings
   if (!prefsLoaded) {
     takePrefs(S.prefs);
@@ -1108,7 +1141,7 @@ async function load() {
   const at = group(+filter); if (at && at.parent_id) openSubs.add(at.parent_id);  // the open subgroup is always in sight
   render();
   clearTimeout(timer);
-  if (S.links.some(l => l.status === "pending") || (S.check && S.check.running)) timer = setTimeout(load, 2000);
+  if (S.links.some(l => l.status === "pending") || (S.check && S.check.running) || (S.following && (S.following.syncing || S.following.state === "starting"))) timer = setTimeout(load, 2000);
   if (drawer) showCheck();
 }
 // Links can be added elsewhere (browser button, phone, API key, another device): fetch the
@@ -1153,7 +1186,7 @@ function sideItem(label, key, color, n, g) {
   c.append(el("span", { className: "n", textContent: n }));
   if (g && g.owner) { if (!g.parent_id) { const b = el("button", { className: "edit", title: t("About this shared group"), textContent: "ⓘ" });
            b.onclick = e => { e.stopPropagation(); openShared(g); }; c.append(b); } }
-  else if (g) { const b = el("button", { className: "edit", title: t("Edit group"), textContent: "✎" });
+  else if (g && !viewOnly()) { const b = el("button", { className: "edit", title: t("Edit group"), textContent: "✎" });
            b.onclick = e => { e.stopPropagation(); openGroup(g); }; c.append(b); dragGroup(c, g); }
   // clicking the open group (or list) again closes it, back to the start screen
   const pick = () => {
@@ -1163,7 +1196,7 @@ function sideItem(label, key, color, n, g) {
   };
   c.onclick = pick;
   c.onkeydown = e => { if (e.target === c && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); pick(); } };
-  if (key === "none" || (typeof key === "number" && !(g && g.owner))) makeDrop(c, key);  // nothing is dropped on a shared group
+  if (!viewOnly() && (key === "none" || (typeof key === "number" && !(g && g.owner)))) makeDrop(c, key);  // nothing is dropped on a shared group
   return c;
 }
 // The groups of a list as items, each with its subgroups folded away under it. item(g) makes
@@ -1286,14 +1319,15 @@ async function shareLink(l) {
           try { document.execCommand("copy"); } catch {} t.remove(); }
   toast(t("Link copied. Paste it wherever you want to share it."));
 }
+const viewOnly = () => !!S.following;  // this account is a copy of one on another TileMark: nothing is changed here
 function card(l, size = thumbNow()) {
-  const g = group(l.group_id);
+  const g = group(l.group_id), copy = viewOnly();
   const ro = !!l.shared;  // a link in a group someone shared with you: view, copy and your own favourite only
-  const a = el("a", { className: "card" + (ro ? " ro" : ""), href: isWeb(l.url) ? l.url : "#", target: cfg.open === "same" ? "_top" : "_blank", rel: "noopener noreferrer", draggable: !ro, title: l.description || l.url });
+  const a = el("a", { className: "card" + (ro ? " ro" : ""), href: isWeb(l.url) ? l.url : "#", target: cfg.open === "same" ? "_top" : "_blank", rel: "noopener noreferrer", draggable: !ro && !copy, title: l.description || l.url });
   if (g) a.style.setProperty("--c", g.color);
   if (selected.has(l.id)) a.classList.add("sel");
   a.append(el("span", { className: "tick", textContent: selected.has(l.id) ? "✓" : "" }));
-  if (!ro) a.ondragstart = e => {  // dragging a selected card takes the whole selection along
+  if (!ro && !copy) a.ondragstart = e => {  // dragging a selected card takes the whole selection along
     dragIds = selected.has(l.id) ? [...selected] : [l.id];
     e.dataTransfer.setData("text/tilemark", dragIds.join(",")); e.dataTransfer.effectAllowed = "move";
   };
@@ -1331,7 +1365,9 @@ function card(l, size = thumbNow()) {
     async () => { try { if (ro) await api("POST", "api/shared/links/" + l.id + "/pin", { pinned: !l.pinned });
                          else await api("PATCH", "api/links/" + l.id, { pinned: !l.pinned }); load(); } catch (e) { toast(e.message); } });
   if (l.pinned) star.classList.add("on");
-  if (ro) {
+  if (copy) {
+    const sh = btn("↗", t("Share"), () => shareLink(l)); sh.classList.add("ed"); act.append(...(ro ? [star] : []), sh);
+  } else if (ro) {
     const cp = btn("⧉", t("Copy to my links"), () => openCopy([l])); cp.classList.add("ed");  // the only button shown at Extra small
     act.append(star, btn("↗", t("Share"), () => shareLink(l)), cp);
   } else {
@@ -1365,9 +1401,9 @@ function section(key, name, color, links, g, subs = []) {
   head.append(el("span", { className: "n", textContent: all.length }));
   if (g && g.owner) { if (!g.parent_id) { const b = el("button", { className: "edit", type: "button", title: t("About this shared group"), textContent: "ⓘ" });
            b.onclick = e => { e.stopPropagation(); openShared(g); }; head.append(b); } }
-  else if (g) { const b = el("button", { className: "edit", type: "button", title: t("Edit group"), textContent: "✎" });
+  else if (g && !viewOnly()) { const b = el("button", { className: "edit", type: "button", title: t("Edit group"), textContent: "✎" });
            b.onclick = e => { e.stopPropagation(); openGroup(g); }; head.append(b); dragGroup(head, g); }
-  if (g && !g.owner && !g.parent_id) { const b = el("button", { className: "addsub", type: "button", textContent: t("+ Subgroup") });
+  if (g && !g.owner && !g.parent_id && !viewOnly()) { const b = el("button", { className: "addsub", type: "button", textContent: t("+ Subgroup") });
            b.onclick = e => { e.stopPropagation(); openGroup(null, g.id); }; head.append(b); }
   head.append(sizePicker(k));
   const open = el("button", { className: "open", type: "button", textContent: t("Open all"), title: t("Open all links of this group in tabs") });
@@ -1377,7 +1413,7 @@ function section(key, name, color, links, g, subs = []) {
   const toggle = () => { const x = fk || k; expanded.has(x) ? expanded.delete(x) : expanded.add(x); saveExpanded(); render(); };
   head.onclick = toggle;
   head.onkeydown = e => { if (e.target === head && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); toggle(); } };
-  if (!(g && g.owner)) makeDrop(head, key);
+  if (!(g && g.owner) && !viewOnly()) makeDrop(head, key);
   const size = sizeOf(k);
   sec.append(head, el("div", { className: "grid thumb-" + size }, ...links.map(l => card(l, size))));
   if (subs.length) sec.append(el("div", { className: "subs" }, ...subs.map(([x, ls]) => section(x.id, x.name, x.color, ls, x))));
@@ -1464,8 +1500,8 @@ function render() {
   $("refreshAll").hidden = $("selBtn").hidden = !!(g && g.owner);  // nothing to refresh or move in someone else's group
   const empty = $("empty"); empty.hidden = list.length > 0 || subs.length > 0;
   if (!empty.hidden) empty.replaceChildren(el("b", { textContent: every.length ? t("Nothing here") : t("No links yet") }),
-    searching ? t("No link matches your search.") : g && g.owner ? t("This shared group is empty.") : filter === "broken" ? t("No broken links.") : filter === "fav" ? t("No favourites yet. Use the ☆ on a card.")
-      : filter === "opened" ? t("Links you open will be listed here.") : every.length ? (isPhone() ? t("This group is empty. Tap + to add a link.") : t("This group is empty. Paste a link above, or drag a card onto the group."))
+    searching ? t("No link matches your search.") : g && g.owner ? t("This shared group is empty.") : filter === "broken" ? t("No broken links.") : filter === "fav" && !viewOnly() ? t("No favourites yet. Use the ☆ on a card.")
+      : filter === "opened" ? t("Links you open will be listed here.") : viewOnly() ? "" : every.length ? (isPhone() ? t("This group is empty. Tap + to add a link.") : t("This group is empty. Paste a link above, or drag a card onto the group."))
       : addHint());
 }
 
@@ -1475,7 +1511,7 @@ function subHead(g, n) {  // a subgroup's name above its links, in the Side pane
   c.style.setProperty("--c", g.color);
   c.onclick = () => setFilter(g.id);
   c.onkeydown = e => { if (e.target === c && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setFilter(g.id); } };
-  if (!g.owner) makeDrop(c, g.id);
+  if (!g.owner && !viewOnly()) makeDrop(c, g.id);
   return c;
 }
 
@@ -1492,7 +1528,7 @@ function sideItems() {
   const every = allLinks(), favs = every.filter(l => l.pinned).length, opened = every.filter(l => l.opened_at).length;
   const broken = every.filter(l => l.broken).length;
   if (broken) side.push(sideItem(t(SPECIAL.broken), "broken", "#e5534b", broken));
-  const dups = dupSets().length;
+  const dups = viewOnly() ? 0 : dupSets().length;
   if (dups) { const d = sideItem(t("Duplicates"), "dups", "#e0a31b", dups); d.onclick = () => $("dupBtn").click(); d.onkeydown = e => { if (e.key === "Enter") $("dupBtn").click(); }; side.push(d); }
   if (favs) side.push(sideItem(t(SPECIAL.fav), "fav", "#f5b83d", favs));
   side.push(sideItem(t(SPECIAL.all), "all", null, every.length));
@@ -1500,11 +1536,11 @@ function sideItems() {
   side.push(sideItem(t(SPECIAL.opened), "opened", null, Math.min(30, opened)));
   const add = el("div", { className: "gitem ghost", textContent: t("+ New group"), tabIndex: 0, role: "button" });
   add.onclick = () => openGroup(null); add.onkeydown = e => { if (e.key === "Enter") openGroup(null); };
-  side.push(add);
+  if (!viewOnly()) side.push(add);
   return side;
 }
 
-const addHint = () => isPhone() ? t("Tap + to add a link, or use Import to bring in your bookmarks all at once.")
+const addHint = () => viewOnly() ? t("The links of the main server appear here by themselves.") : isPhone() ? t("Tap + to add a link, or use Import to bring in your bookmarks all at once.")
   : t("Paste a link above, or use Import to bring in your bookmarks all at once.");
 
 // Phones: the Groups button shows the open group; it opens all groups as a sheet from the
@@ -1991,7 +2027,7 @@ async function refreshAuth() {
   showTf(a); refreshSessions(); refreshPasskeys(a); showReset(a);
   if (a.is_admin) { refreshUsers(); refreshBackups(); refreshMqtt(); refreshClouds(); }
   $("appVersion").textContent = "TileMark " + (a.version || "");
-  $("keyShow").hidden = true; refreshKeys();
+  $("keyShow").hidden = true; refreshKeys(); $("syShow").hidden = true; refreshSync();
   const base = new URL(".", location.href).href.replace(/\/$/, "");  // works at / and under a path prefix
   $("bmLink").href = "javascript:(function(){window.open('" + base + "/save?u='+encodeURIComponent(location.href)+'&t='+encodeURIComponent(document.title),'tilemark-save','width=480,height=600')})()";
   $("pwaHint").replaceChildren(el("b", { textContent: t("Phone:") + " " }), window.isSecureContext && location.protocol === "https:"
@@ -2023,6 +2059,64 @@ async function refreshKeys() {
       try { await api("DELETE", "api/apikeys/" + k.id); $("keyShow").hidden = true; toast(t("API key removed.")); refreshAuth(); } catch (e) { toast(e.message); }
     }, "btn danger"))));
 }
+// ---------------------------------------------------------------- a view-only copy of another TileMark
+let syKeys = [], syLast = null, syTimer = null;
+const syHost = f => f.url.replace(/^https?:\/\//, "");
+const syText = f => f.state === "key" ? t("New key needed") : f.syncing || f.state === "starting" ? t("Syncing…") : f.connected ? t("Connected") : t("Not connected");
+const syDot = f => f.state === "key" || !f.connected ? "bad" : f.state === "connected" ? "ok" : "warn";
+const syLines = f => [el("small", {}, el("bdi", { textContent: f.url + (f.name ? " · " + f.name : "") })),
+  ...(f.last ? [el("small", { textContent: t("Last synced {when}", { when: ago(f.last) }) })] : []),
+  ...(f.problem ? [el("small", { className: "why", textContent: t(f.problem) + (f.state === "error" ? " " + t("TileMark tries again by itself.") : "") })] : [])];
+function showFollowNote() {  // in the top bar, where links are added otherwise
+  const f = S.following; document.body.classList.toggle("viewonly", !!f); $("roNote").hidden = !f;
+  if (!f) return;
+  if (selecting) { selecting = false; selected.clear(); }
+  $("roText").textContent = f.state === "key" || !f.connected ? t("View only · {host} is not connected", { host: syHost(f) }) : t("View only · copy of {host}", { host: syHost(f) });
+  $("roText").title = f.last ? t("Last synced {when}", { when: ago(f.last) }) : ""; $("roOpen").textContent = t("Open"); $("roOpen").href = f.url;
+}
+async function refreshSync() {
+  try { [syLast, syKeys] = [(await api("GET", "api/follow")).following, (await api("GET", "api/apikeys?scope=sync")).keys]; } catch (e) { return; }
+  const f = syLast; $("syFollow").hidden = !f; $("syOff").hidden = !!f;
+  setSum("sync", f ? syText(f) : "");
+  if (f) {
+    $("syState").replaceChildren(el("div", { className: "sess" }, el("div", {}, el("span", { className: "dot " + syDot(f) }), el("b", { textContent: syHost(f) }), el("span", { className: "pill", textContent: syText(f) }), ...syLines(f))));
+    $("syKeyBox").hidden = f.state !== "key";
+  }
+  $("syKeys").replaceChildren(...syKeys.map(k => el("div", { className: "sess" }, el("div", {}, el("b", { textContent: k.name }),
+    el("small", { textContent: [k.prefix + "…", k.last_used ? t("last synced {when}", { when: ago(k.last_used) }) : t("not used yet"), t("made {date}", { date: fmtDate(k.created_at) })].join(" · ") })),
+    clButton(t("Remove"), async () => {
+      if (!confirm(t("Remove the sync key “{name}”? The TileMark that uses it no longer gets changes.", { name: k.name }))) return;
+      try { await api("DELETE", "api/apikeys/" + k.id); $("syShow").hidden = true; refreshSync(); } catch (e) { toast(e.message); }
+    }, "btn danger"))));
+  showClouds(); clearTimeout(syTimer);
+  if (f && drawer && (f.syncing || f.state === "starting")) syTimer = setTimeout(() => { refreshSync(); load(); }, 2000);
+}
+async function syncDo(body, done) {
+  try { await api("POST", "api/follow", body); if (done) toast(done); filter = ""; await load(); refreshSync(); return true; } catch (e) { toast(e.message); return false; }
+}
+$("syUrl").oninput = e => { $("syHttp").hidden = !/^\s*http:/i.test(e.target.value); };
+$("syGo").onclick = async () => {
+  const body = { action: "connect", url: $("syUrl").value.trim(), key: $("syKey").value.trim() }; $("syGo").disabled = true;
+  try {
+    const r = await api("POST", "api/follow", body);
+    const msg = t("Found the links of {name}: {n}.", { n: r.links, name: r.name }) + "\n\n" + (r.own ? t("Your own links here ({n}) are put aside, and groups you share from here stop being shared.", { n: r.own }) + " " : "")
+      + t("This account becomes a view-only copy. Go on?");
+    if (confirm(msg) && await syncDo({ ...body, confirm: true }, t("Syncing…"))) { $("syUrl").value = $("syKey").value = ""; $("syHttp").hidden = true; }
+  } catch (e) { toast(e.message); } finally { $("syGo").disabled = false; }
+};
+$("syKeyGo").onclick = async () => { if (await syncDo({ action: "key", key: $("syNewKey").value.trim() }, t("Syncing…"))) $("syNewKey").value = ""; };
+$("syNow").onclick = () => syncDo({ action: "sync" }, t("Syncing…"));
+$("syStop").onclick = async () => {
+  if (!confirm(t("Stop following {host}? Changes there no longer arrive here.", { host: syHost(syLast) }))) return;
+  const own = syLast.own > 0 && confirm(t("Bring back your own links from before ({n})? They replace the copy. Choose Cancel to keep the copied links as your own.", { n: syLast.own }));
+  syncDo({ action: "stop", keep: own ? "own" : "copy" }, t("No longer following."));
+};
+$("syMake").onclick = async () => {
+  const name = prompt(t("A name for this key, so you know which TileMark uses it (for example Home Assistant):"), "Home Assistant");
+  if (name === null || !name.trim()) return;
+  try { const r = await api("POST", "api/apikeys", { name, scope: "sync" }); await refreshSync();
+        $("syFor").textContent = t("New sync key “{name}”:", { name: r.name }); $("syVal").value = r.key; $("syShow").hidden = false; $("syVal").select(); } catch (e) { toast(e.message); }
+};
 $("keyNew").onclick = async () => {
   const name = prompt(t("A name for this key, so you know where it is used (for example iPhone Shortcut or Edge on the laptop):"), "");
   if (name === null || !name.trim()) return;
@@ -2299,7 +2393,7 @@ document.addEventListener("keydown", e => {
   }
   if (typing) return;
   if (e.key === "/") { e.preventDefault(); startSearch(); }
-  else if (e.key === "n") { e.preventDefault(); if (isPhone()) $("fab").click(); else $("addUrl").focus(); }
+  else if (e.key === "n" && !viewOnly()) { e.preventDefault(); if (isPhone()) $("fab").click(); else $("addUrl").focus(); }
 });
 
 // ---------------------------------------------------------------- signed-in devices
@@ -2513,6 +2607,17 @@ $("ekUnlockGo").onclick = async () => {
         showEncryption(r.encryption, ekBackups); toast(r.encryption.access ? t("You have access to the encrypted backups again.") : t("Recovery key accepted. Set a TileMark password in Your account to get access with it.")); }
   catch (e) { toast(e.message); }
 };
+$("bfGo").onclick = async () => {
+  const file = $("bfFile").files[0]; if (!file) return toast(t("Choose a backup file."));
+  const typed = prompt(t("This replaces EVERY account with what is in the file. Links saved since then are gone (a safety copy of now is made first).\n\nType RESTORE to confirm:"));
+  if (typed === null) return;
+  const fd = new FormData(); fd.append("file", file); fd.append("confirm", typed);
+  if (!/\.zip$/i.test(file.name)) { const secret = await askSecret(t("This backup is encrypted. Enter the password an admin had on that day, or the recovery key:")); if (secret === null) return; fd.append("secret", secret); }
+  $("bfGo").disabled = true;
+  try { const res = await api("POST", "api/backups/file", fd);
+        alert(t("Restored: {links} links in {users} accounts. Everyone signs in again now.", { links: res.links, users: res.users })); location.href = "login"; }
+  catch (e) { toast(e.message); } finally { $("bfGo").disabled = false; }
+};
 $("bkNow").onclick = async () => { $("bkNow").disabled = true; try { await api("POST", "api/backups"); toast(t("Backup made.")); refreshBackups(); } catch (e) { toast(e.message); } finally { $("bkNow").disabled = false; } };
 
 // ---------------------------------------------------------------- connections: cloud storage for the daily backups, and Home Assistant (admin)
@@ -2559,8 +2664,12 @@ function showClouds() {
     el("span", { className: "dot " + (!clMqtt.enabled ? "" : st.state === "connected" ? "ok" : st.state === "error" ? "bad" : "warn") }), el("b", { textContent: "Home Assistant" }),
     el("span", { className: "pill", textContent: !clMqtt.enabled ? t("Off") : st.state === "connected" ? t("Connected") : st.state === "error" ? t("Not connected") : t("Connecting…") }),
     ...(clMqtt.enabled && st.broker ? [el("small", {}, "MQTT: ", el("bdi", { textContent: st.broker }))] : []))));
+  if (syLast) rows.push(el("div", { className: "sess wrap" }, el("div", {}, el("span", { className: "dot " + syDot(syLast) }), el("b", { textContent: t("Main server") }),
+    el("span", { className: "pill", textContent: syText(syLast) }), ...syLines(syLast))));
+  for (const k of syKeys) rows.push(el("div", { className: "sess wrap" }, el("div", {}, el("span", { className: "dot " + (!k.last_used ? "" : Date.now() / 1000 - k.last_used < 3600 ? "ok" : "warn") }), el("b", { textContent: "TileMark · " + k.name }),
+    el("span", { className: "pill", textContent: t("follows this TileMark") }), el("small", { textContent: k.last_used ? t("Last synced {when}", { when: ago(k.last_used) }) : t("not used yet") }))));
   // drawn again only when something changed: a press on a button is never lost to the refresh
-  const key = JSON.stringify([clState, clMqtt && [clMqtt.enabled, clMqtt.status]]);
+  const key = JSON.stringify([clState, clMqtt && [clMqtt.enabled, clMqtt.status], syLast, syKeys]);
   if ($("clList").dataset.key !== key) { $("clList").dataset.key = key; $("clList").replaceChildren(...rows); }
   const bad = on.some(c => c.state === "login" || c.state === "error");
   setSum("connections", bad ? t("Needs attention") : on.map(c => c.name).join(", "));

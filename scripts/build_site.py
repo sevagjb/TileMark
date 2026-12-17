@@ -27,6 +27,7 @@ PAGES = [
     ("import-export.md", "Import and export"),
     ("save-from-anywhere.md", "Save from anywhere"),
     ("browser-extension.md", "Browser extension"),
+    ("follow.md", "A copy of another TileMark"),
     ("broken-links.md", "Broken links"),
     ("accounts-and-security.md", "Accounts and security"),
     ("backups.md", "Backups"),

@@ -128,6 +128,10 @@ with sync_playwright() as pw:
     go(sh,[lab],style="workshop"); save("workshop")
     for l in c.get("/api/state").get_json()["links"]:
         if "www.esphome" in l["url"]: c.delete(f"/api/links/{l['id']}")
+    # a view-only copy of another TileMark (invented: nothing is contacted)
+    A.set_user_setting(1,"follow",A.json.dumps({"cid":"1","url":"https://links.example.com","name":"alex","tag":"","last":now,"next":now+9**9,"fails":0,"problem":"","key_bad":False,"own":0}))
+    go(lab,[lab]); save("follow")
+    A.set_user_setting(1,"follow","")
     m=ctx(viewport={"width":390,"height":844},device_scale_factor=2,is_mobile=True,has_touch=True,storage_state=cx.storage_state()).new_page(); m.goto(U); m.wait_for_timeout(300)
     go(sh,[lab],pg=m,style="workshop"); save("phone",m); m.tap("#groupsBtn"); m.wait_for_timeout(400); save("phone-groups",m)
     b.close()

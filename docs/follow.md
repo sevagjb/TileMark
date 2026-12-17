@@ -1,0 +1,64 @@
+# A copy of another TileMark
+
+Do you have TileMark on your own server **and** in Home Assistant? Then let the one in Home Assistant **follow** your server. It shows the same links, groups, notes and pictures, and takes over every change by itself.
+
+It goes **one way**: you change things on your server, and the copy is **view only**. So there are never two different versions to choose from. The copy also works while the server is off: it shows how things were at the last sync.
+
+<img src="images/follow.webp" width="720" alt="TileMark in Home Assistant as a view-only copy of a server">
+
+## Setting it up
+
+Both need TileMark **2.17 or newer**. It works between any two TileMarks; here, the copy is in Home Assistant.
+
+**On your server**
+
+1. Open **👤 Your account → Copy of another TileMark**.
+2. Under **Let another TileMark follow this one**, press **Create sync key** and give it a name, such as *Home Assistant*.
+3. Copy the key. It is shown only once.
+
+**In Home Assistant**
+
+1. Open TileMark from the sidebar, then **👤 Your account → Copy of another TileMark**.
+2. Enter the **address** of your server and the **sync key**, and press **Follow**.
+3. TileMark shows whose links it found and how many. Confirm, and the links appear; the pictures follow within a minute or so.
+
+Each person does this for their own account. Other people on the same TileMark notice nothing.
+
+### Which address?
+
+Use the **https** address of your server if you have one, for example the one of your reverse proxy. Then nobody on the way can read the key or your links. A local address such as `http://192.168.1.10:8080` works too, but isn't encrypted, and TileMark warns you.
+
+- A **local address** can be used by an admin, or by everyone when an admin turns on **Fetch titles and pictures for local network addresses** in **⚙ Settings → Installation**.
+- `localhost` never works. If both run on the same machine, use its address on the network.
+- If the address shows **another sign-in page first** (such as Cloudflare Access), TileMark can't get past it. Use the local address instead.
+
+## How it works
+
+- Every **5 minutes** the copy asks whether anything changed. If not, almost nothing is sent. **Sync now** asks straight away.
+- Copied are your own links with their groups and subgroups, order, titles, notes, favourites, broken labels and pictures. **Not** copied are groups that other people share with you, and your choices such as layout, language and tile size; those can differ per TileMark.
+- In the copy you can search, open, share and export links. Everything that would change them is hidden, and refused if something tries anyway, such as the browser extension. Connect the [extension](browser-extension.md) and your phone to your server.
+- The weekly [link check](broken-links.md) is done by the server only; the copy shows its results.
+
+## When something is wrong
+
+The bar at the top says **View only · … is not connected**, and the card says why.
+
+| What you see | What to do |
+| --- | --- |
+| **The other TileMark can't be reached.** | Nothing, if the server is off for a moment: TileMark keeps trying, and the copy stays as it was. Otherwise check the address. |
+| **New key needed** | The sync key was removed on the server, or TileMark was restored on a new machine. Make a new key on the server and enter it. |
+| **There is no TileMark 2.17 or newer at that address.** | Update the server, or check the address: is it TileMark's own page? |
+
+With the [Home Assistant sensors](home-assistant-sensors.md) you also get **Main server** (connected or not) and **Last sync**.
+
+## Stopping
+
+**In the copy:** **Stop following**. Your own links from before were put aside when you started; choose whether they come back, or whether the copied links stay as your own.
+
+**On the server:** remove the sync key. The copy keeps what it has, and gets nothing new.
+
+## Is it safe?
+
+A sync key can **read** the links, notes and pictures of one account, and nothing else: it can't change anything, sign in, or see other accounts. Treat it like a password all the same, and make one key per TileMark, so that you can remove one without the other. The server only stores a fingerprint of it, and it is never part of a backup. TileMark sends the key only to the address you typed, also when that address tries to send it on.
+
+> **A copy is not a backup.** What you delete on the server disappears from the copy too. Keep [backups](backups.md) as well.

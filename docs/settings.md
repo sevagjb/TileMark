@@ -9,7 +9,7 @@ In both, each section is a card: click its title to open it. Only one card is op
 
 ![Your account, sliding in from the right over the start screen](images/settings.webp)
 
-**On this page:** 👤 [Username and password](#username-and-password) · [Layout](#layout) · [Appearance](#appearance) · [Cards and tile size](#cards-and-tile-size) · [Start screen](#start-screen) · [Two-factor sign-in](#two-factor-sign-in) · [Passkeys](#passkeys) · [Signed-in devices](#signed-in-devices) · [Save from anywhere](#save-from-anywhere) · [Link check](#link-check) · [Backup and restore](#backup-and-restore) · [Delete all my links](#delete-all-my-links) — ⚙ [People](#people) · [Installation](#installation) · [Restore the whole installation](#restore-the-whole-installation) · [Connections](#connections) · [Home Assistant sensors](#home-assistant-sensors) · [Reset TileMark](#reset-tilemark)
+**On this page:** 👤 [Username and password](#username-and-password) · [Layout](#layout) · [Appearance](#appearance) · [Cards and tile size](#cards-and-tile-size) · [Start screen](#start-screen) · [Two-factor sign-in](#two-factor-sign-in) · [Passkeys](#passkeys) · [Signed-in devices](#signed-in-devices) · [Save from anywhere](#save-from-anywhere) · [Copy of another TileMark](#copy-of-another-tilemark) · [Link check](#link-check) · [Backup and restore](#backup-and-restore) · [Delete all my links](#delete-all-my-links) — ⚙ [People](#people) · [Installation](#installation) · [Restore the whole installation](#restore-the-whole-installation) · [Connections](#connections) · [Home Assistant sensors](#home-assistant-sensors) · [Reset TileMark](#reset-tilemark)
 
 ---
 
@@ -118,6 +118,17 @@ Lists every browser signed in to your account: browser and system, address, when
 
 Details and examples: [Save from anywhere](save-from-anywhere.md).
 
+## Copy of another TileMark
+
+| Part | What it does |
+| --- | --- |
+| **Follow** | Makes this account a view-only copy of an account on another TileMark. Needs its address and a sync key. |
+| **Create sync key** | Makes a key with which another TileMark can read this account. |
+| **Sync now** | Asks for changes straight away instead of within 5 minutes. |
+| **Stop following** | Ends it. You choose whether your own links from before come back. |
+
+While an account follows, the cards for adding, checking and deleting links are hidden. Step by step: [A copy of another TileMark](follow.md).
+
 ## Link check
 
 | Part | What it does |
@@ -191,6 +202,8 @@ More in [Accounts and security](accounts-and-security.md#adding-people-admin).
 
 More in [Backups](backups.md#encrypting-the-daily-backups-admin).
 
+**Restore from a file**, at the bottom of *Restore the whole installation*, takes a daily backup that isn't in the list, such as one downloaded from your cloud storage.
+
 ## Connections
 
 What this TileMark is connected to. The card's title shows the connected cloud storage, or **Needs attention**.
@@ -202,6 +215,8 @@ What this TileMark is connected to. The card's title shows the connected cloud s
 | **Upload now** | Uploads the newest daily backup straight away. |
 | **Restore** | Lists the backups in that cloud storage, to restore the whole installation from one. |
 | **Disconnect** | Stops uploading. The backups in the cloud stay. |
+| **Main server** | Only in a [copy of another TileMark](follow.md): whether it is connected, and the last sync. |
+| A sync key's name | Only on a TileMark that is followed: when the copy last asked for changes. |
 | **Home Assistant** | Whether the sensors are connected, and the address of the MQTT broker. The settings are in the next card. |
 
 ![Connections in Settings](images/connections.webp)

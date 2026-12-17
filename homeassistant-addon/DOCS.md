@@ -127,6 +127,7 @@ Two panels open from the top right and slide in from the side: **👤 Your accou
 | **Start screen** | Start with no group open (the clean screen with the logo), or reopen the last group. |
 | **Signed-in devices** | See and sign out the browsers signed in on TileMark's own address. |
 | **Save from anywhere** | The browser button, the phone app and your API keys. |
+| **Copy of another TileMark** | Let this account follow your own server, or let another TileMark follow this one. |
 | **Link check** | Check now, and refresh all titles and pictures. |
 | **Backup and restore** | Download a backup of your own links, or restore one. |
 | **Delete all my links** | Empties your own library. |
@@ -161,6 +162,8 @@ If Home Assistant has an MQTT broker (for example the **Mosquitto broker** app w
 | **Backup encryption** | On when the daily backups are encrypted, off when they are not. |
 | **OneDrive**, **Google Drive** | Whether the cloud storage for backups is connected. Only there while you use it. |
 | **OneDrive last upload**, **Google Drive last upload** | When the last backup was uploaded. |
+| **Main server** | Whether the server this TileMark follows is connected. Only there while an account follows. |
+| **Last sync** | When the copy was last up to date, in whole hours. |
 | **Link check** (event) | Fires when a check of all links finishes (weekly, or an admin's **Check now**), with `checked`, `broken` and `new_broken`. |
 
 Only **counts, times and on/off states** are sent; nobody's links or addresses go to Home Assistant. The device page also has a **Visit** link that opens TileMark in the sidebar.
@@ -202,6 +205,15 @@ Inside the sidebar the address changes every session. Three features need a fixe
 4. Set up the browser button, the phone app or your API keys from **👤 Your account → Save from anywhere** on that page.
 
 Leave the port empty if you only use the sidebar; TileMark can then only be reached through Home Assistant. For the **phone app** the address must be **HTTPS**, for example through a reverse proxy. Step by step: <https://sevagjb.github.io/TileMark/save-from-anywhere.html>
+
+## Following your own server
+
+Do you keep your links in a TileMark on your own server? Then this one can show them too, as a **view-only copy** that takes over every change within 5 minutes.
+
+1. On your server: **👤 Your account → Copy of another TileMark → Create sync key**, and copy the key.
+2. Here: **👤 Your account → Copy of another TileMark**, enter the address of your server and the key, and press **Follow**.
+
+Links you already have here are put aside, and can come back when you stop. Everything about it: [A copy of another TileMark](https://sevagjb.github.io/TileMark/follow.html).
 
 ## Moving from Docker
 

@@ -1364,7 +1364,7 @@ def test_every_message_has_a_translation():
                 msgs |= {k.value.value for k in n.keywords if k.arg == "error" and isinstance(k.value, ast.Constant)}
             if name in ("RestoreError", "FullRestoreError") and n.args and isinstance(n.args[0], ast.Constant):
                 msgs.add(n.args[0].value)
-            if name in ("CloudError", "_sign_in_failed"):  # shown in Connections; may be a choice between texts
+            if name in ("CloudError", "_sign_in_failed", "FollowError"):  # shown in Connections; may be a choice between texts
                 msgs |= {x.value for arg in n.args for x in ast.walk(arg) if isinstance(x, ast.Constant) and str(x.value).endswith(".")}
         if isinstance(n, ast.FunctionDef) and n.name == "_check_new_credentials":
             msgs |= {r.value.value for r in ast.walk(n) if isinstance(r, ast.Return) and isinstance(r.value, ast.Constant) and r.value.value}
@@ -2510,7 +2510,8 @@ def test_upload_limits(fresh):
     big = io.BytesIO(b"x" * (26 * 1024 * 1024))
     r = c.post(f"/api/links/{lid}/thumb", data={"file": (big, "big.png")})
     assert r.status_code == 413 and r.get_json()["error"] == "This file is too large (at most 25 MB)."
-    assert fresh.UPLOAD_LIMITS == {"import_links": 100 * 1024 * 1024, "api_restore": 500 * 1024 * 1024}
+    assert fresh.UPLOAD_LIMITS == {"import_links": 100 * 1024 * 1024, "api_restore": 500 * 1024 * 1024,
+                                   "restore_backup_file": 500 * 1024 * 1024}
     # an import may be larger than the normal limit
     text = ("https://example.com/b\n" + "#" * 1000 + "\n") * 30_000  # about 30 MB, one real link
     r = c.post("/api/import", data={"file": (io.BytesIO(text.encode()), "links.txt")})
@@ -3527,3 +3528,316 @@ def test_cloud_sensors(cloud, broker):
     assert _wait(lambda: got.get(topic) == "" and got.get(last) == "")
     A.mqtt._disconnect()
     listener.loop_stop()
+
+
+# ------------------------------------------------------------------- 2.17.0: a copy of another TileMark
+@pytest.fixture
+def pair(tmp_path, monkeypatch):
+    """Two TileMarks: `server`, reachable over HTTP, and `home`, whose account follows it."""
+    from werkzeug.serving import make_server
+    server = load_app(tmp_path / "server")
+    s = setup_admin(server, "sevag")
+    home = load_app(tmp_path / "home")
+    h = setup_admin(home, "ha")
+    monkeypatch.setattr(home, "_addr_allowed", lambda addr, private: True)  # the test server is on this machine
+    srv = make_server("127.0.0.1", 0, server.app, threaded=True)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    yield server, s, home, h, f"http://127.0.0.1:{srv.server_port}"
+    srv.shutdown()
+
+
+def _sync_key(s, name="Home Assistant"):
+    return s.post("/api/apikeys", json={"name": name, "scope": "sync"}).get_json()["key"]
+
+
+def _follow(home, h, url, key):
+    body = {"action": "connect", "url": url + "/login", "key": key}
+    ask = h.post("/api/follow", json=body)
+    assert ask.status_code == 200 and ask.get_json()["need_confirm"], ask.get_json()
+    assert h.get("/api/state").get_json()["following"] is None  # nothing happened yet
+    r = h.post("/api/follow", json={**body, "confirm": True})
+    assert r.status_code == 200, r.get_json()
+    home.follow_step()
+    return ask.get_json()
+
+
+def _library(c):
+    st = c.get("/api/state").get_json()
+    names = {x["id"]: x["name"] for x in st["groups"]}
+    return ({(x["name"], names.get(x["parent_id"]), x["color"]) for x in st["groups"]},
+            [(l["url"], l["title"], l["note"], l["pinned"], names.get(l["group_id"])) for l in st["links"]])
+
+
+def _picture(A, link_id, colour, name="p1"):
+    from PIL import Image
+    f = f"{link_id}-{name}.webp"
+    Image.new("RGB", (90, 70), colour).save(os.path.join(A.THUMB_DIR, f), "WEBP")
+    with A.db() as c:
+        c.execute("UPDATE links SET thumb=?, thumb_kind='image', status='ok' WHERE id=?", (f, link_id))
+
+
+def test_follow_takes_over_everything_and_every_change(pair):
+    server, s, home, h, url = pair
+    lab = s.post("/api/groups", json={"name": "Lab", "color": "#112233"}).get_json()["id"]
+    net = s.post("/api/groups", json={"name": "Net", "parent_id": lab}).get_json()["id"]
+    a = s.post("/api/links", json={"url": "https://a.example", "title": "A", "note": "n", "group_id": net}).get_json()["id"]
+    b = s.post("/api/links", json={"url": "https://b.example", "title": "B"}).get_json()["id"]
+    s.patch(f"/api/links/{b}", json={"pinned": True})
+    _picture(server, a, "red")
+    found = _follow(home, h, url, _sync_key(s))
+    assert (found["name"], found["links"], found["own"]) == ("sevag", 2, 0)
+    assert _library(h) == _library(s)
+    st = h.get("/api/state").get_json()
+    assert st["following"]["state"] == "connected" and st["following"]["url"] == url
+    mine = {l["url"]: l for l in st["links"]}
+    assert all(l["status"] == "ok" for l in st["links"])  # nothing is fetched from the websites themselves
+    pic = mine["https://a.example"]["thumb"]
+    assert h.get("/thumbs/" + pic).data == open(os.path.join(server.THUMB_DIR, f"{a}-p1.webp"), "rb").read()
+    # nothing changed: the answer is empty
+    tag = home.following(1)["tag"]
+    assert home.follow_sync(1, force=True) is True and home.following(1)["tag"] == tag
+    # every kind of change, also two links whose addresses change places
+    s.patch(f"/api/links/{a}", json={"url": "https://tmp.example"})
+    s.patch(f"/api/links/{b}", json={"url": "https://a.example", "pinned": False, "note": "new"})
+    s.patch(f"/api/links/{a}", json={"url": "https://b.example", "group_id": None})
+    s.patch(f"/api/groups/{lab}", json={"name": "Home lab", "color": "#445566"})
+    s.delete(f"/api/groups/{net}")
+    s.post("/api/links", json={"url": "https://c.example", "group_id": lab})
+    _picture(server, a, "blue", "p2")
+    assert home.follow_sync(1, force=True) is True
+    assert _library(h) == _library(s)
+    now = {l["id"]: l for l in h.get("/api/state").get_json()["links"]}
+    assert mine["https://a.example"]["id"] in now  # the same link keeps its id here
+    assert not os.path.exists(os.path.join(home.THUMB_DIR, pic))  # the old picture is cleaned up
+    s.delete(f"/api/links/{b}")
+    assert home.follow_sync(1, force=True) is True and _library(h) == _library(s)
+
+
+def test_follow_is_view_only(pair):
+    """Every request that changes the library is refused, also with an API key."""
+    server, s, home, h, url = pair
+    s.post("/api/links", json={"url": "https://a.example"})
+    key = h.post("/api/apikeys", json={"name": "phone"}).get_json()["key"]
+    _follow(home, h, url, _sync_key(s))
+    before, lid = _library(h), h.get("/api/state").get_json()["links"][0]["id"]
+    for method, path in (("post", "/api/links"), ("patch", f"/api/links/{lid}"), ("delete", f"/api/links/{lid}"), ("post", "/api/groups"),
+                         ("post", "/api/links/bulk"), ("post", "/api/import"), ("post", "/api/restore"), ("post", "/api/account/clear")):
+        r = getattr(h, method)(path, json={"url": "https://x.example", "name": "x", "ids": [lid], "delete": True})
+        assert r.status_code == 409 and "view-only" in r.get_json()["error"], path
+    r = home.app.test_client().post("/api/links", json={"url": "https://x.example"}, headers={"Authorization": "Bearer " + key})
+    assert r.status_code == 409
+    assert _library(h) == before
+    assert h.post(f"/api/links/{lid}/opened").status_code == 200  # looking and opening go on
+    # a new way to change something has to be put on one of these lists
+    fine = {"opened_link", "pin_shared", "leave_share", "start_link_check", "save_prefs", "save_settings", "follow_action", "api_backup"}
+    other = {rule.endpoint for rule in home.app.url_map.iter_rules() if rule.methods & {"POST", "PUT", "PATCH", "DELETE"}} - home.LIBRARY_ENDPOINTS - fine
+    assert all(re.search(r"login|logout|setup|session|totp|passkey|account|apikey|api_key|user|backup|cloud|mqtt|reset", e) for e in other), other
+
+
+def test_follow_own_links_come_back(pair):
+    server, s, home, h, url = pair
+    s.post("/api/links", json={"url": "https://a.example"})
+    grp = h.post("/api/groups", json={"name": "Mine"}).get_json()["id"]
+    h.post("/api/links", json={"url": "https://mine.example", "note": "keep", "group_id": grp})
+    old = _library(h)
+    assert _follow(home, h, url, _sync_key(s))["own"] == 1
+    assert _library(h) == _library(s) and h.get("/api/follow").get_json()["following"]["own"] == 1
+    assert h.post("/api/follow", json={"action": "stop", "keep": "own"}).status_code == 200
+    assert _library(h) == old and not os.path.exists(home._follow_aside(1))
+    # or the copied links stay, as one's own
+    _follow(home, h, url, s.post("/api/apikeys", json={"name": "two", "scope": "sync"}).get_json()["key"])
+    h.post("/api/follow", json={"action": "stop", "keep": "copy"})
+    assert _library(h) == _library(s) and h.post("/api/links", json={"url": "https://now.example"}).status_code == 201
+    assert home.follow_sync(1, force=True) is False
+
+
+def test_sync_key_reads_one_account_and_nothing_else(pair):
+    server, s, home, h, url = pair
+    add_user(s, "bob")
+    sign_in(server, "bob", "userpass11").post("/api/links", json={"url": "https://bobs.example"})
+    link = s.post("/api/links", json={"url": "https://a.example"}).get_json()["id"]
+    _picture(server, link, "red")
+    key, api = _sync_key(s), s.post("/api/apikeys", json={"name": "phone"}).get_json()["key"]
+    c = server.app.test_client()
+    head = {"Authorization": "Bearer " + key}
+    r = c.get("/api/sync", headers=head)
+    assert r.status_code == 200 and b"bobs.example" not in r.data and "no-store" in r.headers["Cache-Control"]
+    assert c.get("/api/sync", headers={**head, "If-None-Match": r.headers["ETag"]}).status_code == 304
+    assert c.get(f"/api/sync/pictures/{link}-p1.webp", headers=head).status_code == 200
+    assert c.get("/api/sync/pictures/nope.webp", headers=head).status_code == 404
+    for path in ("/api/state", "/api/groups", "/api/export", "/api/apikeys"):
+        assert c.get(path, headers=head).status_code == 401, path
+    assert c.post("/api/links", json={"url": "https://x.example"}, headers=head).status_code == 401
+    assert c.get("/api/sync", headers={"Authorization": "Bearer " + api}).status_code == 401  # an API key can't read
+    assert c.get("/api/sync").status_code == 401 and s.get("/api/sync").status_code == 401  # nor a browser's sign-in
+    keys = s.get("/api/apikeys?scope=sync").get_json()["keys"]
+    assert [k["name"] for k in keys] == ["Home Assistant"] and [k["name"] for k in s.get("/api/apikeys").get_json()["keys"]] == ["phone"]
+    s.delete(f"/api/apikeys/{keys[0]['id']}")
+    assert c.get("/api/sync", headers=head).status_code == 401
+
+
+def test_follow_trouble(pair, monkeypatch):
+    server, s, home, h, url = pair
+    s.post("/api/links", json={"url": "https://a.example"})
+    say = lambda **d: h.post("/api/follow", json={"action": "connect", **d})
+    assert say(url="", key="x").status_code == 400 and say(url=url, key="").status_code == 400
+    assert say(url=url, key="wrong").get_json()["error"].startswith("The sync key is not valid")
+    assert "no TileMark" in say(url=url + "/somewhere", key="x").get_json()["error"]
+    _follow(home, h, url, _sync_key(s))
+    assert say(url=url, key="x").status_code == 409
+    # following in a circle, or itself
+    mine = _sync_key(h)
+    assert home.app.test_client().get("/api/sync", headers={"Authorization": "Bearer " + mine}).status_code == 409
+    monkeypatch.setattr(server, "_install_mark", home._install_mark)
+    with pytest.raises(home.FollowError, match="itself"):
+        home._follow_fetch(home._follow_session(), url, home.get_user_setting(1, "follow_key"), True)
+    monkeypatch.undo()
+    # out of reach: the copy stays, and it counts as lost after three tries
+    real = home._follow_get
+    monkeypatch.setattr(home, "_addr_allowed", lambda a, p: True)
+    monkeypatch.setattr(home, "_follow_get", lambda *a, **k: (_ for _ in ()).throw(home.FollowError("The other TileMark can't be reached.")))
+    now = home.time.time() + 1000
+    for i in range(3):
+        assert home._follow_ok(home.following(1)) is True
+        home.follow_sync(1, now + i * 10000)
+    f = h.get("/api/follow").get_json()["following"]
+    assert f["state"] == "error" and f["connected"] is False and len(_library(h)[1]) == 1
+    calls = []
+    monkeypatch.setattr(home, "_follow_get", lambda *a, **k: calls.append(1) or real(*a, **k))
+    home.follow_sync(1, now + 20001)
+    assert calls == []  # waits longer after each failure
+    # the key was removed: only a new one helps, and nothing is asked until then
+    with server.db() as c:
+        c.execute("DELETE FROM api_keys")
+    home.follow_sync(1, force=True)
+    assert h.get("/api/follow").get_json()["following"]["state"] == "key"
+    n = len(calls)
+    home.follow_step(now + 10 ** 7)
+    assert len(calls) == n
+    assert h.post("/api/follow", json={"action": "key", "key": _sync_key(s)}).status_code == 200
+    home.follow_step()
+    assert h.get("/api/follow").get_json()["following"]["state"] == "connected"
+
+
+def test_follow_rules_for_addresses(two, monkeypatch):
+    """Never this machine itself; a private address only for an admin or when that is allowed;
+    and the key never travels on to another address."""
+    A, admin, bob, *_ = two
+    body = {"action": "connect", "key": "k", "url": "http://127.0.0.1:9"}
+    assert "may not open" in admin.post("/api/follow", json=body).get_json()["error"]
+    seen = []
+    monkeypatch.setattr(A, "_host_allowed", lambda host, port, private: seen.append(private) or False)
+    for c in (admin, bob):
+        c.post("/api/follow", json={**body, "url": "http://192.168.1.9"})
+    A.set_setting("fetch_private", "on")
+    bob.post("/api/follow", json={**body, "url": "http://192.168.1.9"})
+    assert seen == [True, False, True]
+    monkeypatch.undo()
+    monkeypatch.setattr(A, "_addr_allowed", lambda a, p: True)
+    hits = []
+
+    class Away(BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def do_GET(self):
+            hits.append(self.path)
+            self.send_response(302)
+            self.send_header("Location", "/elsewhere")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+    srv = HTTPServer(("127.0.0.1", 0), Away)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    r = admin.post("/api/follow", json={**body, "url": f"http://127.0.0.1:{srv.server_port}"})
+    srv.shutdown()
+    assert r.status_code == 400 and hits == ["/api/sync"]
+
+
+def test_follow_takes_nothing_strange(pair):
+    """What the other side sends is checked like an imported file."""
+    server, s, home, h, url = pair
+    s.post("/api/links", json={"url": "https://a.example"})
+    _follow(home, h, url, _sync_key(s))
+    cid = home.following(1)["cid"]
+    want = home._follow_apply(1, cid, {"groups": [{"id": 1, "name": "G", "color": "red;}", "parent_id": None}, {"id": 2, "name": "S", "parent_id": 99}, "x", {"id": "3", "name": "no"}],
+        "links": [{"id": 1, "url": "javascript:alert(1)"}, {"id": 2, "url": "https://ok.example", "title": ["x"], "thumb": "../../etc/passwd", "group_id": 1, "position": 10 ** 30},
+                  {"id": 3, "url": "https://ok.example"}, {"id": 4}, None]})
+    st = h.get("/api/state").get_json()
+    assert want == {} and [l["url"] for l in st["links"]] == ["https://ok.example"] and st["links"][0]["title"] == ""
+    assert {x["name"]: x["color"] for x in st["groups"]}["G"].startswith("#") and all(x["parent_id"] is None for x in st["groups"])
+    assert home._follow_apply(1, "another", {"groups": [], "links": []}) is None  # stopped meanwhile: nothing is touched
+    assert len(h.get("/api/state").get_json()["links"]) == 1
+
+
+def test_follow_and_backups(pair):
+    """The key is never in a backup; after a restore the account still follows."""
+    server, s, home, h, url = pair
+    link = s.post("/api/links", json={"url": "https://a.example"}).get_json()["id"]
+    _picture(server, link, "red")
+    key = _sync_key(s)
+    _follow(home, h, url, key)
+    path = home.daily_backup()
+    assert key.encode() not in zipfile.ZipFile(path).read("tilemark.db")
+    s.post("/api/links", json={"url": "https://b.example"})
+    for f in os.listdir(home.THUMB_DIR):
+        os.remove(os.path.join(home.THUMB_DIR, f))
+    home.restore_full_backup(os.path.basename(path))
+    assert home.get_user_setting(1, "follow_key") == key
+    home.follow_step()
+    h = sign_in(home, "ha", "adminpass1")
+    assert _library(h) == _library(s) and h.get("/thumbs/" + next(l["thumb"] for l in h.get("/api/state").get_json()["links"] if l["thumb"])).status_code == 200
+    home.set_user_setting(1, "follow_key", "")
+    home.follow_sync(1, force=True)
+    assert h.get("/api/follow").get_json()["following"]["state"] == "key"
+
+
+def test_follow_sensors(pair, broker):
+    server, s, home, h, url = pair
+    s.post("/api/links", json={"url": "https://a.example"})
+    listener, got = _listen(broker)
+    h.post("/api/mqtt", json={"enabled": True, "host": "127.0.0.1", "port": broker})
+    home.mqtt.cfg = None
+    home.mqtt.step()
+    node = home.mqtt.node()
+    topic, last = f"homeassistant/binary_sensor/{node}/main_server/config", f"homeassistant/sensor/{node}/last_sync/config"
+    assert _wait(lambda: f"tilemark/{node}/state" in got) and not got.get(topic)
+    _follow(home, h, url, _sync_key(s))
+    assert _wait(lambda: got.get(topic) and got.get(last) and json.loads(got[f"tilemark/{node}/state"]).get("last_sync"))
+    state = json.loads(got[f"tilemark/{node}/state"])
+    assert state["main_server"] == "ON" and state["last_sync"].endswith(":00:00Z") and "127.0.0.1" not in json.dumps(state)
+    h.post("/api/follow", json={"action": "stop", "keep": "copy"})
+    assert _wait(lambda: got.get(topic) == "" and got.get(last) == "")
+    home.mqtt._disconnect()
+    listener.loop_stop()
+
+
+def test_each_kind_of_backup_in_its_own_place(fresh, tmp_path):
+    """A daily backup (as in the cloud) is refused as a personal one, with a message that says where
+    it goes, and is restored from a file by an admin; and the other way round."""
+    A, admin = fresh, setup_admin(fresh)
+    add_user(admin, "bob")
+    bob = sign_in(A, "bob", "userpass11")
+    bob.post("/api/links", json={"url": "https://bobs.example"})
+    admin.post("/api/links", json={"url": "https://a.example"})
+    plain = open(A.daily_backup(), "rb").read()
+    _encrypt(A, admin)
+    whole, own = open(A.cloud_backup_file(), "rb").read(), admin.post("/api/backup", json={}).data
+    up = lambda c, path, data, **form: c.post(path, data={"file": (io.BytesIO(data), "b.tmk"), **form}, content_type="multipart/form-data")
+    for data in (whole, plain):  # the unencrypted one used to put everyone's links into this account
+        r = up(admin, "/api/restore", data, password=ADMIN_PW)
+        assert r.status_code == 400 and r.get_json()["error"] == A.WHOLE_NOT_OWN
+    assert [l["url"] for l in admin.get("/api/state").get_json()["links"]] == ["https://a.example"]
+    assert json.load(open(os.path.join(ROOT, "pages", "lang", "nl.json"), encoding="utf-8"))[A.WHOLE_NOT_OWN]
+    where = "/api/backups/file"
+    assert up(bob, where, whole, confirm="RESTORE", secret=ADMIN_PW).status_code == 403
+    assert up(admin, where, whole, secret=ADMIN_PW).status_code == 400
+    assert up(admin, where, whole, confirm="RESTORE", secret="wrong").status_code == 400
+    assert "one account" in up(admin, where, own, confirm="RESTORE", secret=ADMIN_PW).get_json()["error"]
+    assert "one account" in up(admin, where, admin.post("/api/backup", json={"plain": True}).data, confirm="RESTORE").get_json()["error"]
+    assert up(admin, where, b"nonsense", confirm="RESTORE").status_code == 400
+    # on a brand-new server, with the password of that day
+    B = load_app(tmp_path / "new")
+    new = setup_admin(B, "someone", "otherpass1")
+    r = up(new, where, whole, confirm="RESTORE", secret=ADMIN_PW)
+    assert r.status_code == 200 and (r.get_json()["links"], r.get_json()["users"]) == (2, 2)
+    assert len(sign_in(B, "bob", "userpass11").get("/api/state").get_json()["links"]) == 1

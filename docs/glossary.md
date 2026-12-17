@@ -56,6 +56,9 @@ What changed in each version is in the [changelog](../CHANGELOG.md); what is pla
 | **Browser extension** | The toolbar button for Edge, Chrome and Firefox. |
 | **Browser button** | **Save to TileMark**, the button you drag to the favorites bar, for browsers without the extension. |
 | **API key** | A key that lets one device or app add links and read your group names, and nothing else. |
+| **Copy of another TileMark** | An account that shows the links of an account on another TileMark, and **follows** its changes. [View only](follow.md). |
+| **Sync key** | The key with which that other TileMark may read one account, and nothing else. |
+| **Main server** | The TileMark that a copy follows. |
 | **Export** and **Import** | Readable files: a **TileMark file** (`.json`, everything) or a **bookmarks file** (`.html`, for browsers). |
 | **Your own backup** | A file with your links and groups, made when you ask for it. Restoring it replaces your own links only. |
 | **Daily backup** | A copy of the whole installation, every account included. Only admins can restore it. |
@@ -102,6 +105,13 @@ These hold everywhere in TileMark. A change that breaks one of them is a mistake
 - **Stopping takes effect at once.** The group disappears for the other person; the copies they made are theirs.
 - **The owner decides, never a file.** Your own backup doesn't say who a group was shared with. [Backups and shared groups](backups.md#backups-and-shared-groups)
 
+### A copy of another TileMark
+
+- **One way.** Changes are made on the main server only; the copy is view only. [A copy of another TileMark](follow.md)
+- **Your own links are put aside**, never thrown away, when an account starts to follow. You choose whether they come back.
+- **A sync key only reads**, and only one account. It goes to no other address than the one you typed, and into no backup.
+- **A copy is not a backup:** what is deleted on the main server disappears from the copy too.
+
 ### Searching
 
 - **One search, one result.** The search window and the cards on the page look in the same places: title, address, description, note and group name. The window only shows fewer and puts titles first. [Search](links-and-groups.md#search)
@@ -123,14 +133,14 @@ These hold everywhere in TileMark. A change that breaks one of them is a mistake
 
 | Kept | What |
 | --- | --- |
-| **With your account** (the same on every device) | Layout, style and mode, language, start screen, the default tile size, how links open, the group for new links, sort order per group, sets marked **These are different**, passkeys, two-factor sign-in and API keys |
+| **With your account** (the same on every device) | Layout, style and mode, language, start screen, the default tile size, how links open, the group for new links, sort order per group, sets marked **These are different**, passkeys, two-factor sign-in, API keys, sync keys, and the TileMark this account follows |
 | **On each device** | Tile size, tile size per group, Full width, Compact, which groups and sections are unfolded, and the group that was open last |
 | **In the browser extension** | TileMark's address, its API key, the group used last, the group for right-click saves, and the extension's language |
 | **For the whole installation** (admin) | The weekly link check, daily backups and their encryption, the list of accounts when sharing, local network addresses, the connections to cloud storage, and the Home Assistant sensors |
 
 What is kept on a device is not on the server, so it isn't in any backup. The default tile size is the one you chose last on any device; a new device starts with it.
 
-Your own backup holds links and groups, not these choices. The daily backup holds the choices kept with accounts and for the installation, except the MQTT password, the connections to cloud storage and the list of signed-in devices.
+Your own backup holds links and groups, not these choices. The daily backup holds the choices kept with accounts and for the installation, except the MQTT password, the connections to cloud storage, the sync key of a copy and the list of signed-in devices.
 
 ## Names in each language
 
@@ -161,6 +171,8 @@ The names as they are in the interface, for whoever writes or translates a text.
 | Recovery key | Herstelsleutel | Wiederherstellungsschlüssel | Clé de récupération | Clave de recuperación | مفتاح الاسترداد |
 | Two-factor sign-in | Tweestapsaanmelding | Zwei-Faktor-Anmeldung | Connexion à deux facteurs | Inicio de sesión en dos pasos | تسجيل الدخول بخطوتين |
 | Passkeys | Passkeys | Passkeys | Clés d'accès | Llaves de acceso | مفاتيح المرور |
+| Copy of another TileMark | Kopie van een andere TileMark | Kopie eines anderen TileMark | Copie d'un autre TileMark | Copia de otro TileMark | نسخة من TileMark آخر |
+| Sync key | Synchronisatiesleutel | Sync-Schlüssel | Clé de synchronisation | Clave de sincronización | مفتاح المزامنة |
 | API keys | API-sleutels | API-Schlüssel | Clés API | Claves API | مفاتيح API |
 
 ## Names in the code
@@ -181,6 +193,8 @@ For anyone reading or changing the code. Database names are tables and columns; 
 | Signed-in devices | `sessions` |
 | Choices kept with the account | `user_settings` |
 | Choices for the installation | `settings` |
+| A copy of another TileMark | `follow` in `user_settings`; `remote_id` says which link or group there it is |
+| Sync key | a row in `api_keys` with `scope` `sync` |
 | Connections to cloud storage | `cloud_onedrive` and `cloud_google` in `settings` |
 | Home Assistant app | `HA_ADDON`, and the folder `homeassistant-addon` |
 

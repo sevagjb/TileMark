@@ -23,7 +23,8 @@ What is planned next, and what each release brought. Changes per version in deta
 
 ### 2.17.0
 - [x] A copy of another TileMark: the Home Assistant app follows your own server, one way and view only, with a read-only sync key.
-- [x] Main server and Last sync in Connections and as Home Assistant sensors.
+- [x] Main server, Follows, Last sync and Follower sensors in Home Assistant, and the same in Connections.
+- [x] Daily backups can be restored from a file; two TileMarks on one address no longer sign each other out.
 
 ### 2.16.1
 - [x] Cloud backup works: the sign-in for OneDrive and Google Drive is in the image, and uploading to OneDrive is fixed.

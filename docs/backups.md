@@ -11,7 +11,7 @@ TileMark has two kinds of backup. Use both, and your links are safe from a broke
 | **Opens with** | Your login password | An admin's password, or the recovery key |
 | **Restored by** | You, in **Backup and restore** | An admin, in **Restore the whole installation** |
 
-> **Which file goes where?** A file you made with **Download backup** goes in **👤 Your account**. A daily backup (`tilemark-` and a date, also the ones in your cloud storage) goes in **⚙ Settings → Restore the whole installation**. In the wrong place, TileMark changes nothing and tells you where it belongs.
+> **Which file goes where?** A file you made with **Download backup** goes in **👤 Your account**. A daily backup (`tilemark-` and a date, also the ones in your cloud storage) goes in **⚙ Settings → Restore the whole installation**. An admin can also choose a daily backup in **👤 Your account**: TileMark sees what it is, and asks before it restores the whole installation.
 
 ## Your own backup
 

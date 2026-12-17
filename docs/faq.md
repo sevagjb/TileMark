@@ -49,6 +49,9 @@ The official image has both. If you built the image yourself, register your own 
 **Can Home Assistant show the links of my server?**
 Yes. Let TileMark in Home Assistant follow your server: it becomes a view-only copy that takes over every change. See [A copy of another TileMark](follow.md).
 
+**Signing in on one TileMark signs me out of another. Why?**
+Before 2.17, two TileMarks on the same address with different ports (`192.168.1.10:8080` and `:8081`) shared one sign-in cookie, because browsers ignore the port. Update both to 2.17 or newer.
+
 **Are my backups encrypted?**
 Your own backups are, with your login password. The daily backups of the whole installation are encrypted once an admin turns it on in **⚙ Settings → Restore the whole installation**. See [Backups](backups.md).
 

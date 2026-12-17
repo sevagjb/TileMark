@@ -1016,6 +1016,7 @@
   "Restore from file": "استعادة الملف",
   "Backup file": "ملف النسخة الاحتياطية",
   "For a daily backup that is not in this list, for example one you downloaded from OneDrive, Google Drive or an old server. A backup of only your own links goes in Your account, under Backup and restore.": "لنسخة احتياطية يومية غير موجودة في هذه القائمة، مثل نسخة نزّلتها من OneDrive أو Google Drive أو خادم قديم. أما نسخة روابطك أنت فقط فمكانها حسابك، ضمن النسخ الاحتياطي والاستعادة.",
-  "This replaces EVERY account with what is in the file. Links saved since then are gone (a safety copy of now is made first).\n\nType RESTORE to confirm:": "سيستبدل هذا جميع الحسابات بمحتوى الملف. ستُفقد الروابط المحفوظة منذ ذلك الحين (تُنشأ أولًا نسخة أمان من الوضع الحالي).\n\nاكتب RESTORE للتأكيد:",
-  "This backup is encrypted. Enter the password an admin had on that day, or the recovery key:": "هذه النسخة مشفّرة. أدخل كلمة المرور التي كانت لأحد المسؤولين في ذلك اليوم، أو مفتاح الاسترداد:"
+  "This file is a backup of the whole installation. It replaces EVERY account with what is in the file. Links saved since then are gone (a safety copy of now is made first).\n\nType RESTORE to confirm:": "هذا الملف نسخة احتياطية للتثبيت كاملًا. سيستبدل جميع الحسابات بمحتوى الملف. ستُفقد الروابط المحفوظة منذ ذلك الحين (تُنشأ أولًا نسخة أمان من الوضع الحالي).\n\nاكتب RESTORE للتأكيد:",
+  "This backup is encrypted. Enter the password an admin had on that day, or the recovery key:": "هذه النسخة مشفّرة. أدخل كلمة المرور التي كانت لأحد المسؤولين في ذلك اليوم، أو مفتاح الاسترداد:",
+  "A daily backup, such as one from OneDrive or Google Drive, holds every account. An admin can choose it here too; TileMark then asks before it restores the whole installation.": "تحتوي النسخة الاحتياطية اليومية، مثل نسخ OneDrive أو Google Drive، على جميع الحسابات. يمكن للمسؤول اختيارها هنا أيضًا، ويسأل TileMark قبل استعادة التثبيت كاملًا."
 }

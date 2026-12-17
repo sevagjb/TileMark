@@ -94,7 +94,7 @@ These hold everywhere in TileMark. A change that breaks one of them is a mistake
 - **The admin is trusted.** There is no screen to browse someone's links, but an admin can set passwords and open the daily backups. TileMark says so openly. [What an admin can do](accounts-and-security.md#what-an-admin-can-do)
 - **Usernames are private too.** Only admins see the list of accounts, unless an admin shows it to everyone.
 - **Only encrypted backups go to the cloud**, to your own account, and TileMark sees only its own files there. [Cloud backup privacy](cloud-privacy.md)
-- **Nothing goes to the maker of TileMark**, and Home Assistant gets only counts, times and on/off states.
+- **Nothing goes to the maker of TileMark**, and Home Assistant never gets anyone's links, titles or notes: only counts, times and on/off states, and for [a copy](follow.md) the address of the main server and the names and addresses of its followers.
 
 ### Sharing
 

@@ -815,6 +815,7 @@ body .list.thumb-xs .actions { top: 50%; transform: translateY(-50%); inset-inli
     <div class="own-only">
     <h4 class="sub">Restore</h4>
     <p class="hint">Replaces all your current links and groups with the ones from a backup file (older backups work too). Your account and other people's links stay as they are.</p>
+    <p class="hint">A daily backup, such as one from OneDrive or Google Drive, holds every account. An admin can choose it here too; TileMark then asks before it restores the whole installation.</p>
     <input id="rsFile" type="file" accept=".tmk,.lbk,.zip">
     <label for="rsPass">Password: your login password (from the day of the backup, or today's), or the backup's own password</label><input id="rsPass" type="password" autocomplete="off">
     <p class="hint err" id="rsPassErr" role="alert" hidden></p>
@@ -2202,6 +2203,7 @@ $("rsFile").onchange = () => { $("rsPass").classList.remove("bad"); $("rsPassErr
 $("rsGo").onclick = async () => {
   const f = $("rsFile").files[0]; if (!f) return toast(t("Choose a backup file first."));
   const head = new TextDecoder().decode(await f.slice(0, 24).arrayBuffer());
+  if (head.startsWith("TILEMARK-FULL-") && S.me && S.me.is_admin) return restoreWhole(f);  // a daily backup
   if (/^(TILEMARK|LINK)/.test(head) && head.includes("BACKUP-") && !$("rsPass").value) return missingPassword(t("This backup is protected. Enter its password."));
   if (!confirm(t("Replace ALL your current links and groups with the contents of this backup?"))) return;
   const fd = new FormData(); fd.append("file", f); fd.append("password", $("rsPass").value);
@@ -2211,7 +2213,10 @@ $("rsGo").onclick = async () => {
         let msg = t("Restored {links} links in {groups} groups.", { links: r.links, groups: r.groups });
         if ((r.shares_ended || []).length) msg += " " + t("Sharing ended for groups that are not in the backup: {names}", { names: r.shares_ended.join(", ") });
         toast(msg); load(); }
-  catch (e) { if (/password/i.test(e.message)) missingPassword(e.message); toast(e.message); } finally { $("rsGo").disabled = false; }
+  catch (e) {
+    if (e.data && e.data.whole && S.me && S.me.is_admin) restoreWhole(f);  // a daily backup: go on as what it is
+    else { if (/password/i.test(e.message)) missingPassword(e.message); toast(e.message); }
+  } finally { $("rsGo").disabled = false; }
 };
 const GUIDE = "https://sevagjb.github.io/TileMark/guide.html";
 $("helpBtn").onclick = () => openTab(GUIDE);
@@ -2607,9 +2612,8 @@ $("ekUnlockGo").onclick = async () => {
         showEncryption(r.encryption, ekBackups); toast(r.encryption.access ? t("You have access to the encrypted backups again.") : t("Recovery key accepted. Set a TileMark password in Your account to get access with it.")); }
   catch (e) { toast(e.message); }
 };
-$("bfGo").onclick = async () => {
-  const file = $("bfFile").files[0]; if (!file) return toast(t("Choose a backup file."));
-  const typed = prompt(t("This replaces EVERY account with what is in the file. Links saved since then are gone (a safety copy of now is made first).\n\nType RESTORE to confirm:"));
+async function restoreWhole(file) {  // a daily backup from a file, chosen here or under Your account
+  const typed = prompt(t("This file is a backup of the whole installation. It replaces EVERY account with what is in the file. Links saved since then are gone (a safety copy of now is made first).\n\nType RESTORE to confirm:"));
   if (typed === null) return;
   const fd = new FormData(); fd.append("file", file); fd.append("confirm", typed);
   if (!/\.zip$/i.test(file.name)) { const secret = await askSecret(t("This backup is encrypted. Enter the password an admin had on that day, or the recovery key:")); if (secret === null) return; fd.append("secret", secret); }
@@ -2617,7 +2621,8 @@ $("bfGo").onclick = async () => {
   try { const res = await api("POST", "api/backups/file", fd);
         alert(t("Restored: {links} links in {users} accounts. Everyone signs in again now.", { links: res.links, users: res.users })); location.href = "login"; }
   catch (e) { toast(e.message); } finally { $("bfGo").disabled = false; }
-};
+}
+$("bfGo").onclick = () => { const file = $("bfFile").files[0]; file ? restoreWhole(file) : toast(t("Choose a backup file.")); };
 $("bkNow").onclick = async () => { $("bkNow").disabled = true; try { await api("POST", "api/backups"); toast(t("Backup made.")); refreshBackups(); } catch (e) { toast(e.message); } finally { $("bkNow").disabled = false; } };
 
 // ---------------------------------------------------------------- connections: cloud storage for the daily backups, and Home Assistant (admin)
@@ -2666,8 +2671,8 @@ function showClouds() {
     ...(clMqtt.enabled && st.broker ? [el("small", {}, "MQTT: ", el("bdi", { textContent: st.broker }))] : []))));
   if (syLast) rows.push(el("div", { className: "sess wrap" }, el("div", {}, el("span", { className: "dot " + syDot(syLast) }), el("b", { textContent: t("Main server") }),
     el("span", { className: "pill", textContent: syText(syLast) }), ...syLines(syLast))));
-  for (const k of syKeys) rows.push(el("div", { className: "sess wrap" }, el("div", {}, el("span", { className: "dot " + (!k.last_used ? "" : Date.now() / 1000 - k.last_used < 3600 ? "ok" : "warn") }), el("b", { textContent: "TileMark · " + k.name }),
-    el("span", { className: "pill", textContent: t("follows this TileMark") }), el("small", { textContent: k.last_used ? t("Last synced {when}", { when: ago(k.last_used) }) : t("not used yet") }))));
+  for (const k of syKeys) rows.push(el("div", { className: "sess wrap" }, el("div", {}, el("span", { className: "dot " + (!k.last_used ? "" : Date.now() / 1000 - k.last_used < 960 ? "ok" : "bad") }), el("b", { textContent: "TileMark · " + k.name }),
+    el("span", { className: "pill", textContent: t("follows this TileMark") }), ...(k.last_ip ? [el("small", {}, el("bdi", { textContent: k.last_ip }))] : []), el("small", { textContent: k.last_used ? t("Last synced {when}", { when: ago(k.last_used) }) : t("not used yet") }))));
   // drawn again only when something changed: a press on a button is never lost to the refresh
   const key = JSON.stringify([clState, clMqtt && [clMqtt.enabled, clMqtt.status], syLast, syKeys]);
   if ($("clList").dataset.key !== key) { $("clList").dataset.key = key; $("clList").replaceChildren(...rows); }

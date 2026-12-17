@@ -16,10 +16,12 @@ This works with the [Home Assistant app](home-assistant-add-on.md) **and** with 
 | **OneDrive**, **Google Drive** | Binary sensor | Connected or disconnected. It turns to disconnected when you must sign in again, or after three failed uploads in a row. Only there while you use [cloud backup](backups.md#cloud-backup-admin). |
 | **OneDrive last upload**, **Google Drive last upload** | Sensor (time) | When the last backup was uploaded. |
 | **Main server** | Binary sensor | Connected or disconnected, for a [copy of another TileMark](follow.md). Disconnected after three failed tries in a row, or when a new key is needed. Only there while an account follows. |
+| **Follows** | Sensor | The address of the TileMark it is a copy of, such as `links.example.com`. |
 | **Last sync** | Sensor (time) | When the copy was last up to date, in whole hours, so that it doesn't fill your database. |
+| **Follower …** | Binary sensor | On the main server: one for each sync key, with the name you gave it, such as *Follower Home Assistant*. Connected while that TileMark keeps asking for changes; disconnected when it hasn't for about 15 minutes. Its `address` attribute says where it last asked from. |
 | **Link check** | Event | Fires when a check of all links finishes (weekly, or an admin's **Check now**), with `checked`, `broken` and `new_broken`. |
 
-Only **counts, times and on/off states** are sent. Nobody's links, titles or addresses go to Home Assistant, and neither does the name of your cloud account.
+**Nobody's links, titles or notes go to Home Assistant**, and neither does the name of your cloud account. What is sent are counts, times and on/off states, and, when one TileMark follows another: the address of the main server, the names you gave the sync keys, and the network address each follower last asked from.
 
 The device page also shows the TileMark version, and a **Visit** link back to TileMark: the sidebar page in Home Assistant, or the address you use for Docker. In the Home Assistant app the link is there while **Show in sidebar** is on, on the app's Info tab.
 

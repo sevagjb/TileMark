@@ -2201,10 +2201,11 @@ def test_passkey_add_and_sign_in(fresh):
         con.execute("UPDATE passkeys SET sign_count=0")
     dev.count = 0
     opts = c.post("/api/login/passkey/options", headers=_from()).get_json()
-    old_cookie = c.get_cookie("tilemark").value
+    cookie = A.app.session_interface.get_cookie_name(A.app)
+    old_cookie = c.get_cookie(cookie).value
     answer = dev.get(opts, ORIGIN)
     assert c.post("/api/login/passkey", json={"credential": answer}, headers=_from()).status_code == 200
-    c.set_cookie("tilemark", old_cookie)
+    c.set_cookie(cookie, old_cookie)
     assert c.post("/api/login/passkey", json={"credential": answer}, headers=_from()).status_code == 400
     # rename, then remove: it can't sign in any more
     assert admin.patch(f"/api/passkeys/{k['id']}", json={"name": "  iPhone  "}).status_code == 200
@@ -3804,7 +3805,7 @@ def test_follow_sensors(pair, broker):
     _follow(home, h, url, _sync_key(s))
     assert _wait(lambda: got.get(topic) and got.get(last) and json.loads(got[f"tilemark/{node}/state"]).get("last_sync"))
     state = json.loads(got[f"tilemark/{node}/state"])
-    assert state["main_server"] == "ON" and state["last_sync"].endswith(":00:00Z") and "127.0.0.1" not in json.dumps(state)
+    assert state["main_server"] == "ON" and state["last_sync"].endswith(":00:00Z") and state["follows"] == url[7:]
     h.post("/api/follow", json={"action": "stop", "keep": "copy"})
     assert _wait(lambda: got.get(topic) == "" and got.get(last) == "")
     home.mqtt._disconnect()
@@ -3825,7 +3826,7 @@ def test_each_kind_of_backup_in_its_own_place(fresh, tmp_path):
     up = lambda c, path, data, **form: c.post(path, data={"file": (io.BytesIO(data), "b.tmk"), **form}, content_type="multipart/form-data")
     for data in (whole, plain):  # the unencrypted one used to put everyone's links into this account
         r = up(admin, "/api/restore", data, password=ADMIN_PW)
-        assert r.status_code == 400 and r.get_json()["error"] == A.WHOLE_NOT_OWN
+        assert r.status_code == 400 and r.get_json()["error"] == A.WHOLE_NOT_OWN and r.get_json()["whole"] is True
     assert [l["url"] for l in admin.get("/api/state").get_json()["links"]] == ["https://a.example"]
     assert json.load(open(os.path.join(ROOT, "pages", "lang", "nl.json"), encoding="utf-8"))[A.WHOLE_NOT_OWN]
     where = "/api/backups/file"
@@ -3841,3 +3842,60 @@ def test_each_kind_of_backup_in_its_own_place(fresh, tmp_path):
     r = up(new, where, whole, confirm="RESTORE", secret=ADMIN_PW)
     assert r.status_code == 200 and (r.get_json()["links"], r.get_json()["users"]) == (2, 2)
     assert len(sign_in(B, "bob", "userpass11").get("/api/state").get_json()["links"]) == 1
+
+
+def test_two_tilemarks_on_one_address_stay_signed_in(pair):
+    """Browsers ignore the port for cookies: each installation needs a cookie name of its own."""
+    server, s, home, h, url = pair
+    from werkzeug.serving import make_server
+    srv = make_server("127.0.0.1", 0, home.app, threaded=True)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    other = f"http://127.0.0.1:{srv.server_port}"
+    browser = requests.Session()
+    for base, name in ((url, "sevag"), (other, "ha")):
+        assert browser.post(base + "/api/login", json={"username": name, "password": "adminpass1"}).status_code == 200
+    assert [browser.get(b + "/api/state").status_code for b in (url, other, url)] == [200, 200, 200]
+    browser.post(other + "/api/logout")
+    assert [browser.get(b + "/api/state").status_code for b in (url, other)] == [200, 401]
+    srv.shutdown()
+
+
+def test_sign_in_from_before_the_new_cookie_name_is_kept(fresh):
+    c = setup_admin(fresh)
+    name = fresh.app.session_interface.get_cookie_name(fresh.app)
+    value = c.get_cookie(name).value
+    old = fresh.app.test_client()
+    old.set_cookie("tilemark", value)
+    assert old.get("/api/state").status_code == 200
+    assert old.get_cookie(name) is not None  # from now on under the new name
+    assert old.post("/api/logout").status_code == 200
+    assert old.get("/api/state").status_code == 401  # and the old cookie doesn't bring it back
+    bad = fresh.app.test_client()
+    bad.set_cookie("tilemark", value[:-3] + "abc")
+    assert bad.get("/api/state").status_code == 401
+
+
+def test_follower_sensors(pair, broker):
+    server, s, home, h, url = pair
+    listener, got = _listen(broker)
+    s.post("/api/mqtt", json={"enabled": True, "host": "127.0.0.1", "port": broker})
+    server.mqtt.cfg = None
+    server.mqtt.step()
+    node = server.mqtt.node()
+    key = _sync_key(s, "Home Assistant")
+    kid = s.get("/api/apikeys?scope=sync").get_json()["keys"][0]["id"]
+    topic = f"homeassistant/binary_sensor/{node}/follower_{kid}/config"
+    state = lambda: json.loads(got.get(f"tilemark/{node}/state") or "{}").get("followers", {}).get(str(kid))
+    assert _wait(lambda: got.get(topic)) and json.loads(got[topic])["name"] == "Follower Home Assistant"
+    assert _wait(lambda: state() == {"state": "OFF", "address": ""})  # made, not used yet
+    _follow(home, h, url, key)
+    server.mqtt.publish_state()
+    assert _wait(lambda: state() == {"state": "ON", "address": "127.0.0.1"})
+    with server.db() as c:
+        c.execute("UPDATE api_keys SET last_used=last_used-1000")
+    server.mqtt.publish_state()
+    assert _wait(lambda: state()["state"] == "OFF")
+    s.delete(f"/api/apikeys/{kid}")
+    assert _wait(lambda: got.get(topic) == "" and state() is None)
+    server.mqtt._disconnect()
+    listener.loop_stop()

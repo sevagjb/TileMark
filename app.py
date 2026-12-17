@@ -104,7 +104,8 @@ PAGES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pages")
 MB = 1024 * 1024
 app.config["MAX_CONTENT_LENGTH"] = 25 * MB
 UPLOAD_LIMITS = {"import_links": 100 * MB,  # a bookmarks file or a TileMark file with pictures
-                 "api_restore": 500 * MB}   # a personal backup holds every thumbnail
+                 "api_restore": 500 * MB,   # a personal backup holds every thumbnail
+                 "restore_backup_file": 500 * MB}
 class _Sessions(SecureCookieSessionInterface):
     def get_cookie_secure(self, app):
         # https visitors get an https-only cookie, whether they reach the app directly
@@ -1911,7 +1912,7 @@ def _view_only():
         return jsonify(error="This is a view-only copy of another TileMark. Make the change there."), 409
     return None
 ADMIN_ENDPOINTS = {"list_users", "create_user", "update_user", "delete_user", "save_settings", "list_full_backups",
-                   "make_full_backup_now", "download_full_backup", "restore_full_backup_api", "mqtt_settings",
+                   "make_full_backup_now", "download_full_backup", "restore_full_backup_api", "restore_backup_file", "mqtt_settings",
                    "backup_encryption", "reset_installation", "cloud_status", "cloud_action", "cloud_backups", "cloud_restore"}
 
 
@@ -3799,6 +3800,9 @@ class RestoreError(Exception):
     pass
 
 
+WHOLE_NOT_OWN = "This is a backup of the whole installation. An admin restores it in Settings, under Restore the whole installation."
+
+
 def _open_personal_backup(uid, data, password):
     try:
         n = struct.unpack(">I", data[len(MAGIC2):len(MAGIC2) + 4])[0]
@@ -3829,6 +3833,8 @@ def restore_backup(uid, data, password="", report=None):
     on any server, into any account, and must not hand out access by itself. Sharing
     that exists on this server right now is kept for every group that comes back
     with the same name; for the others it ends. `report` (a dict) gets the names."""
+    if data.startswith(MAGIC_FULL):  # a daily backup, for example from the cloud
+        raise RestoreError(WHOLE_NOT_OWN)
     if data.startswith(MAGIC2):
         data = _open_personal_backup(uid, data, password)
     magic = next((m for m in (MAGIC, LEGACY_MAGIC) if data.startswith(m)), None)
@@ -3857,6 +3863,9 @@ def restore_backup(uid, data, password="", report=None):
         try:
             old = sqlite3.connect(snap)
             old.row_factory = sqlite3.Row
+            if old.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='users'").fetchone():
+                old.close()  # an unencrypted daily backup: it holds everyone's links, never to be put in one account
+                raise RestoreError(WHOLE_NOT_OWN)
             groups = [dict(r) for r in old.execute("SELECT * FROM groups")]
             links = [dict(r) for r in old.execute("SELECT * FROM links")]
             old.close()
@@ -4131,6 +4140,10 @@ def restore_full_backup(name, secret="", uid=None):
 
 def restore_full_file(path, secret="", uid=None):
     """The same, from a file anywhere (a daily backup, or one fetched from the cloud)."""
+    with open(path, "rb") as f:
+        start = f.read(32)
+    if start.startswith((MAGIC, MAGIC2, LEGACY_MAGIC)):
+        raise FullRestoreError("This is a backup of one account. Restore it in Your account, under Backup and restore.")
     with tempfile.TemporaryDirectory() as tmp:
         try:
             z = zipfile.ZipFile(io.BytesIO(read_full_backup(path, secret, uid)))
@@ -4144,6 +4157,9 @@ def restore_full_file(path, secret="", uid=None):
             f.write(z.read(info))
         try:
             chk = sqlite3.connect(snap)
+            if not chk.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='users'").fetchone():
+                chk.close()
+                raise FullRestoreError("This is a backup of one account. Restore it in Your account, under Backup and restore.")
             ok = chk.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
             users = chk.execute("SELECT COUNT(*) FROM users").fetchone()[0]
             links = chk.execute("SELECT COUNT(*) FROM links").fetchone()[0]
@@ -4246,6 +4262,27 @@ def restore_full_backup_api():
         result = restore_full_backup(name, str(d.get("secret", "")), me())
     except FullRestoreError as e:
         return jsonify(error=str(e), need_secret=entry["encrypted"]), 400
+    session.clear()
+    return jsonify(ok=True, **result)
+
+
+@app.post("/api/backups/file")
+@one_big_upload
+def restore_backup_file():
+    """Admin: restore the whole installation from a daily backup that isn't on this server,
+    such as one downloaded from the cloud or from an old server."""
+    f = request.files.get("file")
+    if not f:
+        return jsonify(error="Choose a backup file."), 400
+    if request.form.get("confirm", "").strip() != "RESTORE":
+        return jsonify(error="To confirm, type RESTORE in capital letters."), 400
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, "upload")
+        f.save(path)
+        try:
+            result = restore_full_file(path, request.form.get("secret", ""), me())
+        except FullRestoreError as e:
+            return jsonify(error=str(e)), 400
     session.clear()
     return jsonify(ok=True, **result)
 

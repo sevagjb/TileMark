@@ -867,6 +867,10 @@ body .list.thumb-xs .actions { top: 50%; transform: translateY(-50%); inset-inli
     </div>
     <div id="bkList"></div>
     <div class="row" style="justify-content:flex-start;margin-top:8px"><button class="btn" type="button" id="bkNow">Make a backup now</button></div>
+    <h4 class="sub">Restore from a file</h4>
+    <p class="hint">For a daily backup that is not in this list, for example one you downloaded from OneDrive, Google Drive or an old server. A backup of only your own links goes in Your account, under Backup and restore.</p>
+    <input id="bfFile" type="file" accept=".tmk,.zip" aria-label="Backup file">
+    <div class="row" style="justify-content:flex-start;margin-top:12px"><button class="btn danger" type="button" id="bfGo">Restore from file</button></div>
   </div></details>
   <details class="sec" data-k="connections"><summary><span class="st">Connections</span><span class="sum" id="sum-connections"></span></summary><div class="secb">
     <p class="hint">What this TileMark is connected to. Connect your own cloud storage to keep the daily backups there too: each new backup is uploaded by itself, and the newest 30 are kept. Only encrypted backups are uploaded.</p>
@@ -2602,6 +2606,17 @@ $("ekUnlockGo").onclick = async () => {
   try { const r = await api("POST", "api/backups/encryption", { action: "unlock", password: $("ekRec").value }); $("ekRec").value = "";
         showEncryption(r.encryption, ekBackups); toast(r.encryption.access ? t("You have access to the encrypted backups again.") : t("Recovery key accepted. Set a TileMark password in Your account to get access with it.")); }
   catch (e) { toast(e.message); }
+};
+$("bfGo").onclick = async () => {
+  const file = $("bfFile").files[0]; if (!file) return toast(t("Choose a backup file."));
+  const typed = prompt(t("This replaces EVERY account with what is in the file. Links saved since then are gone (a safety copy of now is made first).\n\nType RESTORE to confirm:"));
+  if (typed === null) return;
+  const fd = new FormData(); fd.append("file", file); fd.append("confirm", typed);
+  if (!/\.zip$/i.test(file.name)) { const secret = await askSecret(t("This backup is encrypted. Enter the password an admin had on that day, or the recovery key:")); if (secret === null) return; fd.append("secret", secret); }
+  $("bfGo").disabled = true;
+  try { const res = await api("POST", "api/backups/file", fd);
+        alert(t("Restored: {links} links in {users} accounts. Everyone signs in again now.", { links: res.links, users: res.users })); location.href = "login"; }
+  catch (e) { toast(e.message); } finally { $("bfGo").disabled = false; }
 };
 $("bkNow").onclick = async () => { $("bkNow").disabled = true; try { await api("POST", "api/backups"); toast(t("Backup made.")); refreshBackups(); } catch (e) { toast(e.message); } finally { $("bkNow").disabled = false; } };
 

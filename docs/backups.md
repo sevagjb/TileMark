@@ -11,6 +11,8 @@ TileMark has two kinds of backup. Use both, and your links are safe from a broke
 | **Opens with** | Your login password | An admin's password, or the recovery key |
 | **Restored by** | You, in **Backup and restore** | An admin, in **Restore the whole installation** |
 
+> **Which file goes where?** A file you made with **Download backup** goes in **👤 Your account**. A daily backup (`tilemark-` and a date, also the ones in your cloud storage) goes in **⚙ Settings → Restore the whole installation**. In the wrong place, TileMark changes nothing and tells you where it belongs.
+
 ## Your own backup
 
 **👤 Your account → Backup and restore → Download backup**
@@ -163,6 +165,8 @@ To restore:
 5. Everyone signs in again, with the accounts and passwords of that day.
 
 Changed your mind? Restore the safety copy, and you're back where you were.
+
+**A backup that isn't in the list**, for example one you downloaded from your cloud storage or from an old server: choose it under **Restore from a file** in the same card, press **Restore from file** and type `RESTORE`. An encrypted one opens with the password an admin had on the day of that backup, or the recovery key.
 
 When an admin [resets TileMark](accounts-and-security.md#resetting-tilemark-admin), a copy is kept too, listed as **Before reset**. Set up the new installation, then restore that copy to bring every account back. An encrypted one opens with the password an admin had before the reset, or the recovery key.
 

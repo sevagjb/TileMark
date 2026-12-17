@@ -13,6 +13,13 @@ TileMark in Home Assistant can now follow the TileMark on your own server. Nothi
 - **In Connections** you see whether the main server is connected, or which TileMarks follow this one, and when they last asked.
 - **Two Home Assistant sensors** while an account follows: **Main server** and **Last sync**.
 
+### Better
+- **Restore from a file.** A daily backup you downloaded from OneDrive, Google Drive or an old server can now be restored directly, in **⚙ Settings → Restore the whole installation**.
+- **A backup in the wrong place** now says where it belongs, instead of "This is not a TileMark backup file."
+
+### Fixed
+- An **unencrypted** daily backup chosen under **👤 Your account → Restore** put the links of every account into that one account. It is refused now.
+
 ### Documentation
 - A new page in the guide: [A copy of another TileMark](https://sevagjb.github.io/TileMark/follow.html).
 

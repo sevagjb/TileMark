@@ -3808,3 +3808,35 @@ def test_follow_sensors(pair, broker):
     assert _wait(lambda: got.get(topic) == "" and got.get(last) == "")
     home.mqtt._disconnect()
     listener.loop_stop()
+
+
+def test_each_kind_of_backup_in_its_own_place(fresh, tmp_path):
+    """A daily backup (as in the cloud) is refused as a personal one, with a message that says where
+    it goes, and is restored from a file by an admin; and the other way round."""
+    A, admin = fresh, setup_admin(fresh)
+    add_user(admin, "bob")
+    bob = sign_in(A, "bob", "userpass11")
+    bob.post("/api/links", json={"url": "https://bobs.example"})
+    admin.post("/api/links", json={"url": "https://a.example"})
+    plain = open(A.daily_backup(), "rb").read()
+    _encrypt(A, admin)
+    whole, own = open(A.cloud_backup_file(), "rb").read(), admin.post("/api/backup", json={}).data
+    up = lambda c, path, data, **form: c.post(path, data={"file": (io.BytesIO(data), "b.tmk"), **form}, content_type="multipart/form-data")
+    for data in (whole, plain):  # the unencrypted one used to put everyone's links into this account
+        r = up(admin, "/api/restore", data, password=ADMIN_PW)
+        assert r.status_code == 400 and r.get_json()["error"] == A.WHOLE_NOT_OWN
+    assert [l["url"] for l in admin.get("/api/state").get_json()["links"]] == ["https://a.example"]
+    assert json.load(open(os.path.join(ROOT, "pages", "lang", "nl.json"), encoding="utf-8"))[A.WHOLE_NOT_OWN]
+    where = "/api/backups/file"
+    assert up(bob, where, whole, confirm="RESTORE", secret=ADMIN_PW).status_code == 403
+    assert up(admin, where, whole, secret=ADMIN_PW).status_code == 400
+    assert up(admin, where, whole, confirm="RESTORE", secret="wrong").status_code == 400
+    assert "one account" in up(admin, where, own, confirm="RESTORE", secret=ADMIN_PW).get_json()["error"]
+    assert "one account" in up(admin, where, admin.post("/api/backup", json={"plain": True}).data, confirm="RESTORE").get_json()["error"]
+    assert up(admin, where, b"nonsense", confirm="RESTORE").status_code == 400
+    # on a brand-new server, with the password of that day
+    B = load_app(tmp_path / "new")
+    new = setup_admin(B, "someone", "otherpass1")
+    r = up(new, where, whole, confirm="RESTORE", secret=ADMIN_PW)
+    assert r.status_code == 200 and (r.get_json()["links"], r.get_json()["users"]) == (2, 2)
+    assert len(sign_in(B, "bob", "userpass11").get("/api/state").get_json()["links"]) == 1

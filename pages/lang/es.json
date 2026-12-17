@@ -735,5 +735,14 @@
   "View only · {host} is not connected": "Solo lectura · {host} no está conectado",
   "You see the links, groups, notes and pictures of the other TileMark here. Change them there; the changes arrive here within a few minutes.": "Aquí ves los enlaces, grupos, notas e imágenes del otro TileMark. Cámbialos allí; los cambios llegan aquí en unos minutos.",
   "Your own links here ({n}) are put aside, and groups you share from here stop being shared.": "Tus propios enlaces aquí ({n}) se guardan aparte, y los grupos que compartes desde aquí dejan de compartirse.",
-  "follows this TileMark": "sigue a este TileMark"
+  "follows this TileMark": "sigue a este TileMark",
+  "This is a backup of the whole installation. An admin restores it in Settings, under Restore the whole installation.": "Esta es una copia de toda la instalación. Un administrador la restaura en Ajustes, en Restaurar toda la instalación.",
+  "This is a backup of one account. Restore it in Your account, under Backup and restore.": "Esta es la copia de una sola cuenta. Restáurala en Tu cuenta, en Copia de seguridad y restauración.",
+  "To confirm, type RESTORE in capital letters.": "Para confirmar, escribe RESTORE en mayúsculas.",
+  "Restore from a file": "Restaurar desde un archivo",
+  "Restore from file": "Restaurar archivo",
+  "Backup file": "Archivo de copia de seguridad",
+  "For a daily backup that is not in this list, for example one you downloaded from OneDrive, Google Drive or an old server. A backup of only your own links goes in Your account, under Backup and restore.": "Para una copia diaria que no está en esta lista, por ejemplo una descargada de OneDrive, Google Drive o un servidor antiguo. Una copia solo de tus propios enlaces va en Tu cuenta, en Copia de seguridad y restauración.",
+  "This replaces EVERY account with what is in the file. Links saved since then are gone (a safety copy of now is made first).\n\nType RESTORE to confirm:": "Esto sustituye TODAS las cuentas por el contenido del archivo. Los enlaces guardados desde entonces se pierden (antes se hace una copia de seguridad del estado actual).\n\nEscribe RESTORE para confirmar:",
+  "This backup is encrypted. Enter the password an admin had on that day, or the recovery key:": "Esta copia está cifrada. Introduce la contraseña que tenía un administrador ese día, o la clave de recuperación:"
 }

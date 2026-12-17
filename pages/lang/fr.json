@@ -735,5 +735,14 @@
   "View only · {host} is not connected": "Lecture seule · {host} n'est pas connecté",
   "You see the links, groups, notes and pictures of the other TileMark here. Change them there; the changes arrive here within a few minutes.": "Vous voyez ici les liens, groupes, notes et images de l'autre TileMark. Modifiez-les là-bas ; les changements arrivent ici en quelques minutes.",
   "Your own links here ({n}) are put aside, and groups you share from here stop being shared.": "Vos propres liens ici ({n}) sont mis de côté, et les groupes que vous partagez d'ici ne sont plus partagés.",
-  "follows this TileMark": "suit ce TileMark"
+  "follows this TileMark": "suit ce TileMark",
+  "This is a backup of the whole installation. An admin restores it in Settings, under Restore the whole installation.": "Ceci est une sauvegarde de toute l'installation. Un administrateur la restaure dans Paramètres, sous Restaurer toute l'installation.",
+  "This is a backup of one account. Restore it in Your account, under Backup and restore.": "Ceci est la sauvegarde d'un seul compte. Restaurez-la dans Votre compte, sous Sauvegarde et restauration.",
+  "To confirm, type RESTORE in capital letters.": "Pour confirmer, tapez RESTORE en majuscules.",
+  "Restore from a file": "Restaurer depuis un fichier",
+  "Restore from file": "Restaurer le fichier",
+  "Backup file": "Fichier de sauvegarde",
+  "For a daily backup that is not in this list, for example one you downloaded from OneDrive, Google Drive or an old server. A backup of only your own links goes in Your account, under Backup and restore.": "Pour une sauvegarde quotidienne absente de cette liste, par exemple téléchargée depuis OneDrive, Google Drive ou un ancien serveur. Une sauvegarde de vos seuls liens se restaure dans Votre compte, sous Sauvegarde et restauration.",
+  "This replaces EVERY account with what is in the file. Links saved since then are gone (a safety copy of now is made first).\n\nType RESTORE to confirm:": "Ceci remplace TOUS les comptes par le contenu du fichier. Les liens enregistrés depuis sont perdus (une copie de sécurité de l'état actuel est d'abord créée).\n\nTapez RESTORE pour confirmer :",
+  "This backup is encrypted. Enter the password an admin had on that day, or the recovery key:": "Cette sauvegarde est chiffrée. Saisissez le mot de passe qu'un administrateur avait ce jour-là, ou la clé de récupération :"
 }

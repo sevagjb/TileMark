@@ -735,5 +735,14 @@
   "View only · {host} is not connected": "Alleen bekijken · {host} is niet verbonden",
   "You see the links, groups, notes and pictures of the other TileMark here. Change them there; the changes arrive here within a few minutes.": "Je ziet hier de links, groepen, notities en afbeeldingen van de andere TileMark. Wijzig ze daar; de wijzigingen komen hier binnen een paar minuten aan.",
   "Your own links here ({n}) are put aside, and groups you share from here stop being shared.": "Je eigen links hier ({n}) worden apart gezet, en groepen die je hiervandaan deelt, worden niet meer gedeeld.",
-  "follows this TileMark": "volgt deze TileMark"
+  "follows this TileMark": "volgt deze TileMark",
+  "This is a backup of the whole installation. An admin restores it in Settings, under Restore the whole installation.": "Dit is een back-up van de hele installatie. Een beheerder zet die terug in Instellingen, onder De hele installatie terugzetten.",
+  "This is a backup of one account. Restore it in Your account, under Backup and restore.": "Dit is een back-up van één account. Zet die terug in Je account, onder Back-up en terugzetten.",
+  "To confirm, type RESTORE in capital letters.": "Typ RESTORE in hoofdletters om te bevestigen.",
+  "Restore from a file": "Terugzetten vanuit een bestand",
+  "Restore from file": "Bestand terugzetten",
+  "Backup file": "Back-upbestand",
+  "For a daily backup that is not in this list, for example one you downloaded from OneDrive, Google Drive or an old server. A backup of only your own links goes in Your account, under Backup and restore.": "Voor een dagelijkse back-up die niet in deze lijst staat, bijvoorbeeld een die je hebt gedownload van OneDrive, Google Drive of een oude server. Een back-up van alleen je eigen links hoort in Je account, onder Back-up en terugzetten.",
+  "This replaces EVERY account with what is in the file. Links saved since then are gone (a safety copy of now is made first).\n\nType RESTORE to confirm:": "Dit vervangt ELK account door wat er in het bestand staat. Links die sindsdien zijn opgeslagen, zijn weg (eerst wordt een veiligheidskopie van nu gemaakt).\n\nTyp RESTORE om te bevestigen:",
+  "This backup is encrypted. Enter the password an admin had on that day, or the recovery key:": "Deze back-up is versleuteld. Vul het wachtwoord in dat een beheerder op die dag had, of de herstelsleutel:"
 }

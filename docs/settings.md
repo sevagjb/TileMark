@@ -202,6 +202,8 @@ More in [Accounts and security](accounts-and-security.md#adding-people-admin).
 
 More in [Backups](backups.md#encrypting-the-daily-backups-admin).
 
+**Restore from a file**, at the bottom of *Restore the whole installation*, takes a daily backup that isn't in the list, such as one downloaded from your cloud storage.
+
 ## Connections
 
 What this TileMark is connected to. The card's title shows the connected cloud storage, or **Needs attention**.

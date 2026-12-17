@@ -1008,5 +1008,14 @@
   "View only · {host} is not connected": "للعرض فقط · {host} غير متصل",
   "You see the links, groups, notes and pictures of the other TileMark here. Change them there; the changes arrive here within a few minutes.": "ترى هنا روابط TileMark الآخر ومجموعاته وملاحظاته وصوره. غيّرها هناك، وتصل التغييرات إلى هنا خلال دقائق.",
   "Your own links here ({n}) are put aside, and groups you share from here stop being shared.": "تُحفظ روابطك هنا ({n}) جانبًا، وتتوقف مشاركة المجموعات التي تشاركها من هنا.",
-  "follows this TileMark": "يتابع هذا الـ TileMark"
+  "follows this TileMark": "يتابع هذا الـ TileMark",
+  "This is a backup of the whole installation. An admin restores it in Settings, under Restore the whole installation.": "هذه نسخة احتياطية للتثبيت كاملًا. يستعيدها المسؤول من الإعدادات، ضمن استعادة التثبيت كاملًا.",
+  "This is a backup of one account. Restore it in Your account, under Backup and restore.": "هذه نسخة احتياطية لحساب واحد. استعدها من حسابك، ضمن النسخ الاحتياطي والاستعادة.",
+  "To confirm, type RESTORE in capital letters.": "للتأكيد، اكتب RESTORE بأحرف كبيرة.",
+  "Restore from a file": "الاستعادة من ملف",
+  "Restore from file": "استعادة الملف",
+  "Backup file": "ملف النسخة الاحتياطية",
+  "For a daily backup that is not in this list, for example one you downloaded from OneDrive, Google Drive or an old server. A backup of only your own links goes in Your account, under Backup and restore.": "لنسخة احتياطية يومية غير موجودة في هذه القائمة، مثل نسخة نزّلتها من OneDrive أو Google Drive أو خادم قديم. أما نسخة روابطك أنت فقط فمكانها حسابك، ضمن النسخ الاحتياطي والاستعادة.",
+  "This replaces EVERY account with what is in the file. Links saved since then are gone (a safety copy of now is made first).\n\nType RESTORE to confirm:": "سيستبدل هذا جميع الحسابات بمحتوى الملف. ستُفقد الروابط المحفوظة منذ ذلك الحين (تُنشأ أولًا نسخة أمان من الوضع الحالي).\n\nاكتب RESTORE للتأكيد:",
+  "This backup is encrypted. Enter the password an admin had on that day, or the recovery key:": "هذه النسخة مشفّرة. أدخل كلمة المرور التي كانت لأحد المسؤولين في ذلك اليوم، أو مفتاح الاسترداد:"
 }

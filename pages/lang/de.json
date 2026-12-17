@@ -735,5 +735,14 @@
   "View only · {host} is not connected": "Nur ansehen · {host} ist nicht verbunden",
   "You see the links, groups, notes and pictures of the other TileMark here. Change them there; the changes arrive here within a few minutes.": "Du siehst hier die Links, Gruppen, Notizen und Bilder des anderen TileMark. Ändere sie dort; die Änderungen kommen hier innerhalb weniger Minuten an.",
   "Your own links here ({n}) are put aside, and groups you share from here stop being shared.": "Deine eigenen Links hier ({n}) werden beiseitegelegt, und Gruppen, die du von hier teilst, werden nicht mehr geteilt.",
-  "follows this TileMark": "folgt diesem TileMark"
+  "follows this TileMark": "folgt diesem TileMark",
+  "This is a backup of the whole installation. An admin restores it in Settings, under Restore the whole installation.": "Dies ist eine Sicherung der gesamten Installation. Ein Admin stellt sie in den Einstellungen unter Die gesamte Installation wiederherstellen wieder her.",
+  "This is a backup of one account. Restore it in Your account, under Backup and restore.": "Dies ist die Sicherung eines einzelnen Kontos. Stelle sie unter Dein Konto, Sicherung und Wiederherstellung, wieder her.",
+  "To confirm, type RESTORE in capital letters.": "Gib zur Bestätigung RESTORE in Großbuchstaben ein.",
+  "Restore from a file": "Aus einer Datei wiederherstellen",
+  "Restore from file": "Datei wiederherstellen",
+  "Backup file": "Sicherungsdatei",
+  "For a daily backup that is not in this list, for example one you downloaded from OneDrive, Google Drive or an old server. A backup of only your own links goes in Your account, under Backup and restore.": "Für eine tägliche Sicherung, die nicht in dieser Liste steht, zum Beispiel eine, die du von OneDrive, Google Drive oder einem alten Server heruntergeladen hast. Eine Sicherung nur deiner eigenen Links gehört in Dein Konto, unter Sicherung und Wiederherstellung.",
+  "This replaces EVERY account with what is in the file. Links saved since then are gone (a safety copy of now is made first).\n\nType RESTORE to confirm:": "Dies ersetzt JEDES Konto durch den Inhalt der Datei. Seitdem gespeicherte Links sind weg (vorher wird eine Sicherheitskopie vom jetzigen Stand erstellt).\n\nGib zur Bestätigung RESTORE ein:",
+  "This backup is encrypted. Enter the password an admin had on that day, or the recovery key:": "Diese Sicherung ist verschlüsselt. Gib das Passwort ein, das ein Admin an jenem Tag hatte, oder den Wiederherstellungsschlüssel:"
 }

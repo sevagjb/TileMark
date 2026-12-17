@@ -11,6 +11,7 @@ TileMark in Home Assistant can now follow the TileMark on your own server. Nothi
 - **Your own links are put aside,** not deleted, when an account starts to follow. When you stop, you choose whether they come back.
 - **The sync key only reads,** and only one account. It is never part of a backup.
 - **In Connections** you see whether the main server is connected, or which TileMarks follow this one, and when they last asked.
+- **Either side can end it.** **Stop following** in the copy, or **Remove** next to its name on the server, also when the copy no longer exists.
 - **Home Assistant sensors.** In the copy: **Main server**, **Follows** (its address) and **Last sync**. On the main server: a **Follower** sensor for each sync key, connected or not, with the address it asks from.
 
 ### Better
@@ -19,6 +20,7 @@ TileMark in Home Assistant can now follow the TileMark on your own server. Nothi
 
 ### Fixed
 - **Two TileMarks on the same address** (with different ports) signed you out of each other. Each now has its own sign-in cookie. You stay signed in after the update.
+- **Home Assistant sensors** connect again by themselves after an unexpected error, instead of staying unavailable until a restart.
 - An **unencrypted** daily backup chosen under **👤 Your account → Restore** put the links of every account into that one account. It is refused now.
 
 ### Documentation

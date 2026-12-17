@@ -2075,8 +2075,12 @@ function showFollowNote() {  // in the top bar, where links are added otherwise
   $("roText").textContent = f.state === "key" || !f.connected ? t("View only · {host} is not connected", { host: syHost(f) }) : t("View only · copy of {host}", { host: syHost(f) });
   $("roText").title = f.last ? t("Last synced {when}", { when: ago(f.last) }) : ""; $("roOpen").textContent = t("Open"); $("roOpen").href = f.url;
 }
+async function removeFollower(k) {  // ends it from the side that is followed
+  if (!confirm(t("Remove the sync key “{name}”? The TileMark that uses it no longer gets changes.", { name: k.name }))) return;
+  try { await api("DELETE", "api/apikeys/" + k.id); $("syShow").hidden = true; refreshSync(); } catch (e) { toast(e.message); }
+}
 async function refreshSync() {
-  try { [syLast, syKeys] = [(await api("GET", "api/follow")).following, (await api("GET", "api/apikeys?scope=sync")).keys]; } catch (e) { return; }
+  try { [syLast, syKeys] = [(await api("GET", "api/follow")).following, (await api("GET", "api/apikeys?scope=sync")).keys]; } catch (e) { toast(e.message); return; }
   const f = syLast; $("syFollow").hidden = !f; $("syOff").hidden = !!f;
   setSum("sync", f ? syText(f) : "");
   if (f) {
@@ -2085,10 +2089,7 @@ async function refreshSync() {
   }
   $("syKeys").replaceChildren(...syKeys.map(k => el("div", { className: "sess" }, el("div", {}, el("b", { textContent: k.name }),
     el("small", { textContent: [k.prefix + "…", k.last_used ? t("last synced {when}", { when: ago(k.last_used) }) : t("not used yet"), t("made {date}", { date: fmtDate(k.created_at) })].join(" · ") })),
-    clButton(t("Remove"), async () => {
-      if (!confirm(t("Remove the sync key “{name}”? The TileMark that uses it no longer gets changes.", { name: k.name }))) return;
-      try { await api("DELETE", "api/apikeys/" + k.id); $("syShow").hidden = true; refreshSync(); } catch (e) { toast(e.message); }
-    }, "btn danger"))));
+    clButton(t("Remove"), () => removeFollower(k), "btn danger"))));
   showClouds(); clearTimeout(syTimer);
   if (f && drawer && (f.syncing || f.state === "starting")) syTimer = setTimeout(() => { refreshSync(); load(); }, 2000);
 }
@@ -2672,7 +2673,8 @@ function showClouds() {
   if (syLast) rows.push(el("div", { className: "sess wrap" }, el("div", {}, el("span", { className: "dot " + syDot(syLast) }), el("b", { textContent: t("Main server") }),
     el("span", { className: "pill", textContent: syText(syLast) }), ...syLines(syLast))));
   for (const k of syKeys) rows.push(el("div", { className: "sess wrap" }, el("div", {}, el("span", { className: "dot " + (!k.last_used ? "" : Date.now() / 1000 - k.last_used < 960 ? "ok" : "bad") }), el("b", { textContent: "TileMark · " + k.name }),
-    el("span", { className: "pill", textContent: t("follows this TileMark") }), ...(k.last_ip ? [el("small", {}, el("bdi", { textContent: k.last_ip }))] : []), el("small", { textContent: k.last_used ? t("Last synced {when}", { when: ago(k.last_used) }) : t("not used yet") }))));
+    el("span", { className: "pill", textContent: t("follows this TileMark") }), ...(k.last_ip ? [el("small", {}, el("bdi", { textContent: k.last_ip }))] : []), el("small", { textContent: k.last_used ? t("Last synced {when}", { when: ago(k.last_used) }) : t("not used yet") })),
+    el("div", { className: "acts" }, clButton(t("Remove"), () => removeFollower(k), "btn danger"))));
   // drawn again only when something changed: a press on a button is never lost to the refresh
   const key = JSON.stringify([clState, clMqtt && [clMqtt.enabled, clMqtt.status], syLast, syKeys]);
   if ($("clList").dataset.key !== key) { $("clList").dataset.key = key; $("clList").replaceChildren(...rows); }

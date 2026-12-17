@@ -22,6 +22,9 @@ What is planned next, and what each release brought. Changes per version in deta
 
 ## Done
 
+### 2.16.1
+- [x] Cloud backup works: the sign-in for OneDrive and Google Drive is in the image, and uploading to OneDrive is fixed.
+
 ### 2.16.0
 - [x] Cloud backup: the daily backups to your own OneDrive or Google Drive, encrypted, the newest 30 kept, with restore from the cloud.
 - [x] A Connections card in Settings, and Home Assistant sensors for the cloud connection and the last upload.

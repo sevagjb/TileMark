@@ -4447,13 +4447,13 @@ class CloudDrive:
             r = _cloud_http(method, url, headers={**headers, "Authorization": "Bearer " + self.token(fresh)}, **kw)
             if r.status_code != 401:
                 break
-        return self.checked(r, ok)
+        return self.checked(r, ok, f"{method} {urlsplit(url).path}")
 
-    def checked(self, r, ok=()):
+    def checked(self, r, ok=(), what="an upload"):
         if r.ok or r.status_code in ok:
             return r
         why = r.text[:400] if not r.headers.get("Content-Type", "").startswith("application/octet-stream") else ""
-        app.logger.warning("cloud backup: %s answered %s: %s", self.name, r.status_code, why)
+        app.logger.warning("cloud backup: %s answered %s to %s: %s", self.name, r.status_code, what, why)
         if r.status_code == 507 or re.search(r"quotaLimitReached|storageQuotaExceeded|insufficientStorage", why):
             raise CloudError("The cloud storage is full.")
         if r.status_code == 429 or r.status_code >= 500:
@@ -4476,6 +4476,7 @@ class OneDrive(CloudDrive):
     token_url = "https://login.microsoftonline.com/consumers/oauth2/v2.0/token"
     api = "https://graph.microsoft.com/v1.0/me/drive"
     CHUNK = 32 * 320 * 1024  # Microsoft wants pieces of a multiple of 320 kB
+    SMALL = 4 * MB           # up to this size a file goes in one request
 
     def account(self, tokens):
         try:  # who signed in, from the ID token (it came straight from Microsoft over HTTPS)
@@ -4504,11 +4505,14 @@ class OneDrive(CloudDrive):
         return out
 
     def upload(self, f, size, folder, name):
+        # The folder is never made by itself: Microsoft answers "invalidRequest" to that inside an
+        # app folder (since the autumn of 2026). Writing a file to its path makes the folder too.
         self.call("GET", self.api + "/special/approot")  # makes TileMark's app folder the first time
-        self.call("POST", self.api + "/special/approot/children", ok=(409,), json={
-            "name": folder, "folder": {}, "@microsoft.graph.conflictBehavior": "fail"})  # 409: it is there already
-        r = self.call("POST", f"{self.api}/special/approot:/{quote(folder)}/{quote(name)}:/createUploadSession",
-                      json={"item": {"@microsoft.graph.conflictBehavior": "replace"}})
+        path = f"{self.api}/special/approot:/{quote(folder)}/{quote(name)}:"
+        if size <= self.SMALL:  # replaces an earlier one of the same day
+            d = _cloud_json(self.call("PUT", path + "/content", data=f.read(), headers={"Content-Type": "application/octet-stream"}))
+            return d.get("id"), int(d.get("size") or -1)
+        r = self.call("POST", path + "/createUploadSession", json={"item": {"@microsoft.graph.conflictBehavior": "replace"}})
         url, start = _cloud_json(r).get("uploadUrl", ""), 0
         if not url:
             raise CloudError("The cloud service refused the request.")

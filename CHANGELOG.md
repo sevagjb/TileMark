@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.16.1
+
+Cloud backup now works. Update to this version if you want to use it; nothing else changes.
+
+### Fixed
+- **OneDrive and Google Drive can be connected.** The 2.16.0 image was made without TileMark's registration at Microsoft and Google, so **⚙ Settings → Connections** only said that this TileMark has no sign-in for cloud storage.
+- **Uploading to OneDrive.** Microsoft refused the request that made the backup folder. TileMark no longer asks for it: the folder is made together with the first backup.
+
 ## 2.16.0
 
 Your daily backups can now also go to your own OneDrive or Google Drive. Nothing needs to be done after updating; it stays off until an admin connects one.

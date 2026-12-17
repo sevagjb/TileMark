@@ -3297,20 +3297,22 @@ class FakeCloud(BaseHTTPRequestHandler):
         if path == "/ms/special/approot":
             return self.answer(200, {"id": "root"})
         if path == "/ms/special/approot/children":
-            folders = [f for f in w["files"].values() if f["kind"] == "folder"]
-            if self.command == "GET":
-                return self.answer(200, {"value": [{"id": f["id"], "name": f["name"], "folder": {}} for f in folders]})
-            if any(f["name"] == data["name"] for f in folders):
-                return self.answer(409)
-            return self.answer(201, {"id": add(data["name"], "", kind="folder")["id"]})
+            if self.command != "GET":  # Microsoft refuses to make a folder here; a file's path makes it
+                return self.answer(400, {"error": {"code": "invalidRequest"}})
+            return self.answer(200, {"value": [{"id": n, "name": n, "folder": {}} for n in sorted({f["folder"] for f in w["files"].values()})]})
         m = re.fullmatch(r"/ms/special/approot:/([^/]+):/children", path)
         if m:
             return self.answer(200, {"value": [{"id": f["id"], "name": f["name"], "size": len(f["data"])}
                                                for f in w["files"].values() if f["folder"] == m[1]]})
-        m = re.fullmatch(r"/ms/special/approot:/([^/]+)/([^/]+):/createUploadSession", path)
+        m = re.fullmatch(r"/ms/special/approot:/([^/]+)/([^/]+):/(createUploadSession|content)", path)
         if m:
             for k in [k for k, f in w["files"].items() if (f["folder"], f["name"]) == (m[1], m[2])]:
                 del w["files"][k]  # "replace"
+            if m[3] == "content":
+                assert self.command == "PUT"
+                f = add(m[2], m[1])
+                f["data"] = body[:-1] if w["lose"] else body
+                return self.answer(201, {"id": f["id"], "size": len(f["data"])})
             return self.answer(200, {"uploadUrl": f"{base}/session/{add(m[2], m[1], w['want'])['id']}"})
         # -- Google Drive
         if path == "/g/about":
@@ -3390,7 +3392,8 @@ def test_cloud_sign_in(cloud):
     assert _card(admin, c)["state"] == "off" and c.state() is None
 
 
-def test_cloud_uploads_only_encrypted_backups_and_keeps_30(cloud, monkeypatch):
+@pytest.mark.parametrize("large", [False, True])
+def test_cloud_uploads_only_encrypted_backups_and_keeps_30(cloud, monkeypatch, large):
     A, admin, c, w = cloud
     admin.post("/api/links", json={"url": "https://a.example"})
     admin.post("/api/backups")
@@ -3401,7 +3404,9 @@ def test_cloud_uploads_only_encrypted_backups_and_keeps_30(cloud, monkeypatch):
     _encrypt(A, admin)
     path = A.cloud_backup_file()
     w["want"] = os.path.getsize(path)
-    monkeypatch.setattr(A.OneDrive, "CHUNK", 1000)  # in pieces
+    if large:
+        monkeypatch.setattr(A.OneDrive, "SMALL", 0)
+        monkeypatch.setattr(A.OneDrive, "CHUNK", 1000)  # in pieces
     A.cloud_step()
     name = os.path.basename(path)
     assert _backups(w) == [name] and c.state()["problem"] == ""

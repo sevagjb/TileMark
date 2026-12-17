@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.17.0
+
+TileMark in Home Assistant can now follow the TileMark on your own server. Nothing needs to be done after updating; update both if you want to use it.
+
+### New
+- **A copy of another TileMark.** In **👤 Your account → Copy of another TileMark** you make a sync key on your server, and enter it with the server's address in Home Assistant. From then on your links, groups, notes, favourites and pictures are there too, and every change follows within 5 minutes.
+- **View only.** You change things on the server; in the copy, everything that changes links is hidden and refused. The top bar says what it is a copy of, with a link to the server.
+- **It keeps working when the server is off,** and shows how things were at the last sync.
+- **Your own links are put aside,** not deleted, when an account starts to follow. When you stop, you choose whether they come back.
+- **The sync key only reads,** and only one account. It is never part of a backup.
+- **In Connections** you see whether the main server is connected, or which TileMarks follow this one, and when they last asked.
+- **Two Home Assistant sensors** while an account follows: **Main server** and **Last sync**.
+
+### Documentation
+- A new page in the guide: [A copy of another TileMark](https://sevagjb.github.io/TileMark/follow.html).
+
 ## 2.16.1
 
 Cloud backup now works. Update to this version if you want to use it; nothing else changes.

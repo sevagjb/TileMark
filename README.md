@@ -58,6 +58,7 @@
 - Browser button, Android Share menu, iPhone Shortcut, and API keys (one per device or app)
 - Browser extension for [Microsoft Edge](https://microsoftedge.microsoft.com/addons/detail/tilemark/eaffnfpceclklbengpeihgembfgjbghi), [Chrome](https://chromewebstore.google.com/detail/tilemark/jogjpcplbcpfmncikicpbppmnjfhokgb) and [Firefox](https://addons.mozilla.org/firefox/addon/tilemark/): toolbar button, right-click menu and keyboard shortcut. Brave and Vivaldi install it from the Chrome Web Store; see the [guide](docs/browser-extension.md#install)
 - Recently added and recently opened lists
+- TileMark on your server and in Home Assistant? Let one [follow the other](docs/follow.md): a view-only copy that stays up to date
 
 </td>
 </tr>

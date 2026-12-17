@@ -147,6 +147,13 @@ def init_db():
             if col not in lcols:
                 c.execute(f"ALTER TABLE links ADD COLUMN {col} TEXT NOT NULL DEFAULT ''")
         c.execute("CREATE INDEX IF NOT EXISTS links_ukey ON links(user_id, ukey)")
+        # 2.17: in an account that is a copy of one on another TileMark, which link, group
+        # and picture there each one is (0 and empty for everything that is one's own)
+        if "remote_id" not in lcols:
+            c.execute("ALTER TABLE links ADD COLUMN remote_id INTEGER NOT NULL DEFAULT 0")
+            c.execute("ALTER TABLE links ADD COLUMN remote_thumb TEXT NOT NULL DEFAULT ''")
+        if "remote_id" not in [x["name"] for x in c.execute("PRAGMA table_info(groups)")]:
+            c.execute("ALTER TABLE groups ADD COLUMN remote_id INTEGER NOT NULL DEFAULT 0")
         c.execute("""CREATE TABLE IF NOT EXISTS sessions (
             id TEXT PRIMARY KEY,
             user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -198,6 +205,9 @@ def init_db():
             created_at INTEGER NOT NULL,
             last_used INTEGER NOT NULL DEFAULT 0)""")
         c.execute("CREATE INDEX IF NOT EXISTS api_keys_user ON api_keys(user_id)")
+        # 2.17: a key is for adding links (''), or for reading the library ('sync'); never both
+        if "scope" not in [x["name"] for x in c.execute("PRAGMA table_info(api_keys)")]:
+            c.execute("ALTER TABLE api_keys ADD COLUMN scope TEXT NOT NULL DEFAULT ''")
         # The one key of 2.10 and earlier (also in an older backup that was just restored)
         # becomes the account's first key, so Shortcuts and the extension keep working.
         for r in c.execute("SELECT id, api_key_hash FROM users WHERE api_key_hash != ''").fetchall():
@@ -1054,7 +1064,7 @@ def run_link_check(uid=None):
                 _problem("offline", uid)
                 return
             with db() as c:
-                rows = c.execute("SELECT id, url FROM links" + (" WHERE user_id=?" if uid else ""),
+                rows = c.execute("SELECT id, url FROM links WHERE remote_id=0" + (" AND user_id=?" if uid else ""),
                                  (uid,) if uid else ()).fetchall()
             with _check_lock:
                 _check["total"] = len(rows)
@@ -1310,7 +1320,8 @@ class MqttBridge:
         return dev
 
     def discovery(self, prefix, node=None, every=False):
-        """The entities. A cloud's two are there while it is connected; every=True also gives
+        """The entities. A cloud's two are there while it is connected, and the main server's two
+        while an account here is a copy of another TileMark; every=True also gives
         the topics of the others, to take them away."""
         node = node or self.node()
         base, dev = self.base(node), self.device(node)
@@ -1325,6 +1336,13 @@ class MqttBridge:
                 clouds[f"{prefix}/sensor/{node}/{c.key}_last/config"] = {**common, "name": f"{c.name} last upload",
                     "unique_id": f"tilemark_{node}_{c.key}_last", "state_topic": state, "device_class": "timestamp",
                     "value_template": "{{ value_json." + c.key + "_last }}", "icon": "mdi:cloud-upload"}
+        if every or followers():
+            clouds[f"{prefix}/binary_sensor/{node}/main_server/config"] = {**common, "name": "Main server",
+                "unique_id": f"tilemark_{node}_main_server", "state_topic": state, "device_class": "connectivity",
+                "value_template": "{{ value_json.main_server }}", "payload_on": "ON", "payload_off": "OFF"}
+            clouds[f"{prefix}/sensor/{node}/last_sync/config"] = {**common, "name": "Last sync",
+                "unique_id": f"tilemark_{node}_last_sync", "state_topic": state, "device_class": "timestamp",
+                "value_template": "{{ value_json.last_sync }}", "icon": "mdi:sync"}
         return {
             **clouds,
             f"{prefix}/sensor/{node}/links/config": {**common, "name": "Links", "unique_id": f"tilemark_{node}_links",
@@ -1354,7 +1372,11 @@ class MqttBridge:
         iso = lambda ts: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(ts)) if ts else None
         # the newest daily backup of the whole installation (not the safety copies made before a restore)
         backup = max((b["made_at"] for b in all_backups() if b["kind"] == "daily"), default=0)
-        return {"links": links, "broken": broken, "last_check": iso(last), "last_backup": iso(backup),
+        copies = [f for _, f in followers()]  # several accounts: good only when all are, and the one longest ago
+        sync = min((f["last"] for f in copies), default=0)
+        more = {"main_server": "ON" if all(map(_follow_ok, copies)) else "OFF",
+                "last_sync": iso(sync - sync % 3600)} if copies else {}  # whole hours: not a new value every 5 minutes
+        return {**more, "links": links, "broken": broken, "last_check": iso(last), "last_backup": iso(backup),
                 "backup_encryption": "ON" if backup_encryption_on() else "OFF",
                 **{k: v for c in CLOUDS.values() if (st := c.state())
                    for k, v in ((c.key, "ON" if c.connected() else "OFF"), (c.key + "_last", iso(st["last"])))}}
@@ -1652,15 +1674,15 @@ def _key_hash(key):
     return hashlib.sha256(key.encode()).hexdigest()
 
 
-def key_user():
-    """The user whose API key this request carries ("Authorization: Bearer <key>"). Any of
+def key_user(scope=""):
+    """The user whose API key (or with scope "sync", whose sync key) this request carries ("Authorization: Bearer <key>"). Any of
     the account's keys will do; the key that was used gets its "last used" updated."""
     sent = request.headers.get("Authorization", "")
     if not sent.startswith("Bearer ") or not sent[7:].strip():
         return None
     digest = _key_hash(sent[7:].strip())
     with db() as c:
-        k = c.execute("SELECT id, user_id, hash, last_used FROM api_keys WHERE hash=?", (digest,)).fetchone()
+        k = c.execute("SELECT id, user_id, hash, last_used FROM api_keys WHERE hash=? AND scope=?", (digest, scope)).fetchone()
         if not k or not secrets.compare_digest(k["hash"], digest):
             return None
         now = int(time.time())
@@ -1876,6 +1898,18 @@ def _check_new_credentials(username, password, need_password=True):
 OPEN_ENDPOINTS = {"login_page", "api_login", "api_login_totp", "passkey_login_options", "passkey_login", "auth_status", "api_setup", "icon", "save_page", "manifest",
                   "service_worker", "healthz", "i18n_script", "passkey_script"}
 KEY_ENDPOINTS = {"create_link", "list_groups"}  # all an API key may do: add links, read group names
+SYNC_ENDPOINTS = {"sync_library", "sync_picture"}  # all a sync key may do: read its account's library
+# Everything that changes one's own links, groups or pictures: refused while the account is a
+# view-only copy of another TileMark.
+LIBRARY_ENDPOINTS = {"create_link", "set_thumb", "drop_thumb", "order_links", "bulk_links", "update_link", "refresh_link", "delete_link",
+                     "create_group", "order_groups", "update_group", "delete_group", "add_share", "remove_share", "copy_links",
+                     "import_links", "merge_duplicates", "api_restore", "clear_my_links"}
+
+
+def _view_only():
+    if request.method not in SAFE_METHODS and request.endpoint in LIBRARY_ENDPOINTS and following(me()):
+        return jsonify(error="This is a view-only copy of another TileMark. Make the change there."), 409
+    return None
 ADMIN_ENDPOINTS = {"list_users", "create_user", "update_user", "delete_user", "save_settings", "list_full_backups",
                    "make_full_backup_now", "download_full_backup", "restore_full_backup_api", "mqtt_settings",
                    "backup_encryption", "reset_installation", "cloud_status", "cloud_action", "cloud_backups", "cloud_restore"}
@@ -1952,7 +1986,10 @@ def require_login():
         g.user = key_user()
         if g.user is None:
             return jsonify(error="This API key is not valid. Create a new one in Your account → Save from anywhere."), 401
-        return None
+        return _view_only()
+    if request.endpoint in SYNC_ENDPOINTS:  # by key only: a browser has no use for these
+        g.user = key_user("sync")
+        return None if g.user else (jsonify(error="This sync key is not valid.", sync=1), 401)
     if _foreign_request():
         return jsonify(error="This request came from another website and was refused."), 403
     g.user = current_user()
@@ -1964,7 +2001,7 @@ def require_login():
         return redirect(base_path() + "/login")
     if request.endpoint in ADMIN_ENDPOINTS and not g.user["is_admin"]:
         return jsonify(error="Only an admin can do this."), 403
-    return None
+    return _view_only()
 
 
 # Security headers on every answer:
@@ -2354,7 +2391,7 @@ NO_PASSKEY_HERE = "Passkeys only work on TileMark's HTTPS address with a name, n
 
 def _key_count(uid):
     with db() as c:
-        return c.execute("SELECT COUNT(*) FROM api_keys WHERE user_id=?", (uid,)).fetchone()[0]
+        return c.execute("SELECT COUNT(*) FROM api_keys WHERE user_id=? AND scope=''", (uid,)).fetchone()[0]
 
 
 def _passkey_count(uid):
@@ -2573,6 +2610,10 @@ MAX_API_KEYS = 20
 OLD_KEY_NAME = "Default"  # name of a key made before 2.11, when there was only one
 
 
+def _key_scope(d):
+    return "sync" if d.get("scope") == "sync" else ""  # a sync key reads this account's library, see "a copy of another TileMark"
+
+
 def _key_name(d):
     return re.sub(r"\s+", " ", str(d.get("name", ""))).strip()[:60]
 
@@ -2580,8 +2621,8 @@ def _key_name(d):
 @app.get("/api/apikeys")
 def list_api_keys():
     with db() as c:
-        rows = c.execute("SELECT id, name, prefix, created_at, last_used FROM api_keys WHERE user_id=? ORDER BY created_at, id",
-                         (me(),)).fetchall()
+        rows = c.execute("SELECT id, name, prefix, created_at, last_used FROM api_keys WHERE user_id=? AND scope=? ORDER BY created_at, id",
+                         (me(), _key_scope(request.args))).fetchall()
     return jsonify(keys=[dict(r) for r in rows], max=MAX_API_KEYS)
 
 
@@ -2592,14 +2633,15 @@ def make_api_key():
     name = _key_name(d)
     if not name:
         return jsonify(error="Give the key a name, for example iPhone or Edge on the laptop."), 400
-    key = "tm_" + secrets.token_urlsafe(32)
+    scope = _key_scope(d)
+    key = ("tmsync_" if scope else "tm_") + secrets.token_urlsafe(32)
     with db() as c:
-        if c.execute("SELECT COUNT(*) FROM api_keys WHERE user_id=?", (me(),)).fetchone()[0] >= MAX_API_KEYS:
+        if c.execute("SELECT COUNT(*) FROM api_keys WHERE user_id=? AND scope=?", (me(), scope)).fetchone()[0] >= MAX_API_KEYS:
             return jsonify(error="You have the most API keys an account can have. Remove one you no longer use first."), 400
-        if c.execute("SELECT 1 FROM api_keys WHERE user_id=? AND name=? COLLATE NOCASE", (me(), name)).fetchone():
+        if c.execute("SELECT 1 FROM api_keys WHERE user_id=? AND name=? COLLATE NOCASE AND scope=?", (me(), name, scope)).fetchone():
             return jsonify(error="You already have a key with that name."), 409
-        kid = c.execute("INSERT INTO api_keys (user_id, name, hash, prefix, created_at) VALUES (?,?,?,?,?)",
-                        (me(), name, _key_hash(key), key[:7], int(time.time()))).lastrowid
+        kid = c.execute("INSERT INTO api_keys (user_id, name, hash, prefix, created_at, scope) VALUES (?,?,?,?,?,?)",
+                        (me(), name, _key_hash(key), key[:11] if scope else key[:7], int(time.time()), scope)).lastrowid
     return jsonify(key=key, id=kid, name=name)
 
 
@@ -2609,7 +2651,8 @@ def rename_api_key(kid):
     if not name:
         return jsonify(error="Give the key a name, for example iPhone or Edge on the laptop."), 400
     with db() as c:
-        if c.execute("SELECT 1 FROM api_keys WHERE user_id=? AND name=? COLLATE NOCASE AND id != ?", (me(), name, kid)).fetchone():
+        if c.execute("SELECT 1 FROM api_keys WHERE user_id=? AND name=? COLLATE NOCASE AND id != ? "
+                     "AND scope=(SELECT scope FROM api_keys WHERE id=?)", (me(), name, kid, kid)).fetchone():
             return jsonify(error="You already have a key with that name."), 409
         n = c.execute("UPDATE api_keys SET name=? WHERE id=? AND user_id=?", (name, kid, me())).rowcount
     return (jsonify(ok=True), 200) if n else (jsonify(error="Not found"), 404)
@@ -2729,6 +2772,7 @@ def delete_user(uid):
         c.execute("DELETE FROM users WHERE id=?", (uid,))
     for name in thumbs:
         _remove_thumb(name)
+    _forget_aside(uid)
     return jsonify(ok=True)
 
 
@@ -2788,6 +2832,7 @@ def state():
     check.update(enabled=get_setting("linkcheck", "on") == "on",
                  last=max(int(get_setting("linkcheck_last", "0")), int(get_user_setting(uid, "linkcheck_last", "0"))))
     out = dict(groups=groups, links=links, shared_groups=shared_groups, shared_links=shared_links, check=check, prefs=_prefs(uid), version=APP_VERSION,
+               following=_follow_status(uid),
                me={"username": g.user["username"], "is_admin": bool(g.user["is_admin"]),
                    "share_list": share_list_for(g.user)})
     if g.user["is_admin"]:
@@ -3954,7 +3999,8 @@ def _full_header():
 
 
 # What a backup file never holds: the key that signs sign-in cookies, the list of signed-in
-# devices, the MQTT password, the connections to cloud storage, a half-finished two-factor setup and a setup code. With the
+# devices, the MQTT password, the connections to cloud storage, the sync key of an account that
+# follows another TileMark, a half-finished two-factor setup and a setup code. With the
 # first two, anyone holding the file could sign in as a user of that day without a password.
 # None of them is needed for a restore: a restore keeps this installation's own key and MQTT
 # settings, and everyone signs in again afterwards. (A new installation made from a copied
@@ -3967,7 +4013,7 @@ def _strip_secrets(con):
     con.execute(f"DELETE FROM settings WHERE key IN ({','.join('?' * len(BACKUP_LEAVE_OUT))})", BACKUP_LEAVE_OUT)
     if con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='sessions'").fetchone():
         con.execute("DELETE FROM sessions")
-    con.execute("DELETE FROM user_settings WHERE key='totp_pending'")
+    con.execute("DELETE FROM user_settings WHERE key IN ('totp_pending', 'follow_key')")
     con.commit()
     con.execute("VACUUM")  # deleted rows stay readable in the file until it is rebuilt
 
@@ -4115,6 +4161,10 @@ def restore_full_file(path, secret="", uid=None):
         with db() as c:  # how this installation connects (MQTT, its device id in HA, its key) stays as it is now
             keep = c.execute(f"SELECT key, value FROM settings WHERE key IN ({','.join('?' * len(KEEP_ON_RESTORE))})",
                              KEEP_ON_RESTORE).fetchall()
+            # sync keys too, for an account that still follows the same TileMark afterwards
+            sync_keys = [(r["user_id"], r["username"], json.loads(r["follow"])["url"], r["value"]) for r in c.execute(
+                "SELECT k.user_id, u.username, f.value AS follow, k.value FROM user_settings k JOIN users u ON u.id = k.user_id "
+                "JOIN user_settings f ON f.user_id = k.user_id AND f.key='follow' WHERE k.key='follow_key'")]
         src, dst = sqlite3.connect(snap), sqlite3.connect(DB_PATH, timeout=60)
         try:
             src.backup(dst)  # replaces the live database in one step, while the app keeps running
@@ -4133,8 +4183,17 @@ def restore_full_file(path, secret="", uid=None):
         for r in keep:
             c.execute("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
                       (r["key"], r["value"]))
-        for r in c.execute("SELECT id, thumb, custom_thumb FROM links WHERE thumb != ''").fetchall():
+        for uid_, username, url, key in sync_keys:
+            row = c.execute("SELECT u.username, f.value FROM users u JOIN user_settings f ON f.user_id = u.id AND f.key='follow' WHERE u.id=?", (uid_,)).fetchone()
+            if row and row["username"] == username and json.loads(row["value"])["url"] == url:
+                c.execute("INSERT OR REPLACE INTO user_settings (user_id, key, value) VALUES (?, 'follow_key', ?)", (uid_, key))
+        for row in c.execute("SELECT user_id, value FROM user_settings WHERE key='follow'").fetchall():  # ask for everything again
+            c.execute("UPDATE user_settings SET value=? WHERE user_id=? AND key='follow'", (json.dumps({**json.loads(row["value"]), "tag": "", "next": 0}), row["user_id"]))
+        for r in c.execute("SELECT id, thumb, custom_thumb, remote_id FROM links WHERE thumb != ''").fetchall():
             if not os.path.isfile(os.path.join(THUMB_DIR, os.path.basename(r["thumb"]))):
+                if r["remote_id"]:  # comes from the TileMark it is a copy of, not from the website
+                    c.execute("UPDATE links SET thumb='', thumb_kind='', custom_thumb=0, remote_thumb='' WHERE id=?", (r["id"],))
+                    continue
                 c.execute("UPDATE links SET thumb='', thumb_kind='', custom_thumb=0, status='pending' WHERE id=?", (r["id"],))
                 pending.append(r["id"])
         c.execute("DELETE FROM sessions")  # everyone signs in again, with the restored accounts
@@ -4816,6 +4875,436 @@ def cloud_restore(key):
     return jsonify(ok=True, **result)
 
 
+# ------------------------------------------------------------ a copy of another TileMark
+# An account can be a view-only copy of an account on another TileMark: the Home Assistant
+# app then shows what is on your own server. It goes one way only, so there are never two
+# different versions to choose from.
+#
+# On the server being followed: the person makes a sync key. With that key another TileMark
+# can read this one account's links, groups and pictures (GET /api/sync), and nothing else.
+#
+# On the follower:
+# * Every FOLLOW_EVERY seconds it asks whether anything changed (an ETag: when nothing did,
+#   the answer is empty), and takes over the differences. Links and groups keep their own
+#   ids here (remote_id says which one they are there), so choices per device keep working.
+# * While an account follows, nothing in its library can be changed here (LIBRARY_ENDPOINTS).
+# * The account's own links are put aside in a file first, and can come back afterwards.
+# * The address is fetched under the same rules as any page. A private address needs an
+#   admin (or the setting for local addresses), and a redirect is never followed, so the
+#   key goes to no other address than the one that was typed in.
+FOLLOW_EVERY = 300
+FOLLOW_LOST_AFTER = 3  # failures in a row before it counts as disconnected
+FOLLOW_MAX = 100 * MB
+FOLLOW_DIR = os.path.join(DATA_DIR, "before-copy")
+SYNC_FORMAT = "tilemark-sync"
+SYNC_LINK_COLS = ("id", "url", "title", "description", "group_id", "custom_title", "created_at", "position", "pinned",
+                  "note", "opened_at", "custom_thumb", "broken", "thumb", "thumb_kind", "final_key")
+_follow_wake = threading.Event()
+_follow_lock = threading.Lock()  # one copy at a time
+_follow_busy = set()
+
+
+class FollowError(Exception):
+    def __init__(self, message, key=False):
+        super().__init__(message)
+        self.key = key  # only a new key helps
+
+
+def following(uid):
+    """How this account follows another TileMark, or None."""
+    try:
+        return json.loads(get_user_setting(uid, "follow", "") or "null")
+    except ValueError:
+        return None
+
+
+def followers():
+    with db() as c:
+        ids = [r["user_id"] for r in c.execute("SELECT user_id FROM user_settings WHERE key='follow' ORDER BY user_id")]
+    return [(i, f) for i in ids if (f := following(i))]
+
+
+def _install_mark():
+    """Tells this installation from others, without saying anything about it."""
+    return hashlib.sha256(b"tilemark-install" + str(app.secret_key).encode()).hexdigest()[:16]
+
+
+# -- the side that is followed
+@app.get("/api/sync")
+def sync_library():
+    """Everything in this account's library, for the holder of a sync key."""
+    if following(me()):
+        return jsonify(error="That account is itself a copy of another TileMark. Follow the original.", sync=1), 409
+    with db() as c:
+        groups = [dict(r) for r in c.execute("SELECT id, parent_id, name, color, position FROM groups WHERE user_id=? ORDER BY id", (me(),))]
+        links = [dict(r) for r in c.execute(f"SELECT {', '.join(SYNC_LINK_COLS)} FROM links WHERE user_id=? ORDER BY id", (me(),))]
+    body = json.dumps({"format": SYNC_FORMAT, "version": 1, "install": _install_mark(), "username": g.user["username"],
+                       "groups": groups, "links": links}, ensure_ascii=False, sort_keys=True).encode("utf-8")
+    tag = hashlib.sha256(body).hexdigest()[:32]
+    if request.if_none_match.contains(tag):
+        resp = Response(status=304)
+    else:
+        resp = Response(body, mimetype="application/json")
+    resp.set_etag(tag)
+    resp.headers["Cache-Control"] = "private, no-store"
+    return resp
+
+
+@app.get("/api/sync/pictures/<name>")
+def sync_picture(name):
+    name = os.path.basename(name)
+    with db() as c:
+        if not c.execute("SELECT 1 FROM links WHERE thumb=? AND user_id=?", (name, me())).fetchone():
+            return jsonify(error="Not found", sync=1), 404
+    resp = send_from_directory(THUMB_DIR, name)
+    resp.headers["Cache-Control"] = "private, no-store"
+    return resp
+
+
+# -- the follower
+def _follow_base(text):
+    """The address of the other TileMark, as people copy it: without /login or a #part."""
+    url = normalize_url(str(text or ""))
+    p = urlsplit(url) if url else None
+    if not p or p.username or p.password:
+        return None
+    path = re.sub(r"/(login|save)?/?$", "", p.path)
+    return f"{p.scheme.lower()}://{p.netloc}{path}"
+
+
+def _follow_get(session, base, path, key, private, etag=""):
+    url = base + path
+    p = urlsplit(url)
+    _guard.allow_private = private
+    try:
+        if not _host_allowed(p.hostname, p.port or (443 if p.scheme == "https" else 80), private):
+            raise FollowError("TileMark may not open that address. An admin can allow local addresses under Installation.")
+        return session.get(url, headers={"Authorization": "Bearer " + key, "User-Agent": "TileMark/" + APP_VERSION,
+                                         **({"If-None-Match": f'"{etag}"'} if etag else {})},
+                           timeout=(10, 60), stream=True, allow_redirects=False)
+    except Blocked:
+        raise FollowError("TileMark may not open that address. An admin can allow local addresses under Installation.")
+    except requests.exceptions.SSLError:
+        raise FollowError("The certificate of that address is not valid.")
+    except requests.RequestException:
+        raise FollowError("The other TileMark can't be reached.")
+
+
+def _follow_body(r, limit):
+    out, n = [], 0
+    try:
+        for chunk in r.iter_content(1 << 16):
+            n += len(chunk)
+            if n > limit:
+                raise FollowError("The other TileMark sent too much.")
+            out.append(chunk)
+    except requests.RequestException:
+        raise FollowError("The other TileMark can't be reached.")
+    return b"".join(out)
+
+
+def _follow_session():
+    s = requests.Session()
+    s.mount("http://", _GuardAdapter())
+    s.mount("https://", _GuardAdapter())
+    return s
+
+
+def _follow_fetch(session, base, key, private, etag=""):
+    """(library, its tag), or (None, tag) when nothing changed."""
+    with _follow_get(session, base, "/api/sync", key, private, etag) as r:
+        if r.status_code == 304:
+            return None, etag
+        if r.status_code >= 500 or r.status_code == 429:
+            raise FollowError("The other TileMark can't be reached.")
+        try:
+            d = json.loads(_follow_body(r, FOLLOW_MAX))
+        except ValueError:
+            d = None
+        if not isinstance(d, dict):
+            d = {}
+        if d.get("sync") and r.status_code == 401:
+            raise FollowError("The sync key is not valid. Make a new one on the other TileMark.", key=True)
+        if d.get("sync") and r.status_code == 409:
+            raise FollowError("That account is itself a copy of another TileMark. Follow the original.")
+        if r.status_code != 200 or d.get("format") != SYNC_FORMAT or not isinstance(d.get("links"), list) or not isinstance(d.get("groups"), list):
+            raise FollowError("There is no TileMark 2.17 or newer at that address.")
+        if d.get("install") == _install_mark():
+            raise FollowError("That is this TileMark itself.")
+        return d, r.headers.get("ETag", "").replace("W/", "").strip('"')[:64]
+
+
+def _text_of(v, limit):
+    return v[:limit] if isinstance(v, str) else ""
+
+
+def _num(v):
+    return v if isinstance(v, int) and not isinstance(v, bool) and abs(v) < 2 ** 53 else 0
+
+
+def _follow_apply(uid, cid, data):
+    """Make this account's library the same as `data`, in one transaction. Nothing of what
+    comes in is trusted more than an imported file. Returns {link id here: picture there}
+    for every picture that has to be fetched, or None when following ended meanwhile."""
+    gone, want = [], {}
+    with db() as c:
+        c.execute("BEGIN IMMEDIATE")
+        row = c.execute("SELECT value FROM user_settings WHERE user_id=? AND key='follow'", (uid,)).fetchone()
+        if not row or json.loads(row["value"])["cid"] != cid:
+            return None
+        # groups: main ones first, so that a subgroup's group is there
+        have = {r["remote_id"]: r["id"] for r in c.execute("SELECT id, remote_id FROM groups WHERE user_id=? AND remote_id != 0", (uid,))}
+        groups = [x for x in data["groups"] if isinstance(x, dict) and _num(x.get("id")) > 0 and _text_of(x.get("name"), 60).strip()]
+        mains, gmap = {x["id"] for x in groups if not x.get("parent_id")}, {}
+        for x in sorted(groups, key=lambda x: bool(x.get("parent_id"))):
+            parent = gmap.get(x["parent_id"]) if x.get("parent_id") in mains else None
+            vals = (parent, _text_of(x["name"], 60).strip(), x["color"] if _color(x.get("color")) else "" if parent else COLORS[0], _num(x.get("position")))
+            if x["id"] in have:
+                c.execute("UPDATE groups SET parent_id=?, name=?, color=?, position=? WHERE id=?", (*vals, have[x["id"]]))
+                gmap[x["id"]] = have[x["id"]]
+            elif x["id"] not in gmap:
+                gmap[x["id"]] = c.execute("INSERT INTO groups (user_id, remote_id, parent_id, name, color, position) VALUES (?,?,?,?,?,?)",
+                                          (uid, x["id"], *vals)).lastrowid
+        # links
+        links = {}
+        for x in data["links"]:
+            url = normalize_url(x.get("url")) if isinstance(x, dict) and isinstance(x.get("url"), str) and _num(x.get("id")) > 0 else None
+            if url:
+                links[x["id"]] = {**x, "url": url}
+        mine = {r["remote_id"]: r for r in c.execute("SELECT id, remote_id, url, thumb, remote_thumb FROM links WHERE user_id=? AND remote_id != 0", (uid,))}
+        for r in c.execute("SELECT id, remote_id, thumb FROM links WHERE user_id=?", (uid,)).fetchall():
+            if r["remote_id"] not in links:  # deleted there (or a link of one's own from before, which was put aside)
+                c.execute("DELETE FROM links WHERE id=?", (r["id"],))
+                gone.append(r["thumb"])
+        for rid, r in mine.items():  # addresses may have changed places: make room first
+            if rid in links and links[rid]["url"] != r["url"]:
+                c.execute("UPDATE links SET url=? WHERE id=?", (f"moving:{r['id']}", r["id"]))
+        for rid, x in links.items():
+            vals = {"url": x["url"], "title": _text_of(x.get("title"), 300), "description": _text_of(x.get("description"), 1000),
+                    "group_id": gmap.get(x.get("group_id")), "custom_title": int(bool(x.get("custom_title"))), "created_at": _num(x.get("created_at")),
+                    "position": _num(x.get("position")), "pinned": int(bool(x.get("pinned"))), "note": _text_of(x.get("note"), 2000),
+                    "broken": int(bool(x.get("broken"))), "ukey": url_key(x["url"]), "final_key": _text_of(x.get("final_key"), 2000), "status": "ok"}
+            try:
+                if rid in mine:
+                    lid = mine[rid]["id"]
+                    c.execute(f"UPDATE links SET {', '.join(k + '=?' for k in vals)}, opened_at=MAX(opened_at, ?) WHERE id=?",
+                              (*vals.values(), _num(x.get("opened_at")), lid))
+                else:
+                    lid = c.execute(f"INSERT INTO links (user_id, remote_id, opened_at, {', '.join(vals)}) VALUES (?,?,?,{','.join('?' * len(vals))})",
+                                    (uid, rid, _num(x.get("opened_at")), *vals.values())).lastrowid
+            except sqlite3.IntegrityError:  # the same address twice
+                continue
+            pic = _text_of(x.get("thumb"), 200)
+            pic = pic if re.fullmatch(r"[\w.-]+\.(webp|png)", pic) else ""
+            if pic != (mine[rid]["remote_thumb"] if rid in mine else ""):
+                if pic:
+                    want[lid] = (pic, "image" if x.get("thumb_kind") == "image" else "icon", int(bool(x.get("custom_thumb"))))
+                else:
+                    c.execute("UPDATE links SET thumb='', thumb_kind='', remote_thumb='', custom_thumb=0 WHERE id=?", (lid,))
+                    gone.append(mine[rid]["thumb"])
+        keep = list(gmap.values())
+        for r in c.execute("SELECT id FROM groups WHERE user_id=?", (uid,)).fetchall():
+            if r["id"] not in keep:
+                c.execute("DELETE FROM groups WHERE id=?", (r["id"],))
+    for name in gone:
+        if name:
+            _remove_thumb(name)
+    return want
+
+
+def _follow_pictures(session, uid, f, key, private, want):
+    for lid, (pic, kind, custom) in want.items():
+        if (following(uid) or {}).get("cid") != f["cid"]:  # stopped meanwhile
+            return
+        with _follow_get(session, f["url"], "/api/sync/pictures/" + pic, key, private) as r:
+            if r.status_code == 404:  # replaced since: the next round brings the new one
+                continue
+            if r.status_code != 200:
+                raise FollowError("The other TileMark can't be reached.")
+            data = _follow_body(r, 20 * MB)
+        try:
+            with Image.open(io.BytesIO(data), formats=("WEBP", "PNG")) as img:
+                ext = "." + img.format.lower()
+                img.verify()
+        except Exception:
+            continue
+        name = f"{lid}-{int(time.time() * 1000)}-{secrets.token_hex(3)}{ext}"
+        with open(os.path.join(THUMB_DIR, name), "wb") as out:
+            out.write(data)
+        with db() as c:
+            old = c.execute("SELECT thumb FROM links WHERE id=? AND user_id=? AND remote_id != 0", (lid, uid)).fetchone()
+            if old:
+                c.execute("UPDATE links SET thumb=?, thumb_kind=?, custom_thumb=?, remote_thumb=? WHERE id=?", (name, kind, custom, pic, lid))
+        _remove_thumb(old["thumb"] if old else name)
+
+
+def _follow_update(uid, cid, **changes):
+    with db() as c:
+        c.execute("BEGIN IMMEDIATE")
+        row = c.execute("SELECT value FROM user_settings WHERE user_id=? AND key='follow'", (uid,)).fetchone()
+        f = json.loads(row["value"]) if row else None
+        if not f or f["cid"] != cid:
+            return False
+        c.execute("UPDATE user_settings SET value=? WHERE user_id=? AND key='follow'", (json.dumps({**f, **changes}), uid))
+    return True
+
+
+def _follow_private(uid):
+    with db() as c:
+        row = c.execute("SELECT is_admin FROM users WHERE id=?", (uid,)).fetchone()
+    return bool(row and row["is_admin"]) or fetch_private()
+
+
+def follow_sync(uid, now=None, force=False):
+    """One round for one account. True when it is up to date afterwards."""
+    now = now or time.time()
+    f = following(uid)
+    if not f or (not force and (f["key_bad"] or f["next"] > now)):
+        return False
+    with _follow_lock:
+        _follow_busy.add(uid)
+        try:
+            key = get_user_setting(uid, "follow_key", "")
+            if not key:  # restored from a backup, which never holds the key
+                raise FollowError("The sync key is missing. Enter it again.", key=True)
+            private = _follow_private(uid)
+            with _follow_session() as s:
+                data, tag = _follow_fetch(s, f["url"], key, private, f["tag"])
+                name = f["name"]
+                if data is not None:
+                    want = _follow_apply(uid, f["cid"], data)
+                    if want is None:
+                        return False
+                    _follow_pictures(s, uid, f, key, private, want)
+                    name = _text_of(data.get("username"), 60)
+            return _follow_update(uid, f["cid"], tag=tag, name=name, last=int(time.time()), next=int(now + FOLLOW_EVERY - 5),
+                                  fails=0, problem="", key_bad=False)
+        except FollowError as e:
+            fails = f["fails"] + 1
+            _follow_update(uid, f["cid"], fails=fails, problem=str(e), key_bad=e.key, next=int(now + FOLLOW_EVERY * min(fails, 6) - 5))
+            return False
+        finally:
+            _follow_busy.discard(uid)
+            try:
+                mqtt.publish_state()
+            except Exception:
+                app.logger.exception("MQTT")
+
+
+def follow_step(now=None):
+    for uid, _ in followers():
+        try:
+            follow_sync(uid, now)
+        except Exception:
+            app.logger.exception("copy of another TileMark")
+
+
+def _follow_loop():
+    while True:
+        _follow_wake.wait(60)
+        _follow_wake.clear()
+        follow_step()
+
+
+def _follow_aside(uid):
+    return os.path.join(FOLLOW_DIR, f"{int(uid)}.zip")
+
+
+def _forget_aside(uid):
+    try:
+        os.remove(_follow_aside(uid))
+    except OSError:
+        pass
+
+
+def _follow_ok(f):
+    return not f["key_bad"] and f["fails"] < FOLLOW_LOST_AFTER
+
+
+def _follow_status(uid):
+    f = following(uid)
+    if not f:
+        return None
+    state = "key" if f["key_bad"] else "error" if f["fails"] else "connected" if f["last"] else "starting"
+    return {"url": f["url"], "name": f["name"], "last": f["last"], "state": state, "connected": _follow_ok(f), "problem": f["problem"],
+            "syncing": uid in _follow_busy, "own": f["own"] if os.path.isfile(_follow_aside(uid)) else 0}
+
+
+@app.get("/api/follow")
+def follow_status():
+    return jsonify(following=_follow_status(me()))
+
+
+@app.post("/api/follow")
+def follow_action():
+    """connect (an address and a sync key), key (a new key for the same address), sync (now),
+    stop (keep: "copy" makes the links your own, "own" brings back the ones from before)."""
+    d, uid = request.get_json(force=True, silent=True) or {}, me()
+    action, f = d.get("action"), following(uid)
+    if action in ("connect", "key"):
+        if action == "connect" and f:
+            return jsonify(error="This account already follows another TileMark. Stop that first."), 409
+        if action == "key" and not f:
+            return jsonify(error="Nothing to do."), 400
+        base, key = f["url"] if action == "key" else _follow_base(d.get("url")), re.sub(r"\s", "", str(d.get("key") or ""))[:200]
+        if not base:
+            return jsonify(error="Enter the address of the other TileMark, for example https://links.example.com."), 400
+        if not re.fullmatch(r"[\x21-\x7e]+", key):
+            return jsonify(error="Enter the sync key from the other TileMark."), 400
+        try:
+            with _follow_session() as s:
+                data, _ = _follow_fetch(s, base, key, bool(g.user["is_admin"]) or fetch_private())
+        except FollowError as e:
+            return jsonify(error=str(e)), 400
+        if action == "key":
+            set_user_setting(uid, "follow_key", key)
+            _follow_update(uid, f["cid"], key_bad=False, fails=0, problem="", next=0)
+        else:
+            with db() as c:
+                own = c.execute("SELECT COUNT(*) FROM links WHERE user_id=?", (uid,)).fetchone()[0]
+                own_groups = c.execute("SELECT COUNT(*) FROM groups WHERE user_id=?", (uid,)).fetchone()[0]
+            if not d.get("confirm"):
+                return jsonify(need_confirm=True, name=_text_of(data.get("username"), 60), links=len(data["links"]), own=own)
+            _forget_aside(uid)
+            if own or own_groups:  # put aside first: without that file nothing is replaced
+                os.makedirs(FOLLOW_DIR, mode=0o700, exist_ok=True)
+                part = _follow_aside(uid) + ".part"
+                with open(part, "wb") as out:
+                    out.write(make_backup(uid, personal=False))
+                os.replace(part, _follow_aside(uid))
+            prefs = _prefs(uid)  # choices that point at links or groups that will be gone
+            for k in ("defgroup", "dupok", "sorts"):
+                prefs.pop(k, None)
+            set_user_setting(uid, "ui", json.dumps(prefs))
+            set_user_setting(uid, "follow_key", key)
+            set_user_setting(uid, "follow", json.dumps({
+                "cid": secrets.token_hex(6), "url": base, "name": _text_of(data.get("username"), 60), "tag": "", "last": 0, "next": 0,
+                "fails": 0, "problem": "", "key_bad": False, "own": own}))
+            mqtt.reannounce()
+        _follow_wake.set()
+    elif not f:
+        return jsonify(error="Nothing to do."), 400
+    elif action == "sync":
+        _follow_update(uid, f["cid"], next=0)
+        _follow_wake.set()
+    elif action == "stop":
+        back = d.get("keep") == "own" and os.path.isfile(_follow_aside(uid))
+        with db() as c:  # a round that is busy notices this, and ends
+            c.execute("DELETE FROM user_settings WHERE user_id=? AND key IN ('follow', 'follow_key')", (uid,))
+        with _follow_lock:
+            with db() as c:
+                c.execute("UPDATE links SET remote_id=0, remote_thumb='' WHERE user_id=?", (uid,))
+                c.execute("UPDATE groups SET remote_id=0 WHERE user_id=?", (uid,))
+            if back:
+                with open(_follow_aside(uid), "rb") as fh:
+                    restore_backup(uid, fh.read())
+        _forget_aside(uid)
+        mqtt.reannounce()
+    else:
+        return jsonify(error="Nothing to do."), 400
+    return jsonify(ok=True, following=_follow_status(uid))
+
+
 # ------------------------------------------------------------ reset the installation
 # Admin: everything back to a brand-new TileMark (every account, link, picture and
 # setting), as if just installed: the first-start screen asks for a new setup code (in
@@ -4841,6 +5330,7 @@ def wipe_installation(delete_backups=False):
     app.secret_key = key
     for name in os.listdir(THUMB_DIR):
         _remove_thumb(name)
+    shutil.rmtree(FOLLOW_DIR, ignore_errors=True)
     if delete_backups:
         for b in all_backups():
             try:
@@ -4960,6 +5450,7 @@ if not _CLI and not os.environ.get("TILEMARK_NO_WORKERS"):
         print_setup_code()
     threading.Thread(target=_check_scheduler, daemon=True).start()
     threading.Thread(target=_cloud_loop, daemon=True).start()
+    threading.Thread(target=_follow_loop, daemon=True).start()
     mqtt.start()
     with db() as _c:  # once: fetch again the titles saved from a bot-check page before 1.2.1
         if not _c.execute("SELECT 1 FROM settings WHERE key='wall_titles_fixed'").fetchone():

@@ -15,6 +15,8 @@ This works with the [Home Assistant app](home-assistant-add-on.md) **and** with 
 | **Backup encryption** | Binary sensor | On when the daily backups are encrypted, off when they are not. |
 | **OneDrive**, **Google Drive** | Binary sensor | Connected or disconnected. It turns to disconnected when you must sign in again, or after three failed uploads in a row. Only there while you use [cloud backup](backups.md#cloud-backup-admin). |
 | **OneDrive last upload**, **Google Drive last upload** | Sensor (time) | When the last backup was uploaded. |
+| **Main server** | Binary sensor | Connected or disconnected, for a [copy of another TileMark](follow.md). Disconnected after three failed tries in a row, or when a new key is needed. Only there while an account follows. |
+| **Last sync** | Sensor (time) | When the copy was last up to date, in whole hours, so that it doesn't fill your database. |
 | **Link check** | Event | Fires when a check of all links finishes (weekly, or an admin's **Check now**), with `checked`, `broken` and `new_broken`. |
 
 Only **counts, times and on/off states** are sent. Nobody's links, titles or addresses go to Home Assistant, and neither does the name of your cloud account.

@@ -115,6 +115,14 @@ with sync_playwright() as pw:
     s=p.locator("#settingsDlg summary",has_text="Home Assistant sensors")
     if not p.locator("#mqHost").is_visible(): s.click()
     p.wait_for_timeout(600); save("settings-mqtt")
+    # cloud storage as it looks when connected (invented: nothing is contacted)
+    for k,who in (("onedrive","alex@example.com"),("google","")):
+        A.CLOUDS[k].client_id=A.CLOUDS[k].client_secret="x"
+        if who: A.set_setting("cloud_"+k,A.json.dumps({"cid":"1","refresh":"x","account":who,"folder":"links.example.com 3f9a2c","last":now-3600*9,"mark":"","fails":0,"retry":0,"problem":"","login":False}))
+    c.post("/api/settings",json={"daily_backup":True})
+    p.reload(); p.wait_for_timeout(500); p.click("#settingsBtn"); p.wait_for_timeout(300)
+    if not p.locator("#clList").is_visible(): p.locator("#settingsDlg summary",has_text="Connections").click()
+    p.wait_for_timeout(600); d=p.locator("#settingsDlg").bounding_box(); save("connections",clip={"x":d["x"],"y":d["y"],"width":d["width"],"height":min(d["height"],620)})
     go("",[],layout="sections",theme="dark",thumb="l"); p.click("#unfoldAll"); p.evaluate("scrollTo(0,0)"); save("sections-dark")
     go(sh,[lab],lang="ar"); save("arabic")
     go(sh,[lab],style="workshop"); save("workshop")

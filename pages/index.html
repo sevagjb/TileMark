@@ -404,6 +404,9 @@ dialog.wide { width: min(760px, calc(100vw - 32px)); }
 .codes { font-family: ui-monospace, Consolas, monospace; display: grid; grid-template-columns: repeat(2, max-content); gap: 4px 24px; margin: 10px 0; }
 .sess { display: flex; gap: 8px; align-items: center; padding: 6px 0; font-size: 14px; }
 .sess + .sess { border-top: 1px solid var(--line); }
+.sess.wrap { flex-wrap: wrap; } .sess.wrap > div { flex-basis: 220px; } .sess .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--muted); margin-inline-end: 8px; }
+.sess .dot.ok { background: #2f9e5b; } .sess .dot.warn { background: #e0a31b; } .sess .dot.bad { background: #d64545; }
+.sess small.why { color: var(--text); } .sess .acts { display: flex; flex-wrap: wrap; gap: 8px; flex: 0 1 auto; } .sess .acts.many { flex: 1 0 100%; } #clList a.btn { text-decoration: none; } .cloudcode { font: 600 24px ui-monospace, Consolas, monospace; letter-spacing: .08em; margin: 6px 0; user-select: all; }
 .sess div { flex: 1; min-width: 0; } .sess small { display: block; color: var(--muted); }
 kbd { font: 12px ui-monospace, Consolas, monospace; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 0 5px; }
 #accountBtn { min-width: 40px; display: inline-flex; align-items: center; justify-content: center; }
@@ -836,6 +839,12 @@ body .list.thumb-xs .actions { top: 50%; transform: translateY(-50%); inset-inli
     </div>
     <div id="bkList"></div>
     <div class="row" style="justify-content:flex-start;margin-top:8px"><button class="btn" type="button" id="bkNow">Make a backup now</button></div>
+  </div></details>
+  <details class="sec" data-k="connections"><summary><span class="st">Connections</span><span class="sum" id="sum-connections"></span></summary><div class="secb">
+    <p class="hint">What this TileMark is connected to. Connect your own cloud storage to keep the daily backups there too: each new backup is uploaded by itself, and the newest 30 are kept. Only encrypted backups are uploaded.</p>
+    <p class="hint" id="clNote" role="status"></p>
+    <div id="clList"></div>
+    <div id="clBackups" hidden></div>
   </div></details>
   <details class="sec" data-k="mqtt"><summary><span class="st">Home Assistant sensors</span><span class="sum" id="sum-mqtt"></span></summary><div class="secb">
     <p class="hint">Shows TileMark in Home Assistant as a device with sensors for the number of links and broken links (all accounts together, counts only) and the time of the last check of all links (the weekly one, or an admin's Check now), plus an event when that check finishes, for a notification. Works through MQTT; Home Assistant needs its MQTT integration.</p>
@@ -1314,7 +1323,7 @@ function card(l, size = thumbNow()) {
                  img.onerror = () => img.replaceWith(letter()); th.append(img); }
   else th.append(l.status === "pending" ? el("span", { className: "spin" }) : letter());
   const meta = el("div", { className: "meta" }, el("span", { className: "host", textContent: host(l.url) }));
-  if (l.broken) meta.append(el("span", { className: "bad", textContent: t("Broken"), title: t("This address could not be reached at the last check, or the page no longer exists.") }));
+  if (l.broken) meta.append(el("span", { className: "why", textContent: t("Broken"), title: t("This address could not be reached at the last check, or the page no longer exists.") }));
   const act = el("div", { className: "actions" });
   const btn = (txt, tip, fn) => { const b = el("button", { type: "button", textContent: txt, title: tip }); b.setAttribute("aria-label", tip);
     b.onclick = e => { e.preventDefault(); e.stopPropagation(); fn(); }; return b; };
@@ -1827,7 +1836,7 @@ function showCheck() {
     + (problem ? " " + problem : "");
 }
 $("ckOn").onchange = async e => { try { await api("POST", "api/settings", { linkcheck: e.target.checked }); load(); } catch (err) { toast(err.message); } };
-$("dbOn").onchange = async e => { try { await api("POST", "api/settings", { daily_backup: e.target.checked }); load(); } catch (err) { toast(err.message); } };
+$("dbOn").onchange = async e => { try { await api("POST", "api/settings", { daily_backup: e.target.checked }); load(); refreshClouds(); } catch (err) { toast(err.message); } };
 $("slOn").onchange = async e => { try { await api("POST", "api/settings", { share_list: e.target.checked }); load(); } catch (err) { toast(err.message); } };
 $("fpOn").onchange = async e => {
   if (e.target.checked && !confirm(t("Allow TileMark to open addresses inside your network to fetch titles and pictures?\n\nEveryone with an account can then make TileMark reach devices on your network."))) { e.target.checked = false; return; }
@@ -1980,7 +1989,7 @@ async function refreshAuth() {
   setSum("save", a.api_keys ? (a.api_keys === 1 ? t("{n} API key", { n: 1 }) : t("{n} API keys", { n: a.api_keys })) : "");
   showBackupHow(a);
   showTf(a); refreshSessions(); refreshPasskeys(a); showReset(a);
-  if (a.is_admin) { refreshUsers(); refreshBackups(); refreshMqtt(); }
+  if (a.is_admin) { refreshUsers(); refreshBackups(); refreshMqtt(); refreshClouds(); }
   $("appVersion").textContent = "TileMark " + (a.version || "");
   $("keyShow").hidden = true; refreshKeys();
   const base = new URL(".", location.href).href.replace(/\/$/, "");  // works at / and under a path prefix
@@ -2457,6 +2466,7 @@ async function refreshBackups() {
 }
 let ekStatus = {}, ekBackups = [];
 function showEncryption(e, backups) {
+  if (clState && !!clState.encryption !== !!(e || {}).on) refreshClouds();
   ekStatus = e || {}; ekBackups = backups || [];
   const on = !!ekStatus.on;
   $("ekState").textContent = !on ? t("Backups of the whole installation are not encrypted. Anyone who gets a copy of a backup file can read it.")
@@ -2505,6 +2515,78 @@ $("ekUnlockGo").onclick = async () => {
 };
 $("bkNow").onclick = async () => { $("bkNow").disabled = true; try { await api("POST", "api/backups"); toast(t("Backup made.")); refreshBackups(); } catch (e) { toast(e.message); } finally { $("bkNow").disabled = false; } };
 
+// ---------------------------------------------------------------- connections: cloud storage for the daily backups, and Home Assistant (admin)
+let clTimer = null, clState = null, clMqtt = null, clOpen = "";
+const clButton = (label, fn, cls = "btn") => { const x = el("button", { className: cls, type: "button", textContent: label }); x.onclick = fn; return x; };
+async function refreshClouds() { try { clState = await api("GET", "api/cloud"); showClouds(); } catch (e) {} }
+async function cloudDo(c, action) {
+  try { clState = await api("POST", "api/cloud/" + c.id, { action }); showClouds(); return true; } catch (e) { toast(e.message); refreshClouds(); return false; }
+}
+function showClouds() {
+  if (!clState) return;
+  const { clouds, encryption, daily } = clState, on = clouds.filter(c => c.state !== "off");
+  $("clNote").textContent = !on.length ? "" : !encryption ? t("Uploading waits: turn on encryption under Restore the whole installation.")
+    : !daily ? t("Daily backups are off, so nothing new is uploaded. Turn them on under Installation.") : "";
+  const rows = clouds.filter(c => c.available || c.state !== "off").map(c => {
+    const waits = !encryption || !daily;
+    const dot = c.state === "off" ? "" : c.state === "login" || !c.connected ? "bad" : c.state === "error" || waits ? "warn" : "ok";
+    const status = c.state === "off" ? t("Not connected") : c.state === "login" ? t("Sign in again") : c.uploading ? t("Uploading…") : c.connected ? t("Connected") : t("Not connected");
+    const lines = [];
+    if (c.account) lines.push(el("small", {}, el("bdi", { textContent: c.account })));
+    if (c.state !== "off") lines.push(el("small", { textContent: c.last ? t("Last upload {when}", { when: fmtDate(c.last, true) }) : t("Nothing uploaded yet.") }));
+    if (c.folder) lines.push(el("small", {}, t("Folder:") + " ", el("bdi", { textContent: c.folder })));
+    if (c.problem) lines.push(el("small", { className: "why", textContent: t(c.problem) + (c.state === "error" ? " " + t("TileMark tries again by itself.") : "") }));
+    if (c.sign_in_error) lines.push(el("small", { className: "why", textContent: t(c.sign_in_error) }));
+    const buttons = c.pending ? [] : c.state === "off" ? [clButton(t("Connect"), () => cloudDo(c, "connect"), "btn primary")] : [
+      ...(c.state === "login" ? [clButton(t("Connect again"), () => cloudDo(c, "connect"), "btn primary")]
+        : [clButton(t("Upload now"), async () => { if (await cloudDo(c, "upload")) toast(t("Uploading…")); setTimeout(refreshClouds, 1500); }),
+           clButton(t("Restore"), () => cloudBackups(c))]),
+      clButton(t("Disconnect"), async () => {
+        if (!confirm(t("Disconnect {name}? The backups that are there stay, and new ones are no longer uploaded.", { name: c.name }))) return;
+        clOpen = ""; $("clBackups").hidden = true; cloudDo(c, "disconnect"); }, "btn danger")];
+    const row = el("div", { className: "sess wrap" }, el("div", {}, el("span", { className: "dot " + dot }), el("b", { textContent: c.name }), el("span", { className: "pill", textContent: status }), ...lines),
+      el("div", { className: "acts" + (buttons.length > 1 ? " many" : "") }, ...buttons));
+    if (!c.pending) return [row];
+    const open = el("a", { className: "btn primary", href: c.pending.url, target: "_blank", rel: "noopener", textContent: t("Open the {name} sign-in page", { name: c.sign_in }) });
+    return [row, el("div", { className: "enc" },
+      el("p", { className: "hint", textContent: t("Open the sign-in page, enter this code and allow TileMark. This window notices by itself when you are done.") }),
+      el("p", { className: "cloudcode", dir: "ltr", textContent: c.pending.code }),
+      el("div", { className: "row", style: "justify-content:flex-start;margin-top:8px;flex-wrap:wrap" }, open, clButton(t("Cancel"), () => cloudDo(c, "cancel"))))];
+  }).flat();
+  if (!clouds.some(c => c.available)) rows.push(el("p", { className: "hint", textContent: t("This TileMark was built without a sign-in for cloud storage.") }));
+  const st = (clMqtt && clMqtt.status) || {};
+  if (clMqtt) rows.push(el("div", { className: "sess wrap" }, el("div", {},
+    el("span", { className: "dot " + (!clMqtt.enabled ? "" : st.state === "connected" ? "ok" : st.state === "error" ? "bad" : "warn") }), el("b", { textContent: "Home Assistant" }),
+    el("span", { className: "pill", textContent: !clMqtt.enabled ? t("Off") : st.state === "connected" ? t("Connected") : st.state === "error" ? t("Not connected") : t("Connecting…") }),
+    ...(clMqtt.enabled && st.broker ? [el("small", {}, "MQTT: ", el("bdi", { textContent: st.broker }))] : []))));
+  // drawn again only when something changed: a press on a button is never lost to the refresh
+  const key = JSON.stringify([clState, clMqtt && [clMqtt.enabled, clMqtt.status]]);
+  if ($("clList").dataset.key !== key) { $("clList").dataset.key = key; $("clList").replaceChildren(...rows); }
+  const bad = on.some(c => c.state === "login" || c.state === "error");
+  setSum("connections", bad ? t("Needs attention") : on.map(c => c.name).join(", "));
+  clearTimeout(clTimer);
+  if ($("settingsDlg").open && clouds.some(c => c.pending || c.uploading)) clTimer = setTimeout(refreshClouds, 2500);
+}
+async function cloudBackups(c) {
+  const box = $("clBackups");
+  if (clOpen === c.id) { clOpen = ""; box.hidden = true; return; }
+  clOpen = c.id; box.hidden = false; box.replaceChildren(el("p", { className: "hint", textContent: t("Looking for backups…") }));
+  let r; try { r = await api("GET", "api/cloud/" + c.id + "/backups"); } catch (e) { toast(e.message); clOpen = ""; box.hidden = true; refreshClouds(); return; }
+  if (clOpen !== c.id) return;
+  box.replaceChildren(el("p", { className: "hint" }, el("b", { textContent: t("Backups in {name}", { name: c.name }) })),
+    ...(r.backups.length ? r.backups.map(b => el("div", { className: "sess" }, el("div", {}, el("b", { textContent: b.date }),
+      b.own ? el("span", { className: "pill", textContent: t("this TileMark") }) : "", el("small", {}, size(b.size) + " · ", el("bdi", { textContent: b.folder }))),
+      clButton(t("Restore"), async () => {
+        const typed = prompt(t("This puts EVERY account back to {date}. Links saved since then are gone (a safety copy of now is made first).\n\nType the date {date} to confirm:", { date: b.date }));
+        if (typed === null) return;
+        const secret = await askSecret(t("This backup is encrypted. Enter your password, or the recovery key:")); if (secret === null) return;
+        toast(t("Fetching the backup…"));
+        try { const res = await api("POST", "api/cloud/" + c.id + "/restore", { id: b.id, confirm: typed, secret });
+              alert(t("Restored: {links} links in {users} accounts. Everyone signs in again now.", { links: res.links, users: res.users })); location.href = "login"; }
+        catch (e) { toast(e.message); }
+      }, "btn danger"))) : [el("p", { className: "hint", textContent: t("No backups yet.") })]));
+}
+
 // ---------------------------------------------------------------- Home Assistant sensors over MQTT (admin)
 let mqTimer = null;
 function showMqtt(m) {
@@ -2517,6 +2599,7 @@ function showMqtt(m) {
   $("mqState").textContent = !m.enabled ? "" : st.state === "connected" ? t("Connected to {broker}.", { broker: st.broker + via }) + " " + t("In Home Assistant: Settings → Devices → {name}.", { name: m.name || m.default_name })
     : st.state === "connecting" ? t("Connecting to {broker}…", { broker: st.broker + via }) + " " + (st.error ? t(st.error) : "") : st.state === "error" ? t("Not connected: {error}", { error: t(st.error) }) : t("Starting…");
   $("mqIdWrap").hidden = !m.enabled;
+  clMqtt = m; showClouds();
   setSum("mqtt", !m.enabled ? t("Off") : st.state === "connected" ? t("Connected") : st.state === "error" ? t("Not connected") : t("Connecting…")); $("mqId").textContent = t("Device ID: {id}", { id: m.node });
   clearTimeout(mqTimer);
   if (m.enabled && st.state !== "connected" && $("settingsDlg").open) mqTimer = setTimeout(refreshMqtt, 2500);

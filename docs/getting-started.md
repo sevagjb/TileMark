@@ -96,6 +96,7 @@ Most choices are made in **👤 Your account** (and, for admins, **⚙ Settings*
 | `DATA_DIR` | `/data` | Where the database, pictures and backups are stored inside the container. |
 | `PUID`, `PGID` | `1000` | The user and group id TileMark runs as. Change them to match the owner of a folder on a NAS, for example. |
 | `FRAME_ANCESTORS` | *(empty)* | Other addresses that may show TileMark in a frame, separated by spaces, for example `https://ha.example.com`. Only needed to embed TileMark in another page, such as a Webpage card in Home Assistant; the Home Assistant app's sidebar works without it. Signing in inside such a frame only works when both addresses belong to the same site (the same domain). |
+| `ONEDRIVE_CLIENT_ID`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | *(in the image)* | TileMark's registration at Microsoft and Google, for [cloud backup](backups.md#cloud-backup-admin). Only needed when you build the image yourself. |
 
 TileMark's data folder may also be on a network share that doesn't allow changing owners. Then TileMark keeps running as root, as before, and says so in the log. Starting the container with `user: "1000:1000"` in the compose file works too, as long as that user can write to the `data` folder.
 

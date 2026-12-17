@@ -40,6 +40,12 @@ To empty only your own library: **👤 Your account → Delete all my links**. T
 **I forgot my password.**
 Another admin can set a new one in **People**. If you are the only admin, run `docker exec tilemark python app.py reset-login` on the server. See [Forgot your password?](accounts-and-security.md#forgot-your-password)
 
+**Can TileMark keep its backups in the cloud?**
+Yes, in your own OneDrive or Google Drive. An admin connects it in **⚙ Settings → Connections**; only encrypted backups are uploaded. See [Cloud backup](backups.md#cloud-backup-admin).
+
+**Why can't I choose OneDrive or Google Drive?**
+The official image has both. If you built the image yourself, register your own app at Microsoft or Google and set `ONEDRIVE_CLIENT_ID`, or `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, on the container. See [Container options](getting-started.md#container-options).
+
 **Are my backups encrypted?**
 Your own backups are, with your login password. The daily backups of the whole installation are encrypted once an admin turns it on in **⚙ Settings → Restore the whole installation**. See [Backups](backups.md).
 

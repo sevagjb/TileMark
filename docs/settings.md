@@ -9,7 +9,7 @@ In both, each section is a card: click its title to open it. Only one card is op
 
 ![Your account, sliding in from the right over the start screen](images/settings.webp)
 
-**On this page:** 👤 [Username and password](#username-and-password) · [Layout](#layout) · [Appearance](#appearance) · [Cards and tile size](#cards-and-tile-size) · [Start screen](#start-screen) · [Two-factor sign-in](#two-factor-sign-in) · [Passkeys](#passkeys) · [Signed-in devices](#signed-in-devices) · [Save from anywhere](#save-from-anywhere) · [Link check](#link-check) · [Backup and restore](#backup-and-restore) · [Delete all my links](#delete-all-my-links) — ⚙ [People](#people) · [Installation](#installation) · [Restore the whole installation](#restore-the-whole-installation) · [Home Assistant sensors](#home-assistant-sensors) · [Reset TileMark](#reset-tilemark)
+**On this page:** 👤 [Username and password](#username-and-password) · [Layout](#layout) · [Appearance](#appearance) · [Cards and tile size](#cards-and-tile-size) · [Start screen](#start-screen) · [Two-factor sign-in](#two-factor-sign-in) · [Passkeys](#passkeys) · [Signed-in devices](#signed-in-devices) · [Save from anywhere](#save-from-anywhere) · [Link check](#link-check) · [Backup and restore](#backup-and-restore) · [Delete all my links](#delete-all-my-links) — ⚙ [People](#people) · [Installation](#installation) · [Restore the whole installation](#restore-the-whole-installation) · [Connections](#connections) · [Home Assistant sensors](#home-assistant-sensors) · [Reset TileMark](#reset-tilemark)
 
 ---
 
@@ -190,6 +190,23 @@ More in [Accounts and security](accounts-and-security.md#adding-people-admin).
 | **Make a backup now** | Makes a backup straight away. |
 
 More in [Backups](backups.md#encrypting-the-daily-backups-admin).
+
+## Connections
+
+What this TileMark is connected to. The card's title shows the connected cloud storage, or **Needs attention**.
+
+| Part | What it does |
+| --- | --- |
+| **OneDrive**, **Google Drive** | Whether it is connected, with which account, the last upload and the folder. |
+| **Connect** / **Connect again** | Shows a code to enter on Microsoft's or Google's own sign-in page. |
+| **Upload now** | Uploads the newest daily backup straight away. |
+| **Restore** | Lists the backups in that cloud storage, to restore the whole installation from one. |
+| **Disconnect** | Stops uploading. The backups in the cloud stay. |
+| **Home Assistant** | Whether the sensors are connected, and the address of the MQTT broker. The settings are in the next card. |
+
+![Connections in Settings](images/connections.webp)
+
+Step by step: [Cloud backup](backups.md#cloud-backup-admin).
 
 ## Home Assistant sensors
 

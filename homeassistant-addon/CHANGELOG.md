@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.16.0
+
+Your daily backups can now also go to your own OneDrive or Google Drive. Nothing needs to be done after updating; it stays off until an admin connects one.
+
+### New
+- **Cloud backup.** In **⚙ Settings → Connections** an admin connects their own **OneDrive** (personal) or **Google Drive**, or both, with a short code on Microsoft's or Google's own sign-in page. Every daily backup is then uploaded by itself.
+- **The newest 30 are kept** in the cloud, next to the last 7 on the server. The oldest goes only after a new one has arrived complete, so when uploading stops, nothing disappears.
+- **Only encrypted backups are uploaded**, and TileMark can only see its own files there, not the rest of your cloud storage.
+- **Restore from the cloud**, also on a new server: connect the same account and choose a backup.
+- **The Connections card** shows at a glance what TileMark is connected to, with which account, and when the last upload was. It also shows the connection to Home Assistant.
+- **Home Assistant sensors** for each connected cloud: connected or not, and the time of the last upload. The guide has an automation that warns you when uploads stop.
+
+### Documentation
+- The guide explains [cloud backup](https://sevagjb.github.io/TileMark/backups.html#cloud-backup-admin) step by step, with its own [privacy page](https://sevagjb.github.io/TileMark/cloud-privacy.html).
+
 ## 2.15.1
 
 Two small fixes, one of them for the Home Assistant app. Nothing needs to be done after updating.

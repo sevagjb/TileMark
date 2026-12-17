@@ -59,6 +59,7 @@ What changed in each version is in the [changelog](../CHANGELOG.md); what is pla
 | **Export** and **Import** | Readable files: a **TileMark file** (`.json`, everything) or a **bookmarks file** (`.html`, for browsers). |
 | **Your own backup** | A file with your links and groups, made when you ask for it. Restoring it replaces your own links only. |
 | **Daily backup** | A copy of the whole installation, every account included. Only admins can restore it. |
+| **Cloud backup** | The daily backups, uploaded to the admin's own OneDrive or Google Drive as well. Always encrypted. |
 | **Safety copy** | A backup of the installation that TileMark makes just before a restore or a reset. |
 
 ### Signing in
@@ -81,6 +82,7 @@ These hold everywhere in TileMark. A change that breaks one of them is a mistake
 - **Deleting a group keeps its links.** A subgroup's links move up to its group; a main group's own links become ungrouped, and its subgroups become main groups. [Subgroups](links-and-groups.md#subgroups)
 - **A restore is all or nothing.** A wrong password or a damaged file changes nothing. [Backups](backups.md#restoring-your-own-backup)
 - **There is a way back.** Restoring the whole installation makes a safety copy first, and so does a reset, unless the admin chooses to delete every backup too.
+- **Old cloud backups go only after a new one has arrived.** When uploading fails, nothing is removed. [Cloud backup](backups.md#cloud-backup-admin)
 - **A bad connection doesn't break links.** When TileMark itself can't get online, it flags nothing. [Broken links](broken-links.md#when-tilemark-itself-cant-get-online)
 
 ### Private, unless you share
@@ -88,6 +90,7 @@ These hold everywhere in TileMark. A change that breaks one of them is a mistake
 - **Everyone has their own links.** Nobody sees yours unless you share a group.
 - **The admin is trusted.** There is no screen to browse someone's links, but an admin can set passwords and open the daily backups. TileMark says so openly. [What an admin can do](accounts-and-security.md#what-an-admin-can-do)
 - **Usernames are private too.** Only admins see the list of accounts, unless an admin shows it to everyone.
+- **Only encrypted backups go to the cloud**, to your own account, and TileMark sees only its own files there. [Cloud backup privacy](cloud-privacy.md)
 - **Nothing goes to the maker of TileMark**, and Home Assistant gets only counts, times and on/off states.
 
 ### Sharing
@@ -123,11 +126,11 @@ These hold everywhere in TileMark. A change that breaks one of them is a mistake
 | **With your account** (the same on every device) | Layout, style and mode, language, start screen, the default tile size, how links open, the group for new links, sort order per group, sets marked **These are different**, passkeys, two-factor sign-in and API keys |
 | **On each device** | Tile size, tile size per group, Full width, Compact, which groups and sections are unfolded, and the group that was open last |
 | **In the browser extension** | TileMark's address, its API key, the group used last, the group for right-click saves, and the extension's language |
-| **For the whole installation** (admin) | The weekly link check, daily backups and their encryption, the list of accounts when sharing, local network addresses, and the Home Assistant sensors |
+| **For the whole installation** (admin) | The weekly link check, daily backups and their encryption, the list of accounts when sharing, local network addresses, the connections to cloud storage, and the Home Assistant sensors |
 
 What is kept on a device is not on the server, so it isn't in any backup. The default tile size is the one you chose last on any device; a new device starts with it.
 
-Your own backup holds links and groups, not these choices. The daily backup holds the choices kept with accounts and for the installation, except the MQTT password and the list of signed-in devices.
+Your own backup holds links and groups, not these choices. The daily backup holds the choices kept with accounts and for the installation, except the MQTT password, the connections to cloud storage and the list of signed-in devices.
 
 ## Names in each language
 
@@ -154,6 +157,7 @@ The names as they are in the interface, for whoever writes or translates a text.
 | Shared with me | Met mij gedeeld | Mit mir geteilt | Partagés avec moi | Compartidos conmigo | مشتركة معي |
 | Copy to my links | Kopiëren naar mijn links | In meine Links kopieren | Copier dans mes liens | Copiar a mis enlaces | نسخ إلى روابطي |
 | Backup and restore | Back-up en terugzetten | Sicherung und Wiederherstellung | Sauvegarde et restauration | Copia de seguridad y restauración | النسخ الاحتياطي والاستعادة |
+| Connections | Verbindingen | Verbindungen | Connexions | Conexiones | الاتصالات |
 | Recovery key | Herstelsleutel | Wiederherstellungsschlüssel | Clé de récupération | Clave de recuperación | مفتاح الاسترداد |
 | Two-factor sign-in | Tweestapsaanmelding | Zwei-Faktor-Anmeldung | Connexion à deux facteurs | Inicio de sesión en dos pasos | تسجيل الدخول بخطوتين |
 | Passkeys | Passkeys | Passkeys | Clés d'accès | Llaves de acceso | مفاتيح المرور |
@@ -177,6 +181,7 @@ For anyone reading or changing the code. Database names are tables and columns; 
 | Signed-in devices | `sessions` |
 | Choices kept with the account | `user_settings` |
 | Choices for the installation | `settings` |
+| Connections to cloud storage | `cloud_onedrive` and `cloud_google` in `settings` |
 | Home Assistant app | `HA_ADDON`, and the folder `homeassistant-addon` |
 
 ## Earlier names

@@ -21,7 +21,7 @@ import threading
 import time
 from datetime import timedelta
 from concurrent.futures import ThreadPoolExecutor
-from urllib.parse import unquote, urljoin, urlparse, urlsplit
+from urllib.parse import quote, unquote, urljoin, urlparse, urlsplit
 
 import requests
 import segno
@@ -1309,12 +1309,24 @@ class MqttBridge:
             dev["configuration_url"] = self.link()
         return dev
 
-    def discovery(self, prefix, node=None):
+    def discovery(self, prefix, node=None, every=False):
+        """The entities. A cloud's two are there while it is connected; every=True also gives
+        the topics of the others, to take them away."""
         node = node or self.node()
         base, dev = self.base(node), self.device(node)
         common = {"availability_topic": f"{base}/availability", "device": dev}
         state = f"{base}/state"
+        clouds = {}
+        for c in CLOUDS.values():
+            if every or c.state():
+                clouds[f"{prefix}/binary_sensor/{node}/{c.key}/config"] = {**common, "name": c.name,
+                    "unique_id": f"tilemark_{node}_{c.key}", "state_topic": state, "device_class": "connectivity",
+                    "value_template": "{{ value_json." + c.key + " }}", "payload_on": "ON", "payload_off": "OFF"}
+                clouds[f"{prefix}/sensor/{node}/{c.key}_last/config"] = {**common, "name": f"{c.name} last upload",
+                    "unique_id": f"tilemark_{node}_{c.key}_last", "state_topic": state, "device_class": "timestamp",
+                    "value_template": "{{ value_json." + c.key + "_last }}", "icon": "mdi:cloud-upload"}
         return {
+            **clouds,
             f"{prefix}/sensor/{node}/links/config": {**common, "name": "Links", "unique_id": f"tilemark_{node}_links",
                 "state_topic": state, "value_template": "{{ value_json.links }}", "unit_of_measurement": "links",
                 "state_class": "measurement", "icon": "mdi:bookmark-multiple"},
@@ -1343,7 +1355,9 @@ class MqttBridge:
         # the newest daily backup of the whole installation (not the safety copies made before a restore)
         backup = max((b["made_at"] for b in all_backups() if b["kind"] == "daily"), default=0)
         return {"links": links, "broken": broken, "last_check": iso(last), "last_backup": iso(backup),
-                "backup_encryption": "ON" if backup_encryption_on() else "OFF"}
+                "backup_encryption": "ON" if backup_encryption_on() else "OFF",
+                **{k: v for c in CLOUDS.values() if (st := c.state())
+                   for k, v in ((c.key, "ON" if c.connected() else "OFF"), (c.key + "_last", iso(st["last"])))}}
 
     # -- connection
     def start(self):
@@ -1408,9 +1422,16 @@ class MqttBridge:
                 return
             self._announce(client)
 
+    def reannounce(self):
+        """After a cloud was connected or disconnected: its entities appear or go."""
+        with self._io:
+            if self.connected() and self.cfg and not self.cfg.get("missing"):
+                self._announce(self.client)
+
     def _announce(self, client):
-        for topic, payload in self.discovery(self.cfg["prefix"]).items():
-            client.publish(topic, json.dumps(payload), qos=1, retain=True)
+        now = self.discovery(self.cfg["prefix"])
+        for topic in self.discovery(self.cfg["prefix"], every=True):  # an empty message takes an entity away
+            client.publish(topic, json.dumps(now[topic]) if topic in now else "", qos=1, retain=True)
         client.publish(f"{self.base()}/availability", "online", qos=1, retain=True)
         self.last_payload = None
         self.publish_state()
@@ -1428,7 +1449,7 @@ class MqttBridge:
         try:  # QoS 1 and wait for each, so nothing is lost when the connection closes right after
             sent, old = [], (self.cfg or {}).get("node")
             if remove and self.cfg and not self.cfg.get("missing"):  # take the entities of the old ID away
-                for topic in self.discovery(self.cfg["prefix"], old):
+                for topic in self.discovery(self.cfg["prefix"], old, every=True):
                     sent.append(cl.publish(topic, "", qos=1, retain=True))
                 for topic in ("state", "event"):  # and their retained values
                     sent.append(cl.publish(f"{self.base(old)}/{topic}", "", qos=1, retain=True))
@@ -1857,7 +1878,7 @@ OPEN_ENDPOINTS = {"login_page", "api_login", "api_login_totp", "passkey_login_op
 KEY_ENDPOINTS = {"create_link", "list_groups"}  # all an API key may do: add links, read group names
 ADMIN_ENDPOINTS = {"list_users", "create_user", "update_user", "delete_user", "save_settings", "list_full_backups",
                    "make_full_backup_now", "download_full_backup", "restore_full_backup_api", "mqtt_settings",
-                   "backup_encryption", "reset_installation"}
+                   "backup_encryption", "reset_installation", "cloud_status", "cloud_action", "cloud_backups", "cloud_restore"}
 
 
 # Requests that change something must come from TileMark's own pages (or from a client
@@ -3897,7 +3918,7 @@ def list_backups():
 SAFETY_PREFIX, KEEP_SAFETY = "tilemark-before-restore-", 3
 RESET_PREFIX = "tilemark-before-reset-"  # the copy kept when the installation is reset
 KEEP_ON_RESTORE = ("node_id", "secret_key", "cookie_key_v2", "mqtt_enabled", "mqtt_host", "mqtt_port", "mqtt_user", "mqtt_pass", "mqtt_tls",
-                   "mqtt_prefix", "mqtt_name", "mqtt_url")
+                   "mqtt_prefix", "mqtt_name", "mqtt_url", "cloud_onedrive", "cloud_google")
 
 
 def daily_backup():
@@ -3912,6 +3933,7 @@ def daily_backup():
         mqtt.publish_state()  # Home Assistant's "Last backup" follows right away
     except Exception:
         app.logger.exception("MQTT")
+    _cloud_wake.set()  # and to the cloud, when one is connected
     return final
 
 
@@ -3932,12 +3954,12 @@ def _full_header():
 
 
 # What a backup file never holds: the key that signs sign-in cookies, the list of signed-in
-# devices, the MQTT password, a half-finished two-factor setup and a setup code. With the
+# devices, the MQTT password, the connections to cloud storage, a half-finished two-factor setup and a setup code. With the
 # first two, anyone holding the file could sign in as a user of that day without a password.
 # None of them is needed for a restore: a restore keeps this installation's own key and MQTT
 # settings, and everyone signs in again afterwards. (A new installation made from a copied
 # backup makes its own key at start; an MQTT broker password is entered again there.)
-BACKUP_LEAVE_OUT = ("secret_key", "mqtt_pass", "setup_code")
+BACKUP_LEAVE_OUT = ("secret_key", "mqtt_pass", "setup_code", "cloud_onedrive", "cloud_google")
 
 
 def _strip_secrets(con):
@@ -4058,7 +4080,11 @@ def restore_full_backup(name, secret="", uid=None):
     entry = next((b for b in all_backups() if b["name"] == name), None)
     if not entry:
         raise FullRestoreError("That backup was not found.")
-    path = os.path.join(BACKUP_DIR, name)
+    return restore_full_file(os.path.join(BACKUP_DIR, name), secret, uid)
+
+
+def restore_full_file(path, secret="", uid=None):
+    """The same, from a file anywhere (a daily backup, or one fetched from the cloud)."""
     with tempfile.TemporaryDirectory() as tmp:
         try:
             z = zipfile.ZipFile(io.BytesIO(read_full_backup(path, secret, uid)))
@@ -4222,6 +4248,570 @@ def backup_encryption():
     return jsonify(error="Nothing to do."), 400
 
 
+# ------------------------------------------------------------ cloud backup
+# The daily backup of the whole installation can also go to the admin's own OneDrive or
+# Google Drive. How it works:
+#
+# * Signing in uses the "device" way (as a TV does): TileMark shows a short code, the admin
+#   types it on Microsoft's or Google's own page. No password passes through TileMark, and
+#   it works behind any address, without a public one.
+# * TileMark asks for the smallest access there is: its own app folder in OneDrive, and only
+#   the files it made itself in Google Drive.
+# * Only encrypted backups (.tmk) are uploaded. With encryption off, uploading waits.
+# * Every installation has its own folder, so two TileMarks never overwrite each other. A
+#   new connection gets a new folder; signing in again to the same account keeps it.
+# * The newest KEEP_CLOUD files in that folder are kept. Old ones are only removed right
+#   after a new one has arrived complete, so when uploading stops, nothing disappears.
+# * The connection (a refresh token) is kept in the settings. It never goes into a backup,
+#   and a restore keeps this installation's own.
+#
+# The registered names of TileMark at Microsoft and Google (client IDs) are put in when the
+# image is built, from the repository's secrets. Someone who builds TileMark themselves can
+# set their own. Google's "client secret" for this kind of app is not really a secret (it
+# ships with the app, as Google expects); it only says which app is asking.
+KEEP_CLOUD = 30
+CLOUD_RETRY = (900, 3600, 3 * 3600, 6 * 3600)  # wait after the 1st, 2nd, 3rd and every later failure
+CLOUD_LOST_AFTER = 3  # failures in a row before it counts as disconnected (one hiccup doesn't)
+CLOUD_FILE = re.compile(r"tilemark-(\d{4}-\d{2}-\d{2})\.tmk")
+
+
+class CloudError(Exception):
+    def __init__(self, message, login=False):
+        super().__init__(message)
+        self.login = login  # only signing in again helps
+
+
+def _cloud_http(method, url, **kw):
+    kw.setdefault("timeout", (10, 120))
+    try:
+        return requests.request(method, url, **kw)
+    except requests.RequestException as e:
+        app.logger.warning("cloud backup: %s", type(e).__name__)  # the message can hold a private address
+        raise CloudError("The cloud service can't be reached.")
+
+
+def _cloud_json(r):
+    try:
+        d = r.json()
+    except ValueError:
+        return {}
+    return d if isinstance(d, dict) else {}
+
+
+class CloudDrive:
+    """What OneDrive and Google Drive have in common: signing in, and the kept connection."""
+    key = name = sign_in = scope = device_url = token_url = ""
+
+    def __init__(self, client_id, client_secret=""):
+        self.client_id, self.client_secret = client_id.strip(), client_secret.strip()
+        self.pending = None      # a sign-in that is waiting for the admin
+        self.sign_in_error = ""  # why the last one didn't work out
+        self.uploading = False
+        self._access = ("", "", 0)  # connection, access token, good until
+        self._lock = threading.RLock()
+
+    def available(self):
+        return bool(self.client_id)
+
+    # -- the kept connection
+    def state(self):
+        try:
+            return json.loads(get_setting("cloud_" + self.key, "") or "null")
+        except ValueError:
+            return None
+
+    def update(self, cid, **changes):
+        """Change the kept connection, unless it was replaced or removed in the meantime."""
+        with self._lock:
+            st = self.state()
+            if not st or st["cid"] != cid:
+                return False
+            set_setting("cloud_" + self.key, json.dumps({**st, **changes}))
+            return True
+
+    def connected(self):
+        st = self.state()
+        return bool(st and not st["login"] and st["fails"] < CLOUD_LOST_AFTER)
+
+    # -- signing in
+    def _extra(self):
+        return {"client_secret": self.client_secret} if self.client_secret else {}
+
+    def start_sign_in(self, label):
+        r = _cloud_http("POST", self.device_url, data={"client_id": self.client_id, "scope": self.scope}, timeout=(10, 30))
+        d = _cloud_json(r)
+        url = str(d.get("verification_uri") or d.get("verification_url") or "")
+        if not r.ok or not d.get("device_code") or not url.startswith("https://"):
+            app.logger.warning("cloud backup: %s sign-in refused: %s %s", self.name, r.status_code, str(d.get("error", ""))[:200])
+            raise CloudError("The cloud service refused to start the sign-in.")
+        self.sign_in_error = ""
+        self.pending = {"id": secrets.token_hex(6), "device_code": d["device_code"], "code": str(d.get("user_code", "")), "url": url,
+                        "until": time.time() + int(d.get("expires_in") or 900), "every": max(1, int(d.get("interval") or 5)),
+                        "label": label}
+        return self.pending
+
+    def poll_sign_in(self):
+        """Ask once whether the admin has finished. True while there is something to wait for."""
+        p = self.pending
+        if not p:
+            return False
+        if time.time() > p["until"]:
+            return self._sign_in_failed(p, "The code has expired. Try again.")
+        try:
+            r = _cloud_http("POST", self.token_url, timeout=(10, 30), data={
+                "client_id": self.client_id, **self._extra(), "device_code": p["device_code"],
+                "grant_type": "urn:ietf:params:oauth:grant-type:device_code"})
+        except CloudError:
+            return True  # a hiccup: ask again
+        d = _cloud_json(r)
+        if not r.ok:
+            error = d.get("error")
+            if error == "slow_down":
+                p["every"] += 5
+            if error in ("authorization_pending", "slow_down") or r.status_code >= 500:
+                return True
+            app.logger.warning("cloud backup: %s sign-in ended: %s", self.name, str(error)[:200])
+            return self._sign_in_failed(p, "Access was refused." if error in ("access_denied", "authorization_declined")
+                                        else "The code has expired. Try again." if error == "expired_token"
+                                        else "The cloud service refused the sign-in.")
+        if not d.get("refresh_token") or not d.get("access_token"):
+            return self._sign_in_failed(p, "The cloud service refused the sign-in.")
+        try:
+            account = self.account(d)
+        except CloudError as e:
+            return self._sign_in_failed(p, str(e))
+        with self._lock:
+            if self.pending is not p:  # cancelled meanwhile
+                return False
+            old, cid = self.state() or {}, secrets.token_hex(6)
+            same = bool(old) and bool(account) and old["account"] == account
+            set_setting("cloud_" + self.key, json.dumps({
+                "cid": cid, "refresh": d["refresh_token"], "account": account,
+                "folder": old["folder"] if same else f"{p['label']} {secrets.token_hex(3)}",
+                "last": old["last"] if same else 0, "mark": old["mark"] if same else "",
+                "fails": 0, "retry": 0, "problem": "", "login": False}))
+            self._access = (cid, d["access_token"], time.time() + int(d.get("expires_in") or 3600) - 120)
+            self.pending = None
+        cloud_connected()
+        return False
+
+    def _sign_in_failed(self, p, why):
+        with self._lock:
+            if self.pending is p:
+                self.pending, self.sign_in_error = None, why
+        return False
+
+    def _wait_for_sign_in(self, p):
+        while self.pending is p:
+            time.sleep(p["every"])
+            try:
+                if self.pending is not p or not self.poll_sign_in():
+                    return
+            except Exception:
+                app.logger.exception("cloud sign-in")
+                self._sign_in_failed(p, "The cloud service refused the sign-in.")
+
+    def forget(self):
+        # Only forgotten here, not withdrawn at the provider: withdrawing takes the access
+        # away from every TileMark that is connected to the same account.
+        with self._lock:
+            self.pending, self.sign_in_error, self._access = None, "", ("", "", 0)
+            set_setting("cloud_" + self.key, None)
+
+    # -- requests with the kept connection
+    def token(self, fresh=False):
+        with self._lock:
+            st = self.state()
+            if not st:
+                raise CloudError("Not connected.")
+            cid, token, until = self._access
+            if not fresh and cid == st["cid"] and time.time() < until:
+                return token
+            r = _cloud_http("POST", self.token_url, timeout=(10, 30), data={
+                "client_id": self.client_id, **self._extra(), "refresh_token": st["refresh"], "grant_type": "refresh_token"})
+            d = _cloud_json(r)
+            if not r.ok or not d.get("access_token"):
+                app.logger.warning("cloud backup: %s refused the connection: %s %s", self.name, r.status_code, str(d.get("error", ""))[:200])
+                if d.get("error") in ("invalid_grant", "interaction_required", "consent_required"):
+                    raise CloudError("The sign-in has expired. Connect again.", login=True)
+                raise CloudError("The cloud service can't be reached." if r.status_code >= 500 or r.status_code == 429
+                                 else "The cloud service refused the connection.")
+            if d.get("refresh_token"):  # Microsoft gives a new one every time, which is good for another 90 days
+                self.update(st["cid"], refresh=d["refresh_token"])
+            self._access = (st["cid"], d["access_token"], time.time() + int(d.get("expires_in") or 3600) - 120)
+            return d["access_token"]
+
+    def call(self, method, url, ok=(), **kw):
+        headers = kw.pop("headers", {})
+        for fresh in (False, True):
+            r = _cloud_http(method, url, headers={**headers, "Authorization": "Bearer " + self.token(fresh)}, **kw)
+            if r.status_code != 401:
+                break
+        return self.checked(r, ok)
+
+    def checked(self, r, ok=()):
+        if r.ok or r.status_code in ok:
+            return r
+        why = r.text[:400] if not r.headers.get("Content-Type", "").startswith("application/octet-stream") else ""
+        app.logger.warning("cloud backup: %s answered %s: %s", self.name, r.status_code, why)
+        if r.status_code == 507 or re.search(r"quotaLimitReached|storageQuotaExceeded|insufficientStorage", why):
+            raise CloudError("The cloud storage is full.")
+        if r.status_code == 429 or r.status_code >= 500:
+            raise CloudError("The cloud service can't be reached.")
+        raise CloudError("The cloud service refused the request.")
+
+    def download(self, file_id, target):
+        with self.call("GET", self.content_url(file_id), stream=True) as r:
+            try:
+                for chunk in r.iter_content(1 << 20):
+                    target.write(chunk)
+            except requests.RequestException:
+                raise CloudError("The cloud service can't be reached.")
+
+
+class OneDrive(CloudDrive):
+    key, name, sign_in = "onedrive", "OneDrive", "Microsoft"
+    scope = "Files.ReadWrite.AppFolder offline_access openid profile email"
+    device_url = "https://login.microsoftonline.com/consumers/oauth2/v2.0/devicecode"
+    token_url = "https://login.microsoftonline.com/consumers/oauth2/v2.0/token"
+    api = "https://graph.microsoft.com/v1.0/me/drive"
+    CHUNK = 32 * 320 * 1024  # Microsoft wants pieces of a multiple of 320 kB
+
+    def account(self, tokens):
+        try:  # who signed in, from the ID token (it came straight from Microsoft over HTTPS)
+            part = tokens["id_token"].split(".")[1]
+            d = json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4)))
+            return str(d.get("email") or d.get("preferred_username") or "")[:200]
+        except (KeyError, IndexError, ValueError, AttributeError):
+            return ""
+
+    def _pages(self, url, **kw):
+        while url:
+            r = self.call("GET", url, ok=(404,), **kw)
+            d = _cloud_json(r) if r.status_code != 404 else {}
+            yield from d.get("value", [])
+            url, kw = d.get("@odata.nextLink"), {}
+
+    def files(self, folder=None):
+        want = {"$select": "id,name,size,folder", "$top": "200"}
+        folders = [folder] if folder else [f["name"] for f in self._pages(self.api + "/special/approot/children", params=want) if "folder" in f]
+        out = []
+        for name in folders:
+            for f in self._pages(f"{self.api}/special/approot:/{quote(name)}:/children", params=want):
+                m = CLOUD_FILE.fullmatch(f.get("name", ""))
+                if m and "folder" not in f:
+                    out.append({"id": f["id"], "folder": name, "name": f["name"], "date": m.group(1), "size": int(f.get("size") or 0)})
+        return out
+
+    def upload(self, f, size, folder, name):
+        self.call("GET", self.api + "/special/approot")  # makes TileMark's app folder the first time
+        self.call("POST", self.api + "/special/approot/children", ok=(409,), json={
+            "name": folder, "folder": {}, "@microsoft.graph.conflictBehavior": "fail"})  # 409: it is there already
+        r = self.call("POST", f"{self.api}/special/approot:/{quote(folder)}/{quote(name)}:/createUploadSession",
+                      json={"item": {"@microsoft.graph.conflictBehavior": "replace"}})
+        url, start = _cloud_json(r).get("uploadUrl", ""), 0
+        if not url:
+            raise CloudError("The cloud service refused the request.")
+        while start < size:
+            piece = f.read(min(self.CHUNK, size - start))
+            if not piece:
+                raise CloudError("The upload did not arrive complete.")
+            r = self.checked(_cloud_http("PUT", url, data=piece, headers={  # this address needs no sign-in
+                "Content-Range": f"bytes {start}-{start + len(piece) - 1}/{size}"}))
+            start += len(piece)
+        d = _cloud_json(r)
+        return d.get("id"), int(d.get("size") or -1)
+
+    def delete(self, file_id):
+        self.call("DELETE", f"{self.api}/items/{quote(file_id, safe='!')}", ok=(404,))
+
+    def content_url(self, file_id):
+        return f"{self.api}/items/{quote(file_id, safe='!')}/content"
+
+
+class GoogleDrive(CloudDrive):
+    key, name, sign_in = "google", "Google Drive", "Google"
+    scope = "https://www.googleapis.com/auth/drive.file"
+    device_url = "https://oauth2.googleapis.com/device/code"
+    token_url = "https://oauth2.googleapis.com/token"
+    api = "https://www.googleapis.com/drive/v3"
+    upload_api = "https://www.googleapis.com/upload/drive/v3"
+    FOLDER = "application/vnd.google-apps.folder"
+
+    def available(self):
+        return bool(self.client_id and self.client_secret)
+
+    def account(self, tokens):
+        if self.scope not in str(tokens.get("scope", self.scope)).split():
+            raise CloudError("Access was refused.")
+        r = _cloud_http("GET", self.api + "/about", params={"fields": "user(emailAddress)"},
+                        headers={"Authorization": "Bearer " + tokens["access_token"]})
+        return str((_cloud_json(self.checked(r)).get("user") or {}).get("emailAddress") or "")[:200]
+
+    # Names are not unique in Google Drive, so TileMark finds its files by a mark it puts on
+    # them ("appProperties", which only this app can see).
+    def _find(self, kind, folder=None):
+        q = f"trashed = false and appProperties has {{ key='tilemark' and value='{kind}' }}"
+        if folder:
+            q += f" and appProperties has {{ key='folder' and value='{folder}' }}"
+        page, out = None, []
+        while True:
+            d = _cloud_json(self.call("GET", self.api + "/files", params={
+                "q": q, "pageSize": 1000, "orderBy": "createdTime", "fields": "nextPageToken,files(id,name,size,appProperties)",
+                **({"pageToken": page} if page else {})}))
+            out += d.get("files", [])
+            page = d.get("nextPageToken")
+            if not page:
+                return out
+
+    def files(self, folder=None):
+        out = []
+        for f in self._find("backup", folder):
+            m = CLOUD_FILE.fullmatch(f.get("name", ""))
+            if m:
+                out.append({"id": f["id"], "folder": (f.get("appProperties") or {}).get("folder", ""), "name": f["name"],
+                            "date": m.group(1), "size": int(f.get("size") or 0)})
+        return out
+
+    def _folder(self, kind, name, parent=None):
+        found = self._find(kind, name if kind == "folder" else None)
+        if found:
+            return found[0]["id"]
+        body = {"name": name, "mimeType": self.FOLDER, "appProperties": {"tilemark": kind, "folder": name}}
+        if parent:
+            body["parents"] = [parent]
+        return _cloud_json(self.call("POST", self.api + "/files", params={"fields": "id"}, json=body))["id"]
+
+    def upload(self, f, size, folder, name):
+        parent = self._folder("folder", folder, self._folder("root", "TileMark"))
+        r = self.call("POST", self.upload_api + "/files", params={"uploadType": "resumable", "fields": "id,size"},
+                      headers={"X-Upload-Content-Type": "application/octet-stream", "X-Upload-Content-Length": str(size)},
+                      json={"name": name, "parents": [parent], "appProperties": {"tilemark": "backup", "folder": folder}})
+        url = r.headers.get("Location", "")
+        if not url:
+            raise CloudError("The cloud service refused the request.")
+        d = _cloud_json(self.checked(_cloud_http("PUT", url, data=f, headers={"Content-Type": "application/octet-stream"},
+                                                 timeout=(10, 600))))
+        return d.get("id"), int(d.get("size") or -1)
+
+    def delete(self, file_id):
+        self.call("DELETE", f"{self.api}/files/{quote(file_id, safe='')}", ok=(404,))
+
+    def content_url(self, file_id):
+        return f"{self.api}/files/{quote(file_id, safe='')}?alt=media"
+
+
+CLOUDS = {c.key: c for c in (
+    OneDrive(os.environ.get("ONEDRIVE_CLIENT_ID", "")),
+    GoogleDrive(os.environ.get("GOOGLE_CLIENT_ID", ""), os.environ.get("GOOGLE_CLIENT_SECRET", "")))}
+_cloud_wake = threading.Event()
+_cloud_uploads = threading.Lock()
+
+
+def cloud_backup_file():
+    """The newest daily backup that may be uploaded: an encrypted one, while encryption is on."""
+    names = [n for n in list_backups() if n.endswith(".tmk")] if backup_encryption_on() else []
+    return os.path.join(BACKUP_DIR, names[-1]) if names else None
+
+
+def cloud_connected():
+    """After signing in: daily backups are on from now, and the first upload starts."""
+    set_setting("daily_backup", "on")
+    if backup_encryption_on() and not cloud_backup_file():
+        daily_backup()
+    mqtt.reannounce()  # its sensors appear in Home Assistant
+    _cloud_wake.set()
+
+
+def cloud_upload(c, now=None):
+    """Upload the newest backup when it isn't there yet. Returns True when it was uploaded."""
+    now = now or time.time()
+    st, path = c.state(), cloud_backup_file()
+    if not st or st["login"] or st["retry"] > now or not path:
+        return False
+    c.uploading = True
+    try:
+        with open(path, "rb") as f:
+            info, name = os.fstat(f.fileno()), os.path.basename(path)
+            mark = f"{name}:{info.st_mtime_ns}:{info.st_size}"
+            if mark == st["mark"]:
+                return False
+            new_id, size = c.upload(f, info.st_size, st["folder"], name)
+        if not new_id or size != info.st_size:
+            raise CloudError("The upload did not arrive complete.")
+        if not c.update(st["cid"], mark=mark, last=int(time.time()), fails=0, retry=0, problem=""):
+            return False  # disconnected meanwhile
+        try:
+            cloud_clean_up(c, st["folder"], name, new_id)
+        except CloudError as e:  # the backup is safe; too many old ones is no failure, and the next upload tries again
+            app.logger.warning("cloud backup: old files not removed: %s", e)
+        return True
+    except (CloudError, OSError) as e:
+        fails = st["fails"] + 1
+        c.update(st["cid"], fails=fails, retry=int(now + CLOUD_RETRY[min(fails, len(CLOUD_RETRY)) - 1]),
+                 login=bool(getattr(e, "login", False)),
+                 problem=str(e) if isinstance(e, CloudError) else "The backup file can't be read.")
+        return False
+    finally:
+        c.uploading = False
+        try:
+            mqtt.publish_state()
+        except Exception:
+            app.logger.exception("MQTT")
+
+
+def cloud_clean_up(c, folder, name, new_id):
+    """Keep the newest KEEP_CLOUD backups in this installation's own folder."""
+    files = [f for f in c.files(folder) if f["folder"] == folder]
+    if not any(f["id"] == new_id for f in files):  # the new one isn't listed yet: next time
+        return
+    for f in files:
+        if f["name"] == name and f["id"] != new_id:  # an earlier one of the same day
+            c.delete(f["id"])
+    keep = set(sorted({f["name"] for f in files})[-KEEP_CLOUD:])
+    for f in files:
+        if f["name"] not in keep and f["id"] != new_id:
+            c.delete(f["id"])
+
+
+def cloud_step():
+    with _cloud_uploads:  # one upload at a time
+        for c in CLOUDS.values():
+            try:
+                cloud_upload(c)
+            except Exception:
+                app.logger.exception("cloud backup")
+
+
+def _cloud_loop():
+    while True:
+        _cloud_wake.wait(900)
+        _cloud_wake.clear()
+        cloud_step()
+
+
+def _cloud_label():
+    """What an installation's folder starts with, so you recognise it in the cloud."""
+    host = "Home Assistant" if HA_ADDON else request.host.split(":")[0]
+    return re.sub(r"[^A-Za-z0-9. -]", "", host).strip(" .-")[:40] or "TileMark"
+
+
+def _cloud_status(c):
+    st, p = c.state(), c.pending
+    if not st:
+        state = "off"
+    elif st["login"]:
+        state = "login"
+    elif st["fails"]:
+        state = "error"
+    else:
+        state = "connected"
+    return {"id": c.key, "name": c.name, "sign_in": c.sign_in, "available": c.available(), "state": state, "connected": c.connected(), "uploading": c.uploading,
+            "account": st["account"] if st else "", "folder": st["folder"] if st else "", "last": st["last"] if st else 0,
+            "problem": st["problem"] if st else "", "sign_in_error": c.sign_in_error,
+            "pending": {"code": p["code"], "url": p["url"]} if p else None}
+
+
+def _cloud_answer(**more):
+    return jsonify(clouds=[_cloud_status(c) for c in CLOUDS.values()], keep=KEEP_CLOUD, encryption=backup_encryption_on(),
+                   daily=daily_backup_on(), **more)
+
+
+@app.get("/api/cloud")
+def cloud_status():
+    return _cloud_answer()
+
+
+@app.post("/api/cloud/<key>")
+def cloud_action(key):
+    """Admin: connect, cancel (a sign-in that is waiting), upload (now), disconnect."""
+    c = CLOUDS.get(key)
+    if not c:
+        return jsonify(error="Not found"), 404
+    action = (request.get_json(force=True, silent=True) or {}).get("action")
+    if action == "connect":
+        if not c.available():
+            return jsonify(error="This TileMark was built without a sign-in for this service."), 400
+        try:
+            p = c.start_sign_in(_cloud_label())
+        except CloudError as e:
+            return jsonify(error=str(e)), 409  # not 502: a reverse proxy may replace that with its own page
+        if not os.environ.get("TILEMARK_NO_WORKERS"):
+            threading.Thread(target=c._wait_for_sign_in, args=(p,), daemon=True).start()
+    elif action == "cancel":
+        c.pending, c.sign_in_error = None, ""
+    elif action == "upload":
+        st = c.state()
+        if not st or st["login"]:
+            return jsonify(error="Connect first."), 400
+        if not backup_encryption_on():
+            return jsonify(error="Turn on encryption first: only encrypted backups are uploaded."), 400
+        c.update(st["cid"], retry=0, mark="")
+        if cloud_backup_file():
+            _cloud_wake.set()
+        else:
+            daily_backup()  # starts the upload too
+    elif action == "disconnect":
+        c.forget()
+        mqtt.reannounce()  # its sensors leave Home Assistant
+    else:
+        return jsonify(error="Nothing to do."), 400
+    return _cloud_answer(ok=True)
+
+
+def _cloud_problem(c, e):
+    st = c.state()
+    if e.login and st:  # so the card and the sensor say it too
+        c.update(st["cid"], login=True, problem=str(e))
+        mqtt.reload()
+    return jsonify(error=str(e)), 409  # not 502: a reverse proxy may replace that with its own page
+
+
+@app.get("/api/cloud/<key>/backups")
+def cloud_backups(key):
+    """Every TileMark backup in this cloud account, also from other installations: that is
+    what you need on a new server."""
+    c = CLOUDS.get(key)
+    if not c or not c.state():
+        return jsonify(error="Connect first."), 400
+    try:
+        files = c.files()
+    except CloudError as e:
+        return _cloud_problem(c, e)
+    own = c.state()
+    own = own["folder"] if own else ""
+    return jsonify(backups=sorted(({**f, "own": f["folder"] == own} for f in files),
+                                  key=lambda f: (f["own"], f["date"], f["folder"]), reverse=True))
+
+
+@app.post("/api/cloud/<key>/restore")
+def cloud_restore(key):
+    c = CLOUDS.get(key)
+    if not c or not c.state():
+        return jsonify(error="Connect first."), 400
+    d = request.get_json(force=True, silent=True) or {}
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, "cloud.tmk")
+        try:
+            entry = next((f for f in c.files() if f["id"] == str(d.get("id", ""))), None)
+            if not entry:
+                return jsonify(error="That backup was not found."), 404
+            if str(d.get("confirm", "")).strip() != entry["date"]:
+                return jsonify(error=f"To confirm, type the date of the backup: {entry['date']}"), 400
+            with open(path, "wb") as f:
+                c.download(entry["id"], f)
+        except CloudError as e:
+            return _cloud_problem(c, e)
+        if os.path.getsize(path) != entry["size"]:
+            return jsonify(error="The download did not arrive complete. Try again."), 409
+        try:
+            result = restore_full_file(path, str(d.get("secret", "")), me())
+        except FullRestoreError as e:
+            return jsonify(error=str(e), need_secret=True), 400
+    session.clear()
+    return jsonify(ok=True, **result)
+
+
 # ------------------------------------------------------------ reset the installation
 # Admin: everything back to a brand-new TileMark (every account, link, picture and
 # setting), as if just installed: the first-start screen asks for a new setup code (in
@@ -4234,6 +4824,8 @@ RESET_KEEP = ("schema", "wall_titles_fixed", "cookie_key_v2")  # facts about the
 
 def wipe_installation(delete_backups=False):
     mqtt.forget()  # the device leaves Home Assistant while the connection is still there
+    for c in CLOUDS.values():  # the connections go; the backups in the cloud stay
+        c.forget()
     with db() as c:
         for table in ("links", "groups", "passkeys", "api_keys", "bk_grants", "sessions", "user_settings", "users"):
             c.execute(f"DELETE FROM {table}")
@@ -4363,6 +4955,7 @@ if not _CLI and not os.environ.get("TILEMARK_NO_WORKERS"):
     if setup_needed():  # (as an add-on, opening it from the HA sidebar also creates the first account)
         print_setup_code()
     threading.Thread(target=_check_scheduler, daemon=True).start()
+    threading.Thread(target=_cloud_loop, daemon=True).start()
     mqtt.start()
     with db() as _c:  # once: fetch again the titles saved from a bot-check page before 1.2.1
         if not _c.execute("SELECT 1 FROM settings WHERE key='wall_titles_fixed'").fetchone():

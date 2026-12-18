@@ -52,9 +52,21 @@ The bar at the top says **View only · … is not connected**, and the card says
 
 With the [Home Assistant sensors](home-assistant-sensors.md), the copy also has **Main server** (connected or not), **Follows** (its address) and **Last sync**. The main server has a **Follower** sensor for each sync key, so you see there whether the copy still follows.
 
+## Who follows this server?
+
+On the server, **👤 Your account → Copy of another TileMark** lists your sync keys, and so does **⚙ Settings → Connections**:
+
+| Status | Meaning |
+| --- | --- |
+| **Not used yet** | No TileMark has used this key. It changes by itself when one does. |
+| **Connected** | It asked for changes in the last 15 minutes or so. |
+| **Not connected** | It hasn't: it is off, can't reach the server, or stopped following. |
+
+Below it you see what it is, its version, and the address it asks from, such as *Docker 2.18.0 · 203.0.113.7*. Two TileMarks behind one internet connection have the same address, so make **one key for each**, with a name that tells them apart: *Office Docker*, *Home Assistant at work*. With a shared key they count as one, and removing it ends both.
+
 ## Stopping
 
-**In the copy:** **Stop following**. The copied links stay, and become your own: you can change them again, and the server is not touched. If you had links of your own before, they were put aside; choose whether those come back instead. You can follow again at any time.
+**In the copy:** **Stop following**. The copied links stay, and become your own: you can change them again, and the server is not touched. If you had links of your own before, they were put aside, and TileMark asks: **Keep the copied links**, or **Bring back my own links**? What you don't choose is deleted in the copy. You can follow again at any time.
 
 **On the server:** press **Remove** next to the copy's name, in **⚙ Settings → Connections** or in **👤 Your account → Copy of another TileMark**. The copy keeps what it has, gets nothing new, and says **New key needed**.
 

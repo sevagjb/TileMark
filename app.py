@@ -231,6 +231,8 @@ def init_db():
             c.execute("ALTER TABLE api_keys ADD COLUMN scope TEXT NOT NULL DEFAULT ''")
         if "last_ip" not in kcols:  # checked by itself: a test version of 2.17 had only the first
             c.execute("ALTER TABLE api_keys ADD COLUMN last_ip TEXT NOT NULL DEFAULT ''")  # where a follower asks from
+        if "last_app" not in kcols:  # 2.18
+            c.execute("ALTER TABLE api_keys ADD COLUMN last_app TEXT NOT NULL DEFAULT ''")  # and what it says it is
         # The one key of 2.10 and earlier (also in an older backup that was just restored)
         # becomes the account's first key, so Shortcuts and the extension keep working.
         for r in c.execute("SELECT id, api_key_hash FROM users WHERE api_key_hash != ''").fetchall():
@@ -1381,6 +1383,16 @@ class MqttBridge:
             clouds[f"{prefix}/sensor/{node}/last_sync/config"] = {**common, "name": "Last sync",
                 "unique_id": f"tilemark_{node}_last_sync", "state_topic": state, "device_class": "timestamp",
                 "value_template": "{{ value_json.last_sync }}", "icon": "mdi:sync"}
+        # only while TileMark makes daily backups itself, or has some: in the Home Assistant app that
+        # is off, because Home Assistant's backup holds TileMark, and "unknown" looked like a fault
+        backups = {
+            f"{prefix}/sensor/{node}/last_backup/config": {**common, "name": "Last backup", "unique_id": f"tilemark_{node}_last_backup",
+                "state_topic": state, "value_template": "{{ value_json.last_backup }}", "device_class": "timestamp",
+                "icon": "mdi:backup-restore"},
+            f"{prefix}/binary_sensor/{node}/backup_encryption/config": {**common, "name": "Backup encryption",
+                "unique_id": f"tilemark_{node}_backup_encryption", "state_topic": state,
+                "value_template": "{{ value_json.backup_encryption }}", "payload_on": "ON", "payload_off": "OFF",
+                "icon": "mdi:shield-lock"}}
         return {
             **clouds,
             f"{prefix}/sensor/{node}/links/config": {**common, "name": "Links", "unique_id": f"tilemark_{node}_links",
@@ -1392,13 +1404,7 @@ class MqttBridge:
             f"{prefix}/sensor/{node}/last_check/config": {**common, "name": "Last link check", "unique_id": f"tilemark_{node}_last_check",
                 "state_topic": state, "value_template": "{{ value_json.last_check }}", "device_class": "timestamp",
                 "icon": "mdi:calendar-check"},
-            f"{prefix}/sensor/{node}/last_backup/config": {**common, "name": "Last backup", "unique_id": f"tilemark_{node}_last_backup",
-                "state_topic": state, "value_template": "{{ value_json.last_backup }}", "device_class": "timestamp",
-                "icon": "mdi:backup-restore"},
-            f"{prefix}/binary_sensor/{node}/backup_encryption/config": {**common, "name": "Backup encryption",
-                "unique_id": f"tilemark_{node}_backup_encryption", "state_topic": state,
-                "value_template": "{{ value_json.backup_encryption }}", "payload_on": "ON", "payload_off": "OFF",
-                "icon": "mdi:shield-lock"},
+            **(backups if every or daily_backup_on() or any(b["kind"] == "daily" for b in all_backups()) else {}),
             f"{prefix}/event/{node}/link_check/config": {**common, "name": "Link check", "unique_id": f"tilemark_{node}_link_check",
                 "state_topic": f"{base}/event", "event_types": ["finished"], "icon": "mdi:link-variant"},
         }
@@ -1464,7 +1470,10 @@ class MqttBridge:
             else:
                 self._connect(cfg)
         elif self.connected():
-            self.publish_state()
+            if set(self.discovery(cfg["prefix"])) != self.announced:  # an entity came or went
+                self.reannounce()
+            else:
+                self.publish_state()
 
     def _connect(self, cfg):
         self.status = {"state": "connecting", "error": "", "broker": f"{cfg['host']}:{cfg['port']}", "source": cfg["source"]}
@@ -1740,6 +1749,12 @@ def _key_hash(key):
     return hashlib.sha256(key.encode()).hexdigest()
 
 
+def _follower_app(agent):
+    """What a follower says it is: "Docker 2.18.0", or only the version (2.17). "" for anything else."""
+    m = re.fullmatch(r"TileMark/([\w.+-]{1,30})(?: \((Docker|Home Assistant app)\))?", agent or "")
+    return f"{m[2] or ''} {m[1]}".strip() if m else ""
+
+
 def key_user(scope=""):
     """The user whose API key (or with scope "sync", whose sync key) this request carries ("Authorization: Bearer <key>"). Any of
     the account's keys will do; the key that was used gets its "last used" updated."""
@@ -1753,7 +1768,8 @@ def key_user(scope=""):
             return None
         now = int(time.time())
         if now - k["last_used"] > 60:
-            c.execute("UPDATE api_keys SET last_used=?, last_ip=? WHERE id=?", (now, _visitor_ip() if scope else "", k["id"]))
+            c.execute("UPDATE api_keys SET last_used=?, last_ip=?, last_app=? WHERE id=?",
+                      (now, *((_visitor_ip(), _follower_app(request.headers.get("User-Agent"))) if scope else ("", "")), k["id"]))
         return c.execute("SELECT * FROM users WHERE id=?", (k["user_id"],)).fetchone()
 
 
@@ -2697,9 +2713,10 @@ def _key_name(d):
 @app.get("/api/apikeys")
 def list_api_keys():
     with db() as c:
-        rows = c.execute("SELECT id, name, prefix, created_at, last_used, last_ip FROM api_keys WHERE user_id=? AND scope=? ORDER BY created_at, id",
+        rows = c.execute("SELECT id, name, prefix, created_at, last_used, last_ip, last_app FROM api_keys WHERE user_id=? AND scope=? ORDER BY created_at, id",
                          (me(), _key_scope(request.args))).fetchall()
-    return jsonify(keys=[dict(r) for r in rows], max=MAX_API_KEYS)
+    # connected: by this server's clock, which the browser's may differ from
+    return jsonify(keys=[{**dict(r), "connected": time.time() - r["last_used"] < FOLLOWER_LOST} for r in rows], max=MAX_API_KEYS)
 
 
 @app.post("/api/apikeys")
@@ -2955,6 +2972,7 @@ def save_settings():
         set_setting("fetch_private", "on" if d["fetch_private"] else "off")
     if "daily_backup" in d:
         set_setting("daily_backup", "on" if d["daily_backup"] else "off")
+        mqtt.reload()  # its sensors appear or leave
     if "share_list" in d:
         set_setting("share_list", "on" if d["share_list"] else "off")
     return jsonify(ok=True)
@@ -4064,6 +4082,7 @@ def daily_backup():
     set_setting("backup_last", str(int(time.time())))
     try:
         mqtt.publish_state()  # Home Assistant's "Last backup" follows right away
+        mqtt.reload()  # the first one: the sensor itself appears
     except Exception:
         app.logger.exception("MQTT")
     _cloud_wake.set()  # and to the cloud, when one is connected
@@ -5009,6 +5028,7 @@ def cloud_restore(key):
 #   admin (or the setting for local addresses), and a redirect is never followed, so the
 #   key goes to no other address than the one that was typed in.
 FOLLOW_EVERY = 300
+FOLLOW_AGENT = f"TileMark/{APP_VERSION} ({'Home Assistant app' if HA_ADDON else 'Docker'})"  # shown on the side that is followed
 FOLLOW_NOT_SAVED = "The links could not be saved here. The log of this TileMark says why."
 FOLLOW_LOST_AFTER = 3  # failures in a row before it counts as disconnected
 FOLLOW_MAX = 100 * MB
@@ -5105,7 +5125,7 @@ def _follow_get(session, base, path, key, private, etag=""):
     try:
         if not _host_allowed(p.hostname, p.port or (443 if p.scheme == "https" else 80), private):
             raise FollowError("TileMark may not open that address. An admin can allow local addresses under Installation.")
-        return session.get(url, headers={"Authorization": "Bearer " + key, "User-Agent": "TileMark/" + APP_VERSION,
+        return session.get(url, headers={"Authorization": "Bearer " + key, "User-Agent": FOLLOW_AGENT,
                                          **({"If-None-Match": f'"{etag}"'} if etag else {})},
                            timeout=(10, 60), stream=True, allow_redirects=False)
     except Blocked:

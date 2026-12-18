@@ -913,6 +913,12 @@ body .list.thumb-xs .actions { top: 50%; transform: translateY(-50%); inset-inli
 </dialog>
 <div class="dback" id="dback" hidden></div>
 
+<dialog id="stopDlg"><form method="dialog">
+  <h2 id="stopHead"></h2>
+  <p class="hint" id="stopText" style="font-size:14px"></p>
+  <div class="row" style="flex-wrap:wrap"><button class="btn" value="cancel">Cancel</button><button class="btn" type="button" id="stopOwn"></button><button class="btn primary" type="button" id="stopKeep"></button></div>
+</form></dialog>
+
 <dialog id="secretDlg"><form method="dialog">
   <p id="secretMsg" style="white-space:pre-line;margin-top:0"></p>
   <input id="secretVal" type="password" autocomplete="current-password" aria-labelledby="secretMsg">
@@ -2079,19 +2085,30 @@ async function removeFollower(k) {  // ends it from the side that is followed
   if (!confirm(t("Remove the sync key “{name}”? The TileMark that uses it no longer gets changes.", { name: k.name }))) return;
   try { await api("DELETE", "api/apikeys/" + k.id); $("syShow").hidden = true; refreshSync(); } catch (e) { toast(e.message); }
 }
-async function refreshSync() {
-  try { [syLast, syKeys] = [(await api("GET", "api/follow")).following, (await api("GET", "api/apikeys?scope=sync")).keys]; } catch (e) { toast(e.message); return; }
+const keyDot = k => !k.last_used ? "" : k.connected ? "ok" : "bad";
+const keyText = k => !k.last_used ? t("Not used yet") : k.connected ? t("Connected") : t("Not connected");
+// what it is and where it asks from: two at one office can have the same address
+const keyApp = k => { const m = /^(?:(Docker|Home Assistant app) )?(\S+)$/.exec(k.last_app || ""); return m ? (m[1] === "Docker" ? "Docker" : m[1] ? t("Home Assistant app") : "TileMark") + " " + m[2] : ""; };
+const keyLine = k => [keyApp(k), k.last_ip].filter(Boolean).flatMap((x, i) => [...(i ? [" · "] : []), el("bdi", { textContent: x })]);
+const keyInfo = (k, title) => [el("span", { className: "dot " + keyDot(k) }), el("b", { textContent: title }), el("span", { className: "pill", textContent: keyText(k) }),
+  ...(k.last_used ? [el("small", {}, ...keyLine(k)), el("small", { textContent: t("Last synced {when}", { when: ago(k.last_used) }) })] : [])];
+async function refreshSync(quiet) {
+  const before = syKeys;
+  try { [syLast, syKeys] = [(await api("GET", "api/follow")).following, (await api("GET", "api/apikeys?scope=sync")).keys]; } catch (e) { clearTimeout(syTimer); if (!quiet) toast(e.message); else if (drawer) syTimer = setTimeout(() => refreshSync(true), 15000); return; }
+  for (const k of syKeys) if (k.last_used && before.some(b => b.id === k.id && !b.last_used)) toast(t("“{name}” is connected.", { name: k.name }));
   const f = syLast; $("syFollow").hidden = !f; $("syOff").hidden = !!f;
   setSum("sync", f ? syText(f) : "");
   if (f) {
     $("syState").replaceChildren(el("div", { className: "sess" }, el("div", {}, el("span", { className: "dot " + syDot(f) }), el("b", { textContent: syHost(f) }), el("span", { className: "pill", textContent: syText(f) }), ...syLines(f))));
     $("syKeyBox").hidden = f.state !== "key";
   }
-  $("syKeys").replaceChildren(...syKeys.map(k => el("div", { className: "sess" }, el("div", {}, el("b", { textContent: k.name }),
-    el("small", { textContent: [k.prefix + "…", k.last_used ? t("last synced {when}", { when: ago(k.last_used) }) : t("not used yet"), t("made {date}", { date: fmtDate(k.created_at) })].join(" · ") })),
+  $("syKeys").replaceChildren(...syKeys.map(k => el("div", { className: "sess" }, el("div", {}, ...keyInfo(k, k.name),
+    el("small", { textContent: k.prefix + "… · " + t("made {date}", { date: fmtDate(k.created_at) }) })),
     clButton(t("Remove"), () => removeFollower(k), "btn danger"))));
   showClouds(); clearTimeout(syTimer);
   if (f && drawer && (f.syncing || f.state === "starting")) syTimer = setTimeout(() => { refreshSync(); load(); }, 2000);
+  // a new key says so as soon as it is used; the others now and then
+  else if (syKeys.length && drawer) syTimer = setTimeout(() => refreshSync(true), syKeys.some(k => !k.last_used) ? 4000 : 30000);
 }
 async function syncDo(body, done) {
   try { await api("POST", "api/follow", body); if (done) toast(done); filter = ""; await load(); refreshSync(); return true; } catch (e) { toast(e.message); return false; }
@@ -2108,11 +2125,16 @@ $("syGo").onclick = async () => {
 };
 $("syKeyGo").onclick = async () => { if (await syncDo({ action: "key", key: $("syNewKey").value.trim() }, t("Syncing…"))) $("syNewKey").value = ""; };
 $("syNow").onclick = () => syncDo({ action: "sync" }, t("Syncing…"));
-$("syStop").onclick = async () => {
-  const ask = syLast.own > 0 ? "Stop following {host}? Changes there no longer arrive here." : "Stop following {host}? The links stay here and become your own. Changes there no longer arrive here.";
-  if (!confirm(t(ask, { host: syHost(syLast) }))) return;
-  const own = syLast.own > 0 && confirm(t("Bring back your own links from before ({n})? They replace the copy. Choose Cancel to keep the copied links as your own.", { n: syLast.own }));
-  syncDo({ action: "stop", keep: own ? "own" : "copy" }, t("No longer following."));
+$("syStop").onclick = () => {
+  const { own } = syLast, stop = keep => () => { $("stopDlg").close(); syncDo({ action: "stop", keep }, t("No longer following.")); };
+  $("stopHead").textContent = t("Stop following {host}?", { host: syHost(syLast) });
+  $("stopText").textContent = t("Changes there no longer arrive here.") + " " + (own > 0
+    ? t("Your own links from before ({n}) were put aside. What you don't choose is deleted here; nothing changes on the other TileMark.", { n: own })
+    : t("The links stay here and become your own."));
+  $("stopOwn").hidden = !(own > 0); $("stopOwn").textContent = t("Bring back my own links");
+  $("stopKeep").textContent = own > 0 ? t("Keep the copied links") : t("Stop following");
+  $("stopOwn").onclick = stop("own"); $("stopKeep").onclick = stop("copy");
+  $("stopDlg").showModal();
 };
 $("syMake").onclick = async () => {
   const name = prompt(t("A name for this key, so you know which TileMark uses it (for example Home Assistant):"), "Home Assistant");
@@ -2673,8 +2695,7 @@ function showClouds() {
     ...(clMqtt.enabled && st.broker ? [el("small", {}, "MQTT: ", el("bdi", { textContent: st.broker }))] : []))));
   if (syLast) rows.push(el("div", { className: "sess wrap" }, el("div", {}, el("span", { className: "dot " + syDot(syLast) }), el("b", { textContent: t("Main server") }),
     el("span", { className: "pill", textContent: syText(syLast) }), ...syLines(syLast))));
-  for (const k of syKeys) rows.push(el("div", { className: "sess wrap" }, el("div", {}, el("span", { className: "dot " + (!k.last_used ? "" : Date.now() / 1000 - k.last_used < 960 ? "ok" : "bad") }), el("b", { textContent: "TileMark · " + k.name }),
-    el("span", { className: "pill", textContent: t("follows this TileMark") }), ...(k.last_ip ? [el("small", {}, el("bdi", { textContent: k.last_ip }))] : []), el("small", { textContent: k.last_used ? t("Last synced {when}", { when: ago(k.last_used) }) : t("not used yet") })),
+  for (const k of syKeys) rows.push(el("div", { className: "sess wrap" }, el("div", {}, ...keyInfo(k, "TileMark · " + k.name), el("small", { textContent: t("follows this TileMark") })),
     el("div", { className: "acts" }, clButton(t("Remove"), () => removeFollower(k), "btn danger"))));
   // drawn again only when something changed: a press on a button is never lost to the refresh
   const key = JSON.stringify([clState, clMqtt && [clMqtt.enabled, clMqtt.status], syLast, syKeys]);

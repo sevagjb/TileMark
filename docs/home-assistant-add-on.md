@@ -48,7 +48,8 @@ Each person can always download a backup of their own links. It is encrypted wit
 
 If Home Assistant has an MQTT broker (for example the **Mosquitto broker** app with the **MQTT** integration), TileMark shows up by itself as a device called **TileMark (Home Assistant)**:
 
-- sensors for the number of **links** and **broken links**, the time of the **last link check** and of the **last backup**, and whether **backup encryption** is on;
+- sensors for the number of **links** and **broken links**, and the time of the **last link check**;
+- with TileMark's own daily backup switched on: the time of the **last backup**, and whether **backup encryption** is on;
 - with [cloud backup](backups.md#cloud-backup-admin): whether **OneDrive** or **Google Drive** is connected, and the time of the **last upload**;
 - an **event** when a check of all links finishes (weekly, or an admin's **Check now**), for a notification;
 - a **Visit** link on the device page that opens TileMark in the sidebar.

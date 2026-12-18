@@ -11,8 +11,8 @@ This works with the [Home Assistant app](home-assistant-add-on.md) **and** with 
 | **Links** | Sensor | The number of links, all accounts together. |
 | **Broken links** | Sensor | How many links the last check couldn't reach. |
 | **Last link check** | Sensor (time) | When all links were last checked: by the weekly check, or by an admin's **Check now**. |
-| **Last backup** | Sensor (time) | When the newest daily backup of the whole installation was made. Empty while there is none. |
-| **Backup encryption** | Binary sensor | On when the daily backups are encrypted, off when they are not. |
+| **Last backup** | Sensor (time) | When the newest daily backup of the whole installation was made. Only there while TileMark makes daily backups, or has some; in the Home Assistant app they are off by default, because Home Assistant's own backup holds TileMark. |
+| **Backup encryption** | Binary sensor | On when the daily backups are encrypted, off when they are not. There together with **Last backup**. |
 | **OneDrive**, **Google Drive** | Binary sensor | Connected or disconnected. It turns to disconnected when you must sign in again, or after three failed uploads in a row. Only there while you use [cloud backup](backups.md#cloud-backup-admin). |
 | **OneDrive last upload**, **Google Drive last upload** | Sensor (time) | When the last backup was uploaded. |
 | **Main server** | Binary sensor | Connected or disconnected, for a [copy of another TileMark](follow.md). Disconnected after three failed tries in a row, or when a new key is needed. Only there while an account follows. |

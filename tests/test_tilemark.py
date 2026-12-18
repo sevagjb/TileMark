@@ -3928,7 +3928,8 @@ def test_mqtt_recovers_from_an_error_while_announcing(fresh, broker, monkeypatch
     assert _wait(lambda: A.mqtt.failed) and A.mqtt.status["state"] == "error"
     monkeypatch.setattr(A.mqtt, "discovery", real)
     A.mqtt.step()
-    assert _wait(lambda: got.get(f"tilemark/{A.mqtt.node()}/availability") == "online") and A.mqtt.status["state"] == "connected"
+    assert _wait(lambda: got.get(f"tilemark/{A.mqtt.node()}/availability") == "online")
+    assert _wait(lambda: A.mqtt.status["state"] == "connected")  # set a moment after "online" is sent
     A.mqtt._disconnect()
     listener.loop_stop()
 

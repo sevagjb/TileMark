@@ -46,6 +46,7 @@ The bar at the top says **View only · … is not connected**, and the card says
 | What you see | What to do |
 | --- | --- |
 | **The other TileMark can't be reached.** | Nothing, if the server is off for a moment: TileMark keeps trying, and the copy stays as it was. Otherwise check the address. |
+| **The links could not be saved here.** | The fault is in the copy, not on the server. Look in its log for the reason, and please [report it](https://github.com/sevagjb/TileMark/issues). |
 | **New key needed** | The sync key was removed on the server, or TileMark was restored on a new machine. Make a new key on the server and enter it. |
 | **There is no TileMark 2.17 or newer at that address.** | Update the server, or check the address: is it TileMark's own page? |
 
@@ -53,7 +54,7 @@ With the [Home Assistant sensors](home-assistant-sensors.md), the copy also has 
 
 ## Stopping
 
-**In the copy:** **Stop following**. Your own links from before were put aside when you started; choose whether they come back, or whether the copied links stay as your own.
+**In the copy:** **Stop following**. The copied links stay, and become your own: you can change them again, and the server is not touched. If you had links of your own before, they were put aside; choose whether those come back instead. You can follow again at any time.
 
 **On the server:** press **Remove** next to the copy's name, in **⚙ Settings → Connections** or in **👤 Your account → Copy of another TileMark**. The copy keeps what it has, gets nothing new, and says **New key needed**.
 

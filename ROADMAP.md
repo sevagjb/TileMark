@@ -21,6 +21,9 @@ What is planned next, and what each release brought. Changes per version in deta
 
 ## Done
 
+### 2.17.1
+- [x] Following again after stopping works, old entities leave Home Assistant, and the status of a copy is right when something fails.
+
 ### 2.17.0
 - [x] A copy of another TileMark: the Home Assistant app follows your own server, one way and view only, with a read-only sync key.
 - [x] Main server, Follows, Last sync and Follower sensors in Home Assistant, and the same in Connections.

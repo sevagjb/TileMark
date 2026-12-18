@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.17.1
+
+Fixes for following another TileMark. Update the TileMark that follows; update the main server too if Home Assistant still shows an old **Follower** sensor. Nothing else needs to be done.
+
+### Fixed
+- **Following again after you stopped** could stay at **Syncing…** for good. The links and groups stay when you stop, and groups with the same names got in the way. The same happened when you already had a group of your own with a name that is also on the server, or when two groups on the server swapped names.
+- **An old entity in Home Assistant with the status unknown.** After restoring a backup from before a sync key was made, its **Follower** sensor stayed behind. TileMark now removes entities it no longer has each time it connects.
+- **The status is right when something fails.** It no longer says **Connected** next to an error: **Trying again** after a short failure, and **Not connected** when the copy never worked. A problem with saving the links is shown too, instead of only in the log. And after **Sync now** the page waits for the result.
+
+### Better
+- **Stop following** now says that the links stay here and become your own.
+
 ## 2.17.0
 
 TileMark in Home Assistant can now follow the TileMark on your own server. Nothing needs to be done after updating; update both if you want to use it.

@@ -158,8 +158,8 @@ If Home Assistant has an MQTT broker (for example the **Mosquitto broker** app w
 | **Links** | The number of links, all accounts together. |
 | **Broken links** | How many links the last check couldn't reach. |
 | **Last link check** | When all links were last checked: by the weekly check, or by an admin's **Check now**. |
-| **Last backup** | When the newest daily backup of the whole installation was made. Empty while daily backups are off. |
-| **Backup encryption** | On when the daily backups are encrypted, off when they are not. |
+| **Last backup** | When the newest daily backup of the whole installation was made. Only there when you switch on TileMark's own daily backup; Home Assistant's backups hold TileMark anyway. |
+| **Backup encryption** | On when those backups are encrypted, off when they are not. Only there together with **Last backup**. |
 | **OneDrive**, **Google Drive** | Whether the cloud storage for backups is connected. Only there while you use it. |
 | **OneDrive last upload**, **Google Drive last upload** | When the last backup was uploaded. |
 | **Main server** | Whether the server this TileMark follows is connected. Only there while an account follows. |

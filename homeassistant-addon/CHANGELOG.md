@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.18.0
+
+See on your main server which TileMarks follow it, and what they are. Update the TileMarks that follow it too, so they can say what they are.
+
+### New
+- **The status of each follower where you make its key.** **👤 Your account → Copy of another TileMark** now shows **Connected**, **Not connected** or **Not used yet** for each sync key, just like **⚙ Settings → Connections**. A new key turns to **Connected** by itself when the other TileMark uses it.
+- **What each follower is:** for example *Home Assistant app 2.18.0* or *Docker 2.18.0*, next to its address. So you can tell two at the same office apart, and see which one needs an update. (A follower on 2.17 shows only its version.)
+
+### Better
+- **Stop following** asks clearly what should stay. If you had links of your own before, there are now two buttons: **Keep the copied links** and **Bring back my own links**.
+- **Last backup** and **Backup encryption** are only in Home Assistant while TileMark makes daily backups itself, or has some. In the Home Assistant app those are off by default, because Home Assistant's own backup holds TileMark, and the sensor then said *unknown*.
+
 ## 2.17.1
 
 Fixes for following another TileMark. Update the TileMark that follows; update the main server too if Home Assistant still shows an old **Follower** sensor. Nothing else needs to be done.

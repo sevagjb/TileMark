@@ -21,6 +21,10 @@ What is planned next, and what each release brought. Changes per version in deta
 
 ## Done
 
+### 2.18.0
+- [x] The main server shows which TileMarks follow it, whether they are connected, and what they are.
+- [x] A clear choice when you stop following, and no empty backup sensors in Home Assistant.
+
 ### 2.17.1
 - [x] Following again after stopping works, old entities leave Home Assistant, and the status of a copy is right when something fails.
 

@@ -3928,7 +3928,8 @@ def test_mqtt_recovers_from_an_error_while_announcing(fresh, broker, monkeypatch
     assert _wait(lambda: A.mqtt.failed) and A.mqtt.status["state"] == "error"
     monkeypatch.setattr(A.mqtt, "discovery", real)
     A.mqtt.step()
-    assert _wait(lambda: got.get(f"tilemark/{A.mqtt.node()}/availability") == "online") and A.mqtt.status["state"] == "connected"
+    assert _wait(lambda: got.get(f"tilemark/{A.mqtt.node()}/availability") == "online")
+    assert _wait(lambda: A.mqtt.status["state"] == "connected")  # set a moment after "online" is sent
     A.mqtt._disconnect()
     listener.loop_stop()
 
@@ -3996,5 +3997,49 @@ def test_mqtt_clears_entities_left_by_an_earlier_database(fresh, broker):
     A.mqtt.step()
     assert _wait(lambda: A.mqtt.connected() and got.get(left) == "")
     assert got[foreign] and _wait(lambda: got.get(f"homeassistant/sensor/{node}/links/config"))
+    A.mqtt._disconnect()
+    listener.loop_stop()
+
+
+# ------------------------------------------------------------------- 2.18.0
+def test_the_main_server_sees_its_followers(pair):
+    server, s, home, h, url = pair
+    key = _sync_key(s, "Office Docker")
+    row = lambda: s.get("/api/apikeys?scope=sync").get_json()["keys"][0]
+    assert (row()["last_used"], row()["connected"], row()["last_app"]) == (0, False, "")
+    _follow(home, h, url, key)
+    assert row()["connected"] and row()["last_app"] == f"Docker {home.APP_VERSION}"
+    with server.db() as c:
+        c.execute("UPDATE api_keys SET last_used=last_used-1000")
+    assert row()["last_used"] and not row()["connected"]
+
+
+def test_what_a_follower_says_it_is(fresh):
+    app = fresh._follower_app
+    assert app("TileMark/2.18.0 (Home Assistant app)") == "Home Assistant app 2.18.0"
+    assert app("TileMark/2.17.1") == "2.17.1"
+    assert [app(x) for x in (None, "", "curl/8", "TileMark/2.18.0 (<b>)", "TileMark/" + "1" * 99)] == [""] * 5
+
+
+def test_backup_sensors_only_with_backups(fresh, broker, monkeypatch):
+    """In the Home Assistant app TileMark's own backup is off: "Last backup" stayed unknown."""
+    A, admin = fresh, setup_admin(fresh)
+    admin.post("/api/settings", json={"daily_backup": False})
+    listener, got = _listen(broker)
+    admin.post("/api/mqtt", json={"enabled": True, "host": "127.0.0.1", "port": broker})
+    A.mqtt.step()
+    node = A.mqtt.node()
+    topic = f"homeassistant/sensor/{node}/last_backup/config"
+    assert _wait(lambda: got.get(f"homeassistant/sensor/{node}/links/config") and A.mqtt.status["state"] == "connected") and not got.get(topic)
+    assert admin.post("/api/backups").status_code == 200  # made by hand: there is one now
+    A.mqtt.step()
+    assert _wait(lambda: got.get(topic))
+    for b in A.list_backups():
+        os.remove(os.path.join(A.BACKUP_DIR, b))
+    A.mqtt.step()
+    assert _wait(lambda: got.get(topic) == "")
+    admin.post("/api/settings", json={"daily_backup": True})
+    A.mqtt.step()
+    assert _wait(lambda: got.get(topic))
     A.mqtt._disconnect()
     listener.loop_stop()

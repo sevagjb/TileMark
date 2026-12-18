@@ -1270,6 +1270,7 @@ class MqttBridge:
         # that were just cleared, leaving stale entities in Home Assistant
         self._io = threading.Lock()
         self.failed = False
+        self.announced = set()
 
     # -- configuration
     def node(self):
@@ -1476,6 +1477,7 @@ class MqttBridge:
         cl.will_set(f"{self.base(cfg['node'])}/availability", "offline", retain=True)
         cl.on_connect = self._on_connect
         cl.on_disconnect = self._on_disconnect
+        cl.on_message = self._on_message
         cl.reconnect_delay_set(5, 300)
         self.client = cl
         cl.connect_async(cfg["host"], cfg["port"], keepalive=60)
@@ -1510,7 +1512,18 @@ class MqttBridge:
         client.publish(f"{self.base()}/availability", "online", qos=1, retain=True)
         self.last_payload = None
         self.publish_state()
+        # What the broker still keeps for this ID but isn't in the list: entities from before a
+        # backup was restored, or from another version. Asked again at every announcement.
+        self.announced = set(now)
+        client.subscribe(f"{self.cfg['prefix']}/+/{self.node()}/+/config", qos=1)
         self.status = {**self.status, "state": "connected", "error": ""}
+
+    def _on_message(self, client, userdata, msg):
+        # only what was kept (retain): a message of this moment is an announcement that just happens.
+        # And only this ID, also when a broker sends more than was asked for.
+        own = msg.topic.endswith("/config") and msg.topic.split("/")[-3:-2] == [self.node()]
+        if client is self.client and own and msg.retain and msg.payload and msg.topic not in self.announced:
+            client.publish(msg.topic, "", qos=1, retain=True)
 
     def _on_disconnect(self, client, userdata, flags, reason, properties=None):
         if self.client is client and self.status.get("state") == "connected":
@@ -4996,6 +5009,7 @@ def cloud_restore(key):
 #   admin (or the setting for local addresses), and a redirect is never followed, so the
 #   key goes to no other address than the one that was typed in.
 FOLLOW_EVERY = 300
+FOLLOW_NOT_SAVED = "The links could not be saved here. The log of this TileMark says why."
 FOLLOW_LOST_AFTER = 3  # failures in a row before it counts as disconnected
 FOLLOW_MAX = 100 * MB
 FOLLOW_DIR = os.path.join(DATA_DIR, "before-copy")
@@ -5168,6 +5182,13 @@ def _follow_apply(uid, cid, data):
         have = {r["remote_id"]: r["id"] for r in c.execute("SELECT id, remote_id FROM groups WHERE user_id=? AND remote_id != 0", (uid,))}
         groups = [x for x in data["groups"] if isinstance(x, dict) and _num(x.get("id")) > 0 and _text_of(x.get("name"), 60).strip()]
         mains, gmap = {x["id"] for x in groups if not x.get("parent_id")}, {}
+        # Names may have changed places, or belong to a group of one's own from before: make room
+        # first. Every group gets a name nobody has, and the ones that aren't there (any more) go.
+        c.execute("UPDATE groups SET parent_id=NULL, name=? || id WHERE user_id=?", (secrets.token_hex(12), uid))
+        coming = {x["id"] for x in groups}
+        for r in c.execute("SELECT id, remote_id FROM groups WHERE user_id=?", (uid,)).fetchall():
+            if r["remote_id"] not in coming:
+                c.execute("DELETE FROM groups WHERE id=?", (r["id"],))
         for x in sorted(groups, key=lambda x: bool(x.get("parent_id"))):
             parent = gmap.get(x["parent_id"]) if x.get("parent_id") in mains else None
             vals = (parent, _text_of(x["name"], 60).strip(), x["color"] if _color(x.get("color")) else "" if parent else COLORS[0], _num(x.get("position")))
@@ -5214,10 +5235,6 @@ def _follow_apply(uid, cid, data):
                 else:
                     c.execute("UPDATE links SET thumb='', thumb_kind='', remote_thumb='', custom_thumb=0 WHERE id=?", (lid,))
                     gone.append(mine[rid]["thumb"])
-        keep = list(gmap.values())
-        for r in c.execute("SELECT id FROM groups WHERE user_id=?", (uid,)).fetchall():
-            if r["id"] not in keep:
-                c.execute("DELETE FROM groups WHERE id=?", (r["id"],))
     for name in gone:
         if name:
             _remove_thumb(name)
@@ -5295,6 +5312,11 @@ def follow_sync(uid, now=None, force=False):
             fails = f["fails"] + 1
             _follow_update(uid, f["cid"], fails=fails, problem=str(e), key_bad=e.key, next=int(now + FOLLOW_EVERY * min(fails, 6) - 5))
             return False
+        except Exception:  # a fault on this side: say so, instead of "Syncing…" for good
+            app.logger.exception("copy of another TileMark")
+            fails = f["fails"] + 1
+            _follow_update(uid, f["cid"], fails=fails, problem=FOLLOW_NOT_SAVED, next=int(now + FOLLOW_EVERY * min(fails, 6) - 5))
+            return False
         finally:
             _follow_busy.discard(uid)
             try:
@@ -5330,7 +5352,8 @@ def _forget_aside(uid):
 
 
 def _follow_ok(f):
-    return not f["key_bad"] and f["fails"] < FOLLOW_LOST_AFTER
+    """A failure or two is fine for a copy that worked before; not for one that never did."""
+    return not f["key_bad"] and f["fails"] < (FOLLOW_LOST_AFTER if f["last"] else 1)
 
 
 def _follow_status(uid):
@@ -5339,7 +5362,8 @@ def _follow_status(uid):
         return None
     state = "key" if f["key_bad"] else "error" if f["fails"] else "connected" if f["last"] else "starting"
     return {"url": f["url"], "name": f["name"], "last": f["last"], "state": state, "connected": _follow_ok(f), "problem": f["problem"],
-            "syncing": uid in _follow_busy, "own": f["own"] if os.path.isfile(_follow_aside(uid)) else 0}
+            "syncing": uid in _follow_busy or not f["next"],  # or about to start
+            "own": f["own"] if os.path.isfile(_follow_aside(uid)) else 0}
 
 
 @app.get("/api/follow")

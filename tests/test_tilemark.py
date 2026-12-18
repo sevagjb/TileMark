@@ -3931,3 +3931,70 @@ def test_mqtt_recovers_from_an_error_while_announcing(fresh, broker, monkeypatch
     assert _wait(lambda: got.get(f"tilemark/{A.mqtt.node()}/availability") == "online") and A.mqtt.status["state"] == "connected"
     A.mqtt._disconnect()
     listener.loop_stop()
+
+
+def test_follow_again_with_the_same_groups_still_there(pair):
+    """Stop following keeps the copied groups. Following again met their names, and never synced."""
+    server, s, home, h, url = pair
+    g = s.post("/api/groups", json={"name": "Home lab"}).get_json()["id"]
+    s.post("/api/groups", json={"name": "Network", "parent_id": g})
+    s.post("/api/links", json={"url": "https://one.example", "group_id": g})
+    key = _sync_key(s)
+    _follow(home, h, url, key)
+    assert h.post("/api/follow", json={"action": "stop", "keep": "copy"}).status_code == 200
+    assert _library(h) == _library(s)  # the links and groups stay
+    _follow(home, h, url, key)
+    assert h.get("/api/follow").get_json()["following"]["state"] == "connected"
+    assert _library(h) == _library(s)
+
+
+def test_sync_now_waits_for_the_result(pair):
+    server, s, home, h, url = pair
+    _follow(home, h, url, _sync_key(s))
+    assert not h.get("/api/follow").get_json()["following"]["syncing"]
+    assert h.post("/api/follow", json={"action": "sync"}).get_json()["following"]["syncing"]  # the page keeps looking
+    home.follow_step()
+    assert not h.get("/api/follow").get_json()["following"]["syncing"]
+
+
+def test_follow_groups_that_change_names(pair):
+    """Two groups swap names, and a subgroup moves out of a group that is deleted, in one round."""
+    server, s, home, h, url = pair
+    a, b, old = (s.post("/api/groups", json={"name": n}).get_json()["id"] for n in ("A", "B", "Old"))
+    sub = s.post("/api/groups", json={"name": "Sub", "parent_id": old}).get_json()["id"]
+    s.post("/api/links", json={"url": "https://one.example", "group_id": sub})
+    _follow(home, h, url, _sync_key(s))
+    with server.db() as c:
+        c.execute("UPDATE groups SET name='x' WHERE id=?", (a,))
+        c.execute("UPDATE groups SET name='A' WHERE id=?", (b,))
+        c.execute("UPDATE groups SET name='B' WHERE id=?", (a,))
+        c.execute("UPDATE groups SET parent_id=? WHERE id=?", (a, sub))
+        c.execute("DELETE FROM groups WHERE id=?", (old,))
+    assert home.follow_sync(1, force=True)
+    assert _library(h) == _library(s)
+
+
+def test_follow_says_so_when_saving_fails(pair, monkeypatch):
+    """Any other error used to leave it at "Syncing…" for good, and only the log knew why."""
+    server, s, home, h, url = pair
+    s.post("/api/links", json={"url": "https://one.example"})
+    monkeypatch.setattr(home, "_follow_apply", lambda *a: 1 / 0)
+    _follow(home, h, url, _sync_key(s))
+    f = h.get("/api/follow").get_json()["following"]
+    assert f["state"] == "error" and not f["connected"] and f["problem"].startswith("The links could not be saved here.")
+
+
+def test_mqtt_clears_entities_left_by_an_earlier_database(fresh, broker):
+    """A follower made after the backup that is restored: the old entity stayed, as unknown."""
+    A, admin = fresh, setup_admin(fresh)
+    node, other = A.mqtt.node(), "aaaaaa"
+    listener, got = _listen(broker, "homeassistant/#")
+    left, foreign = (f"homeassistant/binary_sensor/{n}/follower_6/config" for n in (node, other))
+    for topic in (left, foreign):
+        listener.publish(topic, json.dumps({"name": "Follower"}), qos=1, retain=True).wait_for_publish(5)
+    admin.post("/api/mqtt", json={"enabled": True, "host": "127.0.0.1", "port": broker})
+    A.mqtt.step()
+    assert _wait(lambda: A.mqtt.connected() and got.get(left) == "")
+    assert got[foreign] and _wait(lambda: got.get(f"homeassistant/sensor/{node}/links/config"))
+    A.mqtt._disconnect()
+    listener.loop_stop()

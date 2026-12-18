@@ -2063,7 +2063,7 @@ async function refreshKeys() {
 // ---------------------------------------------------------------- a view-only copy of another TileMark
 let syKeys = [], syLast = null, syTimer = null;
 const syHost = f => f.url.replace(/^https?:\/\//, "");
-const syText = f => f.state === "key" ? t("New key needed") : f.syncing || f.state === "starting" ? t("Syncing…") : f.connected ? t("Connected") : t("Not connected");
+const syText = f => f.state === "key" ? t("New key needed") : f.syncing || f.state === "starting" ? t("Syncing…") : f.state === "error" && f.connected ? t("Trying again") : f.connected ? t("Connected") : t("Not connected");
 const syDot = f => f.state === "key" || !f.connected ? "bad" : f.state === "connected" ? "ok" : "warn";
 const syLines = f => [el("small", {}, el("bdi", { textContent: f.url + (f.name ? " · " + f.name : "") })),
   ...(f.last ? [el("small", { textContent: t("Last synced {when}", { when: ago(f.last) }) })] : []),
@@ -2109,7 +2109,8 @@ $("syGo").onclick = async () => {
 $("syKeyGo").onclick = async () => { if (await syncDo({ action: "key", key: $("syNewKey").value.trim() }, t("Syncing…"))) $("syNewKey").value = ""; };
 $("syNow").onclick = () => syncDo({ action: "sync" }, t("Syncing…"));
 $("syStop").onclick = async () => {
-  if (!confirm(t("Stop following {host}? Changes there no longer arrive here.", { host: syHost(syLast) }))) return;
+  const ask = syLast.own > 0 ? "Stop following {host}? Changes there no longer arrive here." : "Stop following {host}? The links stay here and become your own. Changes there no longer arrive here.";
+  if (!confirm(t(ask, { host: syHost(syLast) }))) return;
   const own = syLast.own > 0 && confirm(t("Bring back your own links from before ({n})? They replace the copy. Choose Cancel to keep the copied links as your own.", { n: syLast.own }));
   syncDo({ action: "stop", keep: own ? "own" : "copy" }, t("No longer following."));
 };

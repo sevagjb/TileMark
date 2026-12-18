@@ -55,7 +55,9 @@ With the [Home Assistant sensors](home-assistant-sensors.md), the copy also has 
 
 **In the copy:** **Stop following**. Your own links from before were put aside when you started; choose whether they come back, or whether the copied links stay as your own.
 
-**On the server:** remove the sync key. The copy keeps what it has, and gets nothing new.
+**On the server:** press **Remove** next to the copy's name, in **⚙ Settings → Connections** or in **👤 Your account → Copy of another TileMark**. The copy keeps what it has, gets nothing new, and says **New key needed**.
+
+Either side can end it, and they don't need each other for that. Did you throw the copy away, or install it again? Then its key is still on the server: remove it there, and make a new one for the new copy.
 
 ## Is it safe?
 

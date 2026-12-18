@@ -3899,3 +3899,35 @@ def test_follower_sensors(pair, broker):
     assert _wait(lambda: got.get(topic) == "" and state() is None)
     server.mqtt._disconnect()
     listener.loop_stop()
+
+
+def test_upgrade_from_the_first_test_image_of_2_17(tmp_path):
+    """Its api_keys had `scope` but not `last_ip` yet: sync keys and every sensor failed on that."""
+    A = load_app(tmp_path)
+    key = _sync_key(setup_admin(A))
+    con = sqlite3.connect(A.DB_PATH)
+    con.execute("ALTER TABLE api_keys DROP COLUMN last_ip")
+    con.commit()
+    con.close()
+    B = load_app(tmp_path)
+    c = sign_in(B, "admin", "adminpass1")
+    assert [k["name"] for k in c.get("/api/apikeys?scope=sync").get_json()["keys"]] == ["Home Assistant"]
+    assert B.app.test_client().get("/api/sync", headers={"Authorization": "Bearer " + key}).status_code == 200
+    assert any("follower_" in topic for topic in B.mqtt.discovery("homeassistant"))
+
+
+def test_mqtt_recovers_from_an_error_while_announcing(fresh, broker, monkeypatch):
+    """An error there used to end the connection's thread: every entity stayed unavailable."""
+    A, admin = fresh, setup_admin(fresh)
+    listener, got = _listen(broker)
+    real = A.mqtt.discovery
+    monkeypatch.setattr(A.mqtt, "discovery", lambda *a, **k: 1 / 0)
+    admin.post("/api/mqtt", json={"enabled": True, "host": "127.0.0.1", "port": broker})
+    A.mqtt.cfg = None
+    A.mqtt.step()
+    assert _wait(lambda: A.mqtt.failed) and A.mqtt.status["state"] == "error"
+    monkeypatch.setattr(A.mqtt, "discovery", real)
+    A.mqtt.step()
+    assert _wait(lambda: got.get(f"tilemark/{A.mqtt.node()}/availability") == "online") and A.mqtt.status["state"] == "connected"
+    A.mqtt._disconnect()
+    listener.loop_stop()

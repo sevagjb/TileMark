@@ -226,8 +226,10 @@ def init_db():
             last_used INTEGER NOT NULL DEFAULT 0)""")
         c.execute("CREATE INDEX IF NOT EXISTS api_keys_user ON api_keys(user_id)")
         # 2.17: a key is for adding links (''), or for reading the library ('sync'); never both
-        if "scope" not in [x["name"] for x in c.execute("PRAGMA table_info(api_keys)")]:
+        kcols = [x["name"] for x in c.execute("PRAGMA table_info(api_keys)")]
+        if "scope" not in kcols:
             c.execute("ALTER TABLE api_keys ADD COLUMN scope TEXT NOT NULL DEFAULT ''")
+        if "last_ip" not in kcols:  # checked by itself: a test version of 2.17 had only the first
             c.execute("ALTER TABLE api_keys ADD COLUMN last_ip TEXT NOT NULL DEFAULT ''")  # where a follower asks from
         # The one key of 2.10 and earlier (also in an older backup that was just restored)
         # becomes the account's first key, so Shortcuts and the extension keep working.
@@ -1267,6 +1269,7 @@ class MqttBridge:
         # run at the same time: otherwise a late "online" or state could land on topics
         # that were just cleared, leaving stale entities in Home Assistant
         self._io = threading.Lock()
+        self.failed = False
 
     # -- configuration
     def node(self):
@@ -1443,6 +1446,10 @@ class MqttBridge:
     def step(self):
         """One round: (re)connect when the settings changed, otherwise publish changed counts."""
         cfg = self.config()
+        if self.failed:
+            self.failed = False
+            self._disconnect()
+            self.cfg = None
         if cfg != self.cfg:
             old = self.cfg or {}
             # entities go away when MQTT is turned off or the device gets a new ID
@@ -1481,7 +1488,12 @@ class MqttBridge:
         with self._io:
             if client is not self.client:  # replaced while connecting: say nothing on the old topics
                 return
-            self._announce(client)
+            try:
+                self._announce(client)
+            except Exception as e:  # would end the connection's own thread without a word, and every entity with it
+                app.logger.exception("MQTT")
+                self.status = {**self.status, "state": "error", "error": str(e)[:200]}
+                self.failed = True  # the next round connects again
 
     def reannounce(self):
         """After a cloud was connected or disconnected: its entities appear or go."""

@@ -134,7 +134,7 @@ Two panels open from the top right and slide in from the side: **👤 Your accou
 | **People** *(admin)* | Everyone with an account, their number of links, admin rights, remove an account. |
 | **Installation** *(admin)* | The weekly link check, TileMark's own daily backup, showing the list of accounts to everyone when sharing, fetching local addresses. |
 | **Restore the whole installation** *(admin)* | TileMark's own daily backups: encrypt them, download, restore, make one now. |
-| **Connections** *(admin)* | Your OneDrive or Google Drive for TileMark's backups, and the state of the connection to Home Assistant. |
+| **Connections** *(admin)* | Your OneDrive or Google Drive for TileMark's backups, the state of the connection to Home Assistant, and the TileMarks that follow this one, each with **Remove** to end it. |
 | **Home Assistant sensors** *(admin)* | The MQTT device; see **Sensors and notifications** below. |
 | **Reset TileMark** *(admin)* | Deletes every account, link and setting, so TileMark starts again as if just installed. A copy is kept unless you choose otherwise. |
 
@@ -214,7 +214,7 @@ Do you keep your links in a TileMark on your own server? Then this one can show 
 1. On your server: **👤 Your account → Copy of another TileMark → Create sync key**, and copy the key.
 2. Here: **👤 Your account → Copy of another TileMark**, enter the address of your server and the key, and press **Follow**.
 
-Links you already have here are put aside, and can come back when you stop. Everything about it: [A copy of another TileMark](https://sevagjb.github.io/TileMark/follow.html).
+Links you already have here are put aside, and can come back when you stop. Either side can end it: **Stop following** here, or **Remove** next to this copy's name on your server. Everything about it: [A copy of another TileMark](https://sevagjb.github.io/TileMark/follow.html).
 
 ## Moving from Docker
 

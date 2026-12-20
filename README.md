@@ -173,7 +173,7 @@ TileMark is a single Flask file (`app.py`) with a few static pages in `pages/`, 
 ```bash
 pip install -r requirements.txt
 DATA_DIR=./data python app.py                     # http://localhost:8080
-pip install pytest pyyaml "amqtt==0.12.*" && pytest -q
+pip install -r requirements-dev.txt && pytest -q
 ```
 
 Translations are in `pages/lang/`, one file per language; see [Translating TileMark](docs/translating.md).

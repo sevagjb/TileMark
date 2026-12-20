@@ -1,0 +1,7 @@
+# What the tests and the website build need, on top of requirements.txt.
+-r requirements.txt
+pytest
+pyyaml
+amqtt==0.12.*
+markdown==3.*
+pymdown-extensions==10.*

@@ -1,6 +1,6 @@
 """Build the TileMark website from the guide in docs/.
 
-    pip install markdown
+    pip install "markdown==3.*" "pymdown-extensions==10.*"
     python scripts/build_site.py          # writes _site/
 
 The Markdown pages in docs/ are the source; they also read well on GitHub itself.
@@ -27,7 +27,7 @@ PAGES = [
     ("import-export.md", "Import and export"),
     ("save-from-anywhere.md", "Save from anywhere"),
     ("browser-extension.md", "Browser extension"),
-    ("follow.md", "A copy of another TileMark"),
+    ("follow.md", "Sync with another TileMark"),
     ("broken-links.md", "Broken links"),
     ("accounts-and-security.md", "Accounts and security"),
     ("backups.md", "Backups"),
@@ -71,8 +71,9 @@ def fix_links(body):
 
 
 def render(text):
-    md = markdown.Markdown(extensions=["tables", "fenced_code", "toc", "sane_lists", "attr_list"],
-                           extension_configs={"toc": {"slugify": lambda t, sep: slug(t), "toc_depth": "2-3"}})
+    md = markdown.Markdown(extensions=["tables", "pymdownx.highlight", "pymdownx.superfences", "toc", "sane_lists", "attr_list"],
+                           extension_configs={"toc": {"slugify": lambda t, sep: slug(t), "toc_depth": "2-3"},
+                                              "pymdownx.highlight": {"use_pygments": False}})
     body = md.convert(text)
     body = fix_links(body)
     body = re.sub(r"<table>", '<div class="tw"><table>', body).replace("</table>", "</table></div>")

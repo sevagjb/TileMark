@@ -1481,6 +1481,22 @@ def test_website_builds_without_broken_links(tmp_path):
     import subprocess
     r = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "build_site.py")], capture_output=True, text=True)
     assert r.returncode == 0, r.stdout + r.stderr
+    for name in os.listdir(os.path.join(ROOT, "_site")):  # a code block inside a list must not come out as plain text
+        if name.endswith(".html"):
+            assert "```" not in open(os.path.join(ROOT, "_site", name), encoding="utf-8").read(), name
+
+
+def test_website_menu_matches_the_pages():
+    """Each title in the website's menu is part of its page's own heading, so renaming a page
+    can't leave the old name in the menu."""
+    pytest.importorskip("markdown")
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("build_site", os.path.join(ROOT, "scripts", "build_site.py"))
+    site = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(site)
+    for name, title in site.PAGES:
+        heading = next(l[2:].strip() for l in open(os.path.join(ROOT, "docs", name), encoding="utf-8") if l.startswith("# "))
+        assert title in heading, (name, title, heading)
 
 
 def test_addon_pictures_are_pinned_and_exist():

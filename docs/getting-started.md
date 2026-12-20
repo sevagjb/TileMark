@@ -13,17 +13,17 @@ TileMark needs no database server, no account anywhere and no internet service o
 
 1. Create a new stack in Dockge (or an empty folder with a file called `compose.yaml`) and paste this:
 
-   ```yaml
-   services:
-     tilemark:
-       image: ghcr.io/sevagjb/tilemark:latest
-       container_name: tilemark
-       restart: unless-stopped
-       ports:
-         - "8080:8080"
-       volumes:
-         - ./data:/data
-   ```
+    ```yaml
+    services:
+      tilemark:
+        image: ghcr.io/sevagjb/tilemark:latest
+        container_name: tilemark
+        restart: unless-stopped
+        ports:
+          - "8080:8080"
+        volumes:
+          - ./data:/data
+    ```
 
 2. Start it: **Deploy** in Dockge, or `docker compose up -d` in that folder.
 3. Open `http://<your-server>:8080` in your browser.
@@ -60,9 +60,9 @@ Next: [Links and groups](links-and-groups.md) explains everything you can do wit
 - **Dockge:** press **Update** on the stack.
 - **Plain Docker:** in the folder with `compose.yaml`, run:
 
-  ```bash
-  docker compose pull && docker compose up -d
-  ```
+    ```bash
+    docker compose pull && docker compose up -d
+    ```
 
 Your data stays as it is. What changed in each version is in the [changelog](../CHANGELOG.md).
 

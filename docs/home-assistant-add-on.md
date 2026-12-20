@@ -61,7 +61,7 @@ No setup is needed: the app uses Home Assistant's own broker. Details, and an ex
 1. In your Docker TileMark, each person downloads a backup: **👤 Your account → Backup and restore → Download backup**.
 2. In Home Assistant, each person opens TileMark from the sidebar once (this creates their account) and restores their file in the same section.
 
-**Want to keep using both?** Let the app follow your server instead: [A copy of another TileMark](follow.md).
+**Want to keep using both?** Let the app follow your server instead, or show your links with the TileMark integration for Home Assistant: [Sync with another TileMark](follow.md).
 
 If you keep both running, give one of them a new device ID so Home Assistant shows them as two devices; see [Several TileMarks](home-assistant-sensors.md#several-tilemarks-in-one-home-assistant).
 

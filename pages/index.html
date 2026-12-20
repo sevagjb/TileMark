@@ -776,7 +776,7 @@ body .list.thumb-xs .actions { top: 50%; transform: translateY(-50%); inset-inli
     <div class="row" style="justify-content:flex-start;margin-top:8px">
     <button class="btn" type="button" id="keyNew">Create API key</button></div>
   </div></details>
-  <details class="sec" data-k="sync"><summary><span class="st">Copy of another TileMark</span><span class="sum" id="sum-sync"></span></summary><div class="secb">
+  <details class="sec" data-k="sync"><summary><span class="st">Sync with another TileMark</span><span class="sum" id="sum-sync"></span></summary><div class="secb">
     <div id="syFollow" hidden>
       <div id="syState"></div>
       <div id="syKeyBox" hidden><label for="syNewKey">Sync key</label><input id="syNewKey" type="password" autocomplete="off" spellcheck="false">
@@ -785,14 +785,15 @@ body .list.thumb-xs .actions { top: 50%; transform: translateY(-50%); inset-inli
       <div class="row" style="justify-content:flex-start;margin-top:8px;flex-wrap:wrap"><button class="btn" type="button" id="syNow">Sync now</button><button class="btn danger" type="button" id="syStop">Stop following</button></div>
     </div>
     <div id="syOff">
-      <h4 class="sub">Show the links of another TileMark here</h4>
+      <h4 class="sub">Sync from another TileMark</h4>
       <p class="hint">For example in Home Assistant, to have the links of your own server there too. This account becomes a view-only copy: it follows every change by itself, and nothing can be changed here. Your current links here are put aside, and come back if you stop and choose so.</p>
       <label for="syUrl">Address of the other TileMark</label><input id="syUrl" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://links.example.com">
       <label for="syKey">Sync key, made in your account there</label><input id="syKey" type="password" autocomplete="off" spellcheck="false">
       <p class="hint" id="syHttp" hidden>This address is not encrypted: others on the network could read the key and your links. Use an https address if you have one.</p>
       <div class="row" style="justify-content:flex-start;margin-top:8px"><button class="btn primary" type="button" id="syGo">Follow</button></div>
-      <h4 class="sub">Let another TileMark follow this one</h4>
-      <p class="hint">Make a sync key and enter it in your account on the other TileMark. With it, that TileMark can read all links, notes and pictures of this account, and change nothing. Remove the key to stop it.</p>
+      <h4 class="sub">Let others sync from this one</h4>
+      <p class="hint">Make a sync key and enter it where the links should appear: in your account on another TileMark, or in the TileMark integration for Home Assistant. With the key, they can read all links, notes and pictures of this account, and change nothing. Remove the key to stop it.</p>
+      <p class="hint"><a href="https://github.com/sevagjb/ha-tilemark" target="_blank" rel="noopener">About the TileMark integration for Home Assistant</a></p>
       <div id="syKeys"></div>
       <div id="syShow" hidden><p class="hint" id="syFor"></p><input class="keybox" id="syVal" type="text" readonly><p class="hint">Copy it now; it is shown only this once.</p></div>
       <div class="row" style="justify-content:flex-start;margin-top:8px"><button class="btn" type="button" id="syMake">Create sync key</button></div>
@@ -2078,7 +2079,7 @@ function showFollowNote() {  // in the top bar, where links are added otherwise
   const f = S.following; document.body.classList.toggle("viewonly", !!f); $("roNote").hidden = !f;
   if (!f) return;
   if (selecting) { selecting = false; selected.clear(); }
-  $("roText").textContent = f.state === "key" || !f.connected ? t("View only · {host} is not connected", { host: syHost(f) }) : t("View only · copy of {host}", { host: syHost(f) });
+  $("roText").textContent = f.state === "key" || !f.connected ? t("View only · {host} is not connected", { host: syHost(f) }) : t("View only · synced from {host}", { host: syHost(f) });
   $("roText").title = f.last ? t("Last synced {when}", { when: ago(f.last) }) : ""; $("roOpen").textContent = t("Open"); $("roOpen").href = f.url;
 }
 async function removeFollower(k) {  // ends it from the side that is followed
@@ -2695,7 +2696,7 @@ function showClouds() {
     ...(clMqtt.enabled && st.broker ? [el("small", {}, "MQTT: ", el("bdi", { textContent: st.broker }))] : []))));
   if (syLast) rows.push(el("div", { className: "sess wrap" }, el("div", {}, el("span", { className: "dot " + syDot(syLast) }), el("b", { textContent: t("Main server") }),
     el("span", { className: "pill", textContent: syText(syLast) }), ...syLines(syLast))));
-  for (const k of syKeys) rows.push(el("div", { className: "sess wrap" }, el("div", {}, ...keyInfo(k, "TileMark · " + k.name), el("small", { textContent: t("follows this TileMark") })),
+  for (const k of syKeys) rows.push(el("div", { className: "sess wrap" }, el("div", {}, ...keyInfo(k, "TileMark · " + k.name), el("small", { textContent: t("syncs from this TileMark") })),
     el("div", { className: "acts" }, clButton(t("Remove"), () => removeFollower(k), "btn danger"))));
   // drawn again only when something changed: a press on a button is never lost to the refresh
   const key = JSON.stringify([clState, clMqtt && [clMqtt.enabled, clMqtt.status], syLast, syKeys]);

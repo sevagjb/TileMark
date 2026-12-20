@@ -1,6 +1,8 @@
-# A copy of another TileMark
+# Sync with another TileMark
 
 Do you have TileMark on your own server **and** in Home Assistant? Then let the one in Home Assistant **follow** your server. It shows the same links, groups, notes and pictures, and takes over every change by itself.
+
+Don't need the whole app in Home Assistant? The [TileMark integration for Home Assistant](#the-tilemark-integration-for-home-assistant) shows the links of your server in a sidebar page, with the same sync key.
 
 It goes **one way**: you change things on your server, and the copy is **view only**. So there are never two different versions to choose from. The copy also works while the server is off: it shows how things were at the last sync.
 
@@ -12,13 +14,13 @@ Both need TileMark **2.17 or newer**. It works between any two TileMarks; here, 
 
 **On your server**
 
-1. Open **👤 Your account → Copy of another TileMark**.
-2. Under **Let another TileMark follow this one**, press **Create sync key** and give it a name, such as *Home Assistant*.
+1. Open **👤 Your account → Sync with another TileMark**.
+2. Under **Let others sync from this one**, press **Create sync key** and give it a name, such as *Home Assistant*.
 3. Copy the key. It is shown only once.
 
 **In Home Assistant**
 
-1. Open TileMark from the sidebar, then **👤 Your account → Copy of another TileMark**.
+1. Open TileMark from the sidebar, then **👤 Your account → Sync with another TileMark**.
 2. Enter the **address** of your server and the **sync key**, and press **Follow**.
 3. TileMark shows whose links it found and how many. Confirm, and the links appear; the pictures follow within a minute or so.
 
@@ -31,6 +33,15 @@ Use the **https** address of your server if you have one, for example the one of
 - A **local address** can be used by an admin, or by everyone when an admin turns on **Fetch titles and pictures for local network addresses** in **⚙ Settings → Installation**.
 - `localhost` never works. If both run on the same machine, use its address on the network.
 - If the address shows **another sign-in page first** (such as Cloudflare Access), TileMark can't get past it. Use the local address instead.
+
+## The TileMark integration for Home Assistant
+
+The [TileMark integration](https://github.com/sevagjb/ha-tilemark) is a separate project for Home Assistant, installed through HACS. It adds a sidebar page that shows the links, groups, notes and pictures of one account on your server, in TileMark's own look, plus sensors such as **Last sync** and **Server reachable**. It doesn't run a TileMark of its own; you add and change links on your server.
+
+1. On your server, under **Let others sync from this one**, press **Create sync key** and give it a name, such as *Home Assistant integration*.
+2. In Home Assistant, add the **TileMark** integration and enter the address of your server and the key.
+
+Everything else, such as installing it, is in [its own guide](https://github.com/sevagjb/ha-tilemark#readme). On the server, it is listed with your other sync keys, under [Who syncs from this server?](#who-syncs-from-this-server)
 
 ## How it works
 
@@ -52,13 +63,13 @@ The bar at the top says **View only · … is not connected**, and the card says
 
 With the [Home Assistant sensors](home-assistant-sensors.md), the copy also has **Main server** (connected or not), **Follows** (its address) and **Last sync**. The main server has a **Follower** sensor for each sync key, so you see there whether the copy still follows.
 
-## Who follows this server?
+## Who syncs from this server?
 
-On the server, **👤 Your account → Copy of another TileMark** lists your sync keys, and so does **⚙ Settings → Connections**:
+On the server, **👤 Your account → Sync with another TileMark** lists your sync keys, and so does **⚙ Settings → Connections**:
 
 | Status | Meaning |
 | --- | --- |
-| **Not used yet** | No TileMark has used this key. It changes by itself when one does. |
+| **Not used yet** | Nothing has used this key. It changes by itself when one does. |
 | **Connected** | It asked for changes in the last 15 minutes or so. |
 | **Not connected** | It hasn't: it is off, can't reach the server, or stopped following. |
 
@@ -68,7 +79,7 @@ Below it you see what it is, its version, and the address it asks from, such as 
 
 **In the copy:** **Stop following**. The copied links stay, and become your own: you can change them again, and the server is not touched. If you had links of your own before, they were put aside, and TileMark asks: **Keep the copied links**, or **Bring back my own links**? What you don't choose is deleted in the copy. You can follow again at any time.
 
-**On the server:** press **Remove** next to the copy's name, in **⚙ Settings → Connections** or in **👤 Your account → Copy of another TileMark**. The copy keeps what it has, gets nothing new, and says **New key needed**.
+**On the server:** press **Remove** next to the copy's name, in **⚙ Settings → Connections** or in **👤 Your account → Sync with another TileMark**. The copy keeps what it has, gets nothing new, and says **New key needed**.
 
 Either side can end it, and they don't need each other for that. Did you throw the copy away, or install it again? Then its key is still on the server: remove it there, and make a new one for the new copy.
 

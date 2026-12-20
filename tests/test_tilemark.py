@@ -4043,3 +4043,13 @@ def test_backup_sensors_only_with_backups(fresh, broker, monkeypatch):
     assert _wait(lambda: got.get(topic))
     A.mqtt._disconnect()
     listener.loop_stop()
+
+
+# ------------------------------------------------------------------- 2.18.1
+def test_sync_card_names_the_home_assistant_integration(fresh):
+    """The card is called "Sync with another TileMark", and where sync keys are made it
+    points to the TileMark integration for Home Assistant, which uses them too."""
+    page = setup_admin(fresh).get("/").get_data(as_text=True)
+    assert '<span class="st">Sync with another TileMark</span>' in page
+    assert "Copy of another TileMark" not in page and "View only · copy of" not in page
+    assert '<a href="https://github.com/sevagjb/ha-tilemark" target="_blank" rel="noopener">' in page

@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.18.1
+
+Clearer names for syncing, and the TileMark integration for Home Assistant. Nothing needs to be done after updating.
+
+### Better
+- **Sync with another TileMark** is the new name of the card that was called **Copy of another TileMark**, in **👤 Your account**. In it, **Sync from another TileMark** makes this account a view-only copy, and **Let others sync from this one** makes sync keys.
+- **The TileMark integration for Home Assistant** is mentioned where you make a sync key, with a link. It shows the links of your server in a Home Assistant sidebar page, without the whole app. The README and the guide explain it too.
+- The top bar of a copy says **View only · synced from …**, and **⚙ Settings → Connections** says a follower **syncs from this TileMark**.
+
 ## 2.18.0
 
 See on your main server which TileMarks follow it, and what they are. Update the TileMarks that follow it too, so they can say what they are.

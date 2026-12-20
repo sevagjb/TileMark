@@ -31,7 +31,7 @@
 - **Everywhere you are.** One page in any browser, on any device. Save from a browser button, your phone's Share menu, or a script.
 - **Yours, and private.** Runs on your own server with one container and one data folder. No cloud service needed, no tracking. Each person in your home gets their own private links, shares a group only when they choose to, and backups are encrypted with your login password.
 - **Tidy by itself.** Duplicates are recognised, tracking junk is stripped from addresses, and a weekly check finds links that stopped working.
-- **At home in Home Assistant.** Install it as an app with its own sidebar page, and get sensors and notifications through MQTT.
+- **At home in Home Assistant.** Install it as an app with its own sidebar page, and get sensors and notifications through MQTT. Or keep TileMark on your server and show its links in Home Assistant with the [TileMark integration](https://github.com/sevagjb/ha-tilemark).
 
 ## Features
 
@@ -58,7 +58,7 @@
 - Browser button, Android Share menu, iPhone Shortcut, and API keys (one per device or app)
 - Browser extension for [Microsoft Edge](https://microsoftedge.microsoft.com/addons/detail/tilemark/eaffnfpceclklbengpeihgembfgjbghi), [Chrome](https://chromewebstore.google.com/detail/tilemark/jogjpcplbcpfmncikicpbppmnjfhokgb) and [Firefox](https://addons.mozilla.org/firefox/addon/tilemark/): toolbar button, right-click menu and keyboard shortcut. Brave and Vivaldi install it from the Chrome Web Store; see the [guide](docs/browser-extension.md#install)
 - Recently added and recently opened lists
-- TileMark on your server and in Home Assistant? Let one [follow the other](docs/follow.md): a view-only copy that stays up to date
+- [Sync with another TileMark](docs/follow.md): a view-only copy that stays up to date, in another TileMark or in Home Assistant through the [TileMark integration](https://github.com/sevagjb/ha-tilemark)
 
 </td>
 </tr>
@@ -118,6 +118,10 @@ Full walkthrough: [Getting started](docs/getting-started.md).
 
 Add the repository, install **TileMark**, turn on **Show in sidebar** and start it. You're signed in with your Home Assistant account. More: [Home Assistant app](docs/home-assistant-add-on.md).
 
+### Home Assistant integration
+
+Already run TileMark on a server, and only want to see your links in Home Assistant? Install the **[TileMark integration for Home Assistant](https://github.com/sevagjb/ha-tilemark)** through HACS and connect it to your server with a sync key: a sidebar page in TileMark's own look, plus sensors. How: [Sync with another TileMark](docs/follow.md#the-tilemark-integration-for-home-assistant).
+
 ## A closer look
 
 <table>
@@ -141,6 +145,7 @@ Add the repository, install **TileMark**, turn on **Show in sidebar** and start 
 | --- | --- |
 | [Getting started](docs/getting-started.md) | Install, first account, first links, updating, HTTPS |
 | [Home Assistant app](docs/home-assistant-add-on.md) | Sidebar, accounts, own address, backups |
+| [Sync with another TileMark](docs/follow.md) | A view-only copy in another TileMark, or your links in Home Assistant through the [TileMark integration](https://github.com/sevagjb/ha-tilemark) |
 | [Links and groups](docs/links-and-groups.md) | Everything on the main page, subgroups, and sharing a group |
 | [Import and export](docs/import-export.md) | Bookmarks in, files out, duplicates |
 | [Save from anywhere](docs/save-from-anywhere.md) | Browser button, phone, API keys |

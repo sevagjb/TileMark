@@ -127,7 +127,7 @@ Two panels open from the top right and slide in from the side: **👤 Your accou
 | **Start screen** | Start with no group open (the clean screen with the logo), or reopen the last group. |
 | **Signed-in devices** | See and sign out the browsers signed in on TileMark's own address. |
 | **Save from anywhere** | The browser button, the phone app and your API keys. |
-| **Copy of another TileMark** | Let this account follow your own server, or let another TileMark follow this one. |
+| **Sync with another TileMark** | Let this account follow your own server, or let others sync from this one: another TileMark, or the TileMark integration for Home Assistant. |
 | **Link check** | Check now, and refresh all titles and pictures. |
 | **Backup and restore** | Download a backup of your own links, or restore one. |
 | **Delete all my links** | Empties your own library. |
@@ -211,10 +211,10 @@ Leave the port empty if you only use the sidebar; TileMark can then only be reac
 
 Do you keep your links in a TileMark on your own server? Then this one can show them too, as a **view-only copy** that takes over every change within 5 minutes.
 
-1. On your server: **👤 Your account → Copy of another TileMark → Create sync key**, and copy the key.
-2. Here: **👤 Your account → Copy of another TileMark**, enter the address of your server and the key, and press **Follow**.
+1. On your server: **👤 Your account → Sync with another TileMark → Create sync key**, and copy the key.
+2. Here: **👤 Your account → Sync with another TileMark**, enter the address of your server and the key, and press **Follow**.
 
-Links you already have here are put aside, and can come back when you stop. Either side can end it: **Stop following** here, or **Remove** next to this copy's name on your server. Everything about it: [A copy of another TileMark](https://sevagjb.github.io/TileMark/follow.html).
+Links you already have here are put aside, and can come back when you stop. Either side can end it: **Stop following** here, or **Remove** next to this copy's name on your server. Everything about it: [Sync with another TileMark](https://sevagjb.github.io/TileMark/follow.html).
 
 ## Moving from Docker
 

@@ -12,7 +12,7 @@ Everything TileMark can do, explained step by step. New here? Start with **Getti
 | [Browser extension](browser-extension.md) | The TileMark extension for Edge, Chrome and Firefox: toolbar button, right-click menu, setup and troubleshooting. Its [privacy policy](extension-privacy.md). |
 | [Broken links](broken-links.md) | The weekly check and what to do with broken links. |
 | [Accounts and security](accounts-and-security.md) | People, what an admin can do, two-factor sign-in, passkeys, devices, forgotten passwords, resetting, uploads, local addresses, the container user. |
-| [A copy of another TileMark](follow.md) | Let TileMark in Home Assistant follow the one on your server: view only, always up to date. |
+| [Sync with another TileMark](follow.md) | Let TileMark in Home Assistant follow the one on your server, or show your links there with the TileMark integration: view only, always up to date. |
 | [Backups](backups.md) | Your own backups, daily backups of the installation, cloud backup to OneDrive or Google Drive, restoring. The cloud backup's [privacy policy](cloud-privacy.md). |
 | [Home Assistant sensors](home-assistant-sensors.md) | Sensors and notifications in Home Assistant through MQTT. |
 | [Settings](settings.md) | Every option in Settings, card by card. |

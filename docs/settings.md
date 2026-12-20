@@ -9,7 +9,7 @@ In both, each section is a card: click its title to open it. Only one card is op
 
 ![Your account, sliding in from the right over the start screen](images/settings.webp)
 
-**On this page:** 👤 [Username and password](#username-and-password) · [Layout](#layout) · [Appearance](#appearance) · [Cards and tile size](#cards-and-tile-size) · [Start screen](#start-screen) · [Two-factor sign-in](#two-factor-sign-in) · [Passkeys](#passkeys) · [Signed-in devices](#signed-in-devices) · [Save from anywhere](#save-from-anywhere) · [Copy of another TileMark](#copy-of-another-tilemark) · [Link check](#link-check) · [Backup and restore](#backup-and-restore) · [Delete all my links](#delete-all-my-links) — ⚙ [People](#people) · [Installation](#installation) · [Restore the whole installation](#restore-the-whole-installation) · [Connections](#connections) · [Home Assistant sensors](#home-assistant-sensors) · [Reset TileMark](#reset-tilemark)
+**On this page:** 👤 [Username and password](#username-and-password) · [Layout](#layout) · [Appearance](#appearance) · [Cards and tile size](#cards-and-tile-size) · [Start screen](#start-screen) · [Two-factor sign-in](#two-factor-sign-in) · [Passkeys](#passkeys) · [Signed-in devices](#signed-in-devices) · [Save from anywhere](#save-from-anywhere) · [Sync with another TileMark](#sync-with-another-tilemark) · [Link check](#link-check) · [Backup and restore](#backup-and-restore) · [Delete all my links](#delete-all-my-links) — ⚙ [People](#people) · [Installation](#installation) · [Restore the whole installation](#restore-the-whole-installation) · [Connections](#connections) · [Home Assistant sensors](#home-assistant-sensors) · [Reset TileMark](#reset-tilemark)
 
 ---
 
@@ -118,7 +118,7 @@ Lists every browser signed in to your account: browser and system, address, when
 
 Details and examples: [Save from anywhere](save-from-anywhere.md).
 
-## Copy of another TileMark
+## Sync with another TileMark
 
 | Part | What it does |
 | --- | --- |
@@ -127,7 +127,7 @@ Details and examples: [Save from anywhere](save-from-anywhere.md).
 | **Sync now** | Asks for changes straight away instead of within 5 minutes. |
 | **Stop following** | Ends it. You choose whether your own links from before come back. |
 
-While an account follows, the cards for adding, checking and deleting links are hidden. Step by step: [A copy of another TileMark](follow.md).
+While an account follows, the cards for adding, checking and deleting links are hidden. Step by step: [Sync with another TileMark](follow.md).
 
 ## Link check
 

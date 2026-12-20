@@ -21,6 +21,9 @@ What is planned next, and what each release brought. Changes per version in deta
 
 ## Done
 
+### 2.18.1
+- [x] Clearer names: **Sync with another TileMark**, and the TileMark integration for Home Assistant in the app, the README and the guide.
+
 ### 2.18.0
 - [x] The main server shows which TileMarks follow it, whether they are connected, and what they are.
 - [x] A clear choice when you stop following, and no empty backup sensors in Home Assistant.

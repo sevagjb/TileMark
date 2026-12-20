@@ -104,14 +104,14 @@ Use it after signing in on someone else's computer, or if you think someone know
 - **Another admin** can set a new one: **People → New password**.
 - **The only admin?** On the server, run:
 
-  ```bash
-  docker exec tilemark python app.py reset-login          # the first admin
-  docker exec tilemark python app.py reset-login lena     # a specific account
-  ```
+    ```bash
+    docker exec tilemark python app.py reset-login          # the first admin
+    docker exec tilemark python app.py reset-login lena     # a specific account
+    ```
 
-  It prints a new random password, turns off that account's two-factor sign-in and signs out its devices. Sign in with it and choose a new password in **Your account**.
+    It prints a new random password, turns off that account's two-factor sign-in and signs out its devices. Sign in with it and choose a new password in **Your account**.
 
-  With [encrypted backups](backups.md#encrypting-the-daily-backups-admin), a reset password doesn't open them straight away: access comes back when another admin signs in, or with the recovery key.
+    With [encrypted backups](backups.md#encrypting-the-daily-backups-admin), a reset password doesn't open them straight away: access comes back when another admin signs in, or with the recovery key.
 
 ## Resetting TileMark (admin)
 

@@ -171,6 +171,8 @@ If Home Assistant has an MQTT broker (for example the **Mosquitto broker** app w
 
 ![Home Assistant sensors in Settings](https://raw.githubusercontent.com/sevagjb/tilemark/v2.18.1/docs/images/settings-mqtt.webp)
 
+Do you keep TileMark on your own server? The **TileMark integration for Home Assistant** can get the same sensors of that server [through sync](https://sevagjb.github.io/TileMark/follow.html#with-the-sensors-of-the-server-admin), without MQTT.
+
 An admin can check the connection, change the device name, use another broker or turn it off in **⚙ Settings → Home Assistant sensors**.
 
 **A phone notification when links break** (replace the entity with your TileMark's **Link check** entity, and the action with your phone):
@@ -211,7 +213,7 @@ Leave the port empty if you only use the sidebar; TileMark can then only be reac
 
 Do you keep your links in a TileMark on your own server? Then this one can show them too, as a **view-only copy** that takes over every change within 5 minutes.
 
-1. On your server: **👤 Your account → Sync with another TileMark → Create sync key**, and copy the key.
+1. On your server: **👤 Your account → Sync with another TileMark → Create sync key**, and copy the key. Leave the choice for the Home Assistant integration off: this app is a TileMark of its own and can't use such a key.
 2. Here: **👤 Your account → Sync with another TileMark**, enter the address of your server and the key, and press **Follow**.
 
 Links you already have here are put aside, and can come back when you stop. Either side can end it: **Stop following** here, or **Remove** next to this copy's name on your server. Everything about it: [Sync with another TileMark](https://sevagjb.github.io/TileMark/follow.html).

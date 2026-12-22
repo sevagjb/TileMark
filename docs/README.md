@@ -14,7 +14,7 @@ Everything TileMark can do, explained step by step. New here? Start with **Getti
 | [Accounts and security](accounts-and-security.md) | People, what an admin can do, two-factor sign-in, passkeys, devices, forgotten passwords, resetting, uploads, local addresses, the container user. |
 | [Sync with another TileMark](follow.md) | Let TileMark in Home Assistant follow the one on your server, or show your links there with the TileMark integration: view only, always up to date. |
 | [Backups](backups.md) | Your own backups, daily backups of the installation, cloud backup to OneDrive or Google Drive, restoring. The cloud backup's [privacy policy](cloud-privacy.md). |
-| [Home Assistant sensors](home-assistant-sensors.md) | Sensors and notifications in Home Assistant through MQTT. |
+| [Home Assistant sensors](home-assistant-sensors.md) | Sensors and notifications in Home Assistant through MQTT or the TileMark integration. |
 | [Settings](settings.md) | Every option in Settings, card by card. |
 | [Questions and troubleshooting](faq.md) | Answers to common questions and problems. |
 | [Glossary and rules](glossary.md) | What each word means, the rules TileMark always follows, where each choice is kept, and earlier names. |

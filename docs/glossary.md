@@ -57,7 +57,7 @@ What changed in each version is in the [changelog](../CHANGELOG.md); what is pla
 | **Browser button** | **Save to TileMark**, the button you drag to the favorites bar, for browsers without the extension. |
 | **API key** | A key that lets one device or app add links and read your group names, and nothing else. |
 | **Sync with another TileMark** | An account that shows the links of an account on another TileMark, and **follows** its changes: a **copy**, [view only](follow.md). The other way round, another TileMark or the **TileMark integration for Home Assistant** syncs from this account. |
-| **Sync key** | The key with which another TileMark, or the TileMark integration for Home Assistant, may read one account, and nothing else. |
+| **Sync key** | The key with which another TileMark, or the TileMark integration for Home Assistant, may read one account, and nothing else. **With sensors**: made by an admin for the integration only, and also reads the sensors of the server. |
 | **Main server** | The TileMark that a copy follows. |
 | **Export** and **Import** | Readable files: a **TileMark file** (`.json`, everything) or a **bookmarks file** (`.html`, for browsers). |
 | **Your own backup** | A file with your links and groups, made when you ask for it. Restoring it replaces your own links only. |
@@ -109,7 +109,7 @@ These hold everywhere in TileMark. A change that breaks one of them is a mistake
 
 - **One way.** Changes are made on the main server only; the copy is view only. [Sync with another TileMark](follow.md)
 - **Your own links are put aside**, never thrown away, when an account starts to follow. You choose whether they come back.
-- **A sync key only reads**, and only one account. It goes to no other address than the one you typed, and into no backup.
+- **A sync key only reads**, and only one account. Only one made by an admin for the Home Assistant integration also reads [the sensors of the server](follow.md#with-the-sensors-of-the-server-admin), and no other TileMark can follow with it. It goes to no other address than the one you typed, and into no backup.
 - **A copy is not a backup:** what is deleted on the main server disappears from the copy too.
 
 ### Searching
@@ -194,7 +194,7 @@ For anyone reading or changing the code. Database names are tables and columns; 
 | Choices kept with the account | `user_settings` |
 | Choices for the installation | `settings` |
 | Sync with another TileMark | `follow` in `user_settings`; `remote_id` says which link or group there it is |
-| Sync key | a row in `api_keys` with `scope` `sync` |
+| Sync key | a row in `api_keys` with `scope` `sync`; `status` 1 when it is for the Home Assistant integration, with the sensors |
 | Connections to cloud storage | `cloud_onedrive` and `cloud_google` in `settings` |
 | Home Assistant app | `HA_ADDON`, and the folder `homeassistant-addon` |
 

@@ -2,6 +2,8 @@
 
 TileMark can appear in Home Assistant as a **device** with its own sensors, set up by itself through MQTT discovery: no YAML and no custom integration. Use it on a dashboard, or to get a phone notification when links break.
 
+**Do you use the TileMark integration?** From TileMark 2.19 it can get the same sensors through sync, without MQTT: [With the sensors of the server](follow.md#with-the-sensors-of-the-server-admin). This page is about MQTT, which stays as it is.
+
 This works with the [Home Assistant app](home-assistant-add-on.md) **and** with TileMark in Docker.
 
 ## What you get
@@ -109,6 +111,33 @@ You can run more than one TileMark, for example one in Home Assistant and one in
 Every installation makes up its own **device ID** the first time. But an installation made from another one's database (by copying the `data` folder, or restoring a daily backup into a fresh installation) **starts with the same ID**, and Home Assistant would show the two as one device.
 
 The fix: on one of them, press **New ID** (under the status line) and confirm. Its old entities are removed from Home Assistant and new ones appear. Automations that used the old entities need the new ones. Then give each a clear **Device name**.
+
+## Through sync, for programmers
+
+The TileMark integration reads the same values with `GET /api/sync/status` and the header `Authorization: Bearer <key>`, with a sync key that an admin made [for the Home Assistant integration](follow.md#with-the-sensors-of-the-server-admin):
+
+```json
+{
+  "format": "tilemark-status",
+  "version": 1,
+  "install": "0f3a…",
+  "app": { "version": "2.19.0", "model": "Docker" },
+  "links": 128,
+  "broken": 2,
+  "last_check": "2026-12-20T03:10:00Z",
+  "link_check": { "finished": "2026-12-20T03:10:00Z", "checked": 128, "broken": 2, "new_broken": 1 },
+  "backup": { "last": "2026-12-21T02:00:00Z", "encrypted": true },
+  "clouds": [{ "id": "onedrive", "name": "OneDrive", "connected": true, "last_upload": "2026-12-21T02:01:00Z" }],
+  "following": { "connected": true, "address": "links.example.com", "last_sync": "2026-12-21T09:00:00Z" },
+  "followers": [{ "id": 3, "name": "Office Docker", "connected": true, "address": "203.0.113.7", "this_key": false }]
+}
+```
+
+- What isn't in use is `null` or an empty list: `backup`, `link_check`, `following`, `clouds` and `followers`. A time is `null` when it hasn't happened yet.
+- `model` is `Docker` or `Home Assistant app`. `install` is the same as in `/api/sync`. `this_key` marks the key that asks.
+- `link_check` is the last finished check of all links. When `finished` changes, a new one was done: the **Link check** event.
+- Send the `ETag` back as `If-None-Match`, and the answer is an empty 304 while nothing changed. It is separate from the one of `/api/sync`.
+- **403** means that the key is valid but can't read the status, **401** with `"sync": 1` that the key isn't valid (any more). A TileMark older than 2.19 answers 401 without `sync`.
 
 ## Troubleshooting
 

@@ -47,7 +47,7 @@ Yes, in your own OneDrive or Google Drive. An admin connects it in **⚙ Setting
 The official image has both. If you built the image yourself, register your own app at Microsoft or Google and set `ONEDRIVE_CLIENT_ID`, or `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, on the container. See [Container options](getting-started.md#container-options).
 
 **Can Home Assistant show the links of my server?**
-Yes, in two ways. Let the TileMark app in Home Assistant follow your server: it becomes a view-only copy that takes over every change. Or, without the app, install the [TileMark integration for Home Assistant](https://github.com/sevagjb/ha-tilemark): a sidebar page that shows the links of your server. Both use a sync key. See [Sync with another TileMark](follow.md).
+Yes, in two ways. Let the TileMark app in Home Assistant follow your server: it becomes a view-only copy that takes over every change. Or, without the app, install the [TileMark integration for Home Assistant](https://github.com/sevagjb/ha-tilemark): a sidebar page that shows the links of your server. Both use a sync key, and the integration can also show the sensors of the server. See [Sync with another TileMark](follow.md).
 
 **Signing in on one TileMark signs me out of another. Why?**
 Before 2.17, two TileMarks on the same address with different ports (`192.168.1.10:8080` and `:8081`) shared one sign-in cookie, because browsers ignore the port. Update both to 2.17 or newer.

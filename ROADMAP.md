@@ -4,6 +4,7 @@ What is planned next, and what each release brought. Changes per version in deta
 
 ## Next (medium)
 
+- [ ] **The sensors in the TileMark integration for Home Assistant:** the server is ready for it (2.19.0); the integration still has to show them.
 - [ ] **Browser extension for Safari:** waits for an Apple developer account. Edge, Chrome and Firefox have it from their stores (see Done).
 - [ ] **Shared groups, later steps** (after testing 2.9.0): a "may change" level next to view only (the database already has room for it), your own order for groups shared with you, and whether stopping a share should still remove its links from the other person straight away. (Notes on shared links stay visible to members, as decided in 2.9.0.)
 
@@ -20,6 +21,9 @@ What is planned next, and what each release brought. Changes per version in deta
 - Sync in both directions between two installations. For now: a view-only copy that follows the other one (2.17.0), or one installation used from everywhere.
 
 ## Done
+
+### 2.19.0
+- [x] The sensors of the server through sync, for the TileMark integration for Home Assistant only: a sync key an admin makes for it, next to MQTT.
 
 ### 2.18.1
 - [x] Clearer names: **Sync with another TileMark**, and the TileMark integration for Home Assistant in the app, the README and the guide.

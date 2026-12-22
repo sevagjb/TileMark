@@ -123,7 +123,8 @@ Details and examples: [Save from anywhere](save-from-anywhere.md).
 | Part | What it does |
 | --- | --- |
 | **Follow** | Makes this account a view-only copy of an account on another TileMark. Needs its address and a sync key. |
-| **Create sync key** | Makes a key with which another TileMark can read this account. |
+| **Create sync key** | Makes a key with which another TileMark, or the TileMark integration for Home Assistant, can read this account. |
+| **For the Home Assistant integration, with the sensors of this server** | Admin. Tick it before **Create sync key**: the key then also gives the integration the [sensors of the server](follow.md#with-the-sensors-of-the-server-admin), and another TileMark can't use it. |
 | **Sync now** | Asks for changes straight away instead of within 5 minutes. |
 | **Stop following** | Ends it. You choose whether your own links from before come back. |
 
@@ -216,7 +217,7 @@ What this TileMark is connected to. The card's title shows the connected cloud s
 | **Restore** | Lists the backups in that cloud storage, to restore the whole installation from one. |
 | **Disconnect** | Stops uploading. The backups in the cloud stay. |
 | **Main server** | Only in an account that [syncs from another TileMark](follow.md): whether it is connected, and the last sync. |
-| **TileMark ·** and a name | Only on a TileMark that is followed: whether the copy is connected, what it is, and when it last asked for changes. **Remove** ends it. |
+| **TileMark ·** and a name | Only on a TileMark that is followed: whether the copy is connected, what it is, and when it last asked for changes. **With sensors** marks a key made for the Home Assistant integration. **Remove** ends it. |
 | **Home Assistant** | Whether the sensors are connected, and the address of the MQTT broker. The settings are in the next card. |
 
 ![Connections in Settings](images/connections.webp)
@@ -235,7 +236,7 @@ Step by step: [Cloud backup](backups.md#cloud-backup-admin).
 | **Save and connect** | Saves and connects. The status line shows the result. |
 | **Device ID / New ID** | Gives this installation a new device in Home Assistant, for when two TileMarks share one ID. |
 
-More in [Home Assistant sensors](home-assistant-sensors.md).
+The TileMark integration can get the same sensors [without MQTT](follow.md#with-the-sensors-of-the-server-admin). More in [Home Assistant sensors](home-assistant-sensors.md).
 
 ## Reset TileMark
 

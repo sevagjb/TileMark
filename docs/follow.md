@@ -36,14 +36,15 @@ Use the **https** address of your server if you have one, for example the one of
 
 ## The TileMark integration for Home Assistant
 
-The [TileMark integration](https://github.com/sevagjb/ha-tilemark) is a separate project for Home Assistant, installed through HACS. It adds a sidebar page that shows the links, groups, notes and pictures of one account on your server, in TileMark's own look, plus sensors such as **Last sync** and **Server reachable**. It doesn't run a TileMark of its own; you add and change links on your server.
+The [TileMark integration](https://github.com/sevagjb/ha-tilemark) is a separate project for Home Assistant, installed from the **Home Assistant Marketplace**. It adds a sidebar page that shows the links, groups, notes and pictures of one account on your server, in TileMark's own look, plus sensors such as **Last sync** and **Server reachable**. It doesn't run a TileMark of its own; you add and change links on your server.
 
 1. On your server, under **Let others sync from this one**, press **Create sync key** and give it a name, such as *Home Assistant integration*.
-2. In Home Assistant, add the **TileMark** integration and enter the address of your server and the key.
+2. In Home Assistant, [open TileMark in the Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=sevagjb&repository=ha-tilemark&category=integration) and install it. Or go to **Settings → Marketplace** and add `https://github.com/sevagjb/ha-tilemark` as a custom repository, category **Integration**. Then restart Home Assistant.
+3. Go to **Settings → Devices & services → Add integration → TileMark**, and enter the address of your server and the key.
 
 ### With the sensors of the server (admin)
 
-The integration can also get the [sensors](home-assistant-sensors.md) that TileMark otherwise sends over MQTT, so that everything is in one place and you need no MQTT broker. This needs TileMark **2.19 or newer** on the server, and a version of the integration that shows them (see [its own guide](https://github.com/sevagjb/ha-tilemark#readme)).
+The integration can also get the [sensors](home-assistant-sensors.md) that TileMark otherwise sends over MQTT, so that everything is in one place and you need no MQTT broker. This needs TileMark **2.19 or newer** on the server and version **0.5 or newer** of the integration.
 
 <img src="images/sync-key.webp" width="480" alt="Making a sync key for the Home Assistant integration, with the sensors of this server">
 
@@ -54,7 +55,7 @@ The integration can also get the [sensors](home-assistant-sensors.md) that TileM
 - **Only an admin** can make one, because the sensors are about the whole installation. If you stop being an admin, the key reads only your links.
 - What Home Assistant gets is the same as [over MQTT](home-assistant-sensors.md#what-you-get). You can use both, or turn MQTT off.
 
-Everything else, such as installing it, is in [its own guide](https://github.com/sevagjb/ha-tilemark#readme). On the server, it is listed with your other sync keys, under [Who syncs from this server?](#who-syncs-from-this-server)
+Everything else is in [its own guide](https://github.com/sevagjb/ha-tilemark#readme). On the server, it is listed with your other sync keys, under [Who syncs from this server?](#who-syncs-from-this-server)
 
 ## How it works
 

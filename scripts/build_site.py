@@ -22,7 +22,7 @@ REPO = "https://github.com/sevagjb/TileMark"
 # (file in docs/, title in the menu). The order is the order of the menu.
 PAGES = [
     ("getting-started.md", "Getting started"),
-    ("home-assistant-add-on.md", "Home Assistant app"),
+    ("home-assistant-app.md", "Home Assistant app"),
     ("links-and-groups.md", "Links and groups"),
     ("import-export.md", "Import and export"),
     ("save-from-anywhere.md", "Save from anywhere"),
@@ -39,6 +39,8 @@ PAGES = [
     ("extension-privacy.md", "Extension privacy"),
     ("cloud-privacy.md", "Cloud backup privacy"),
 ]
+# Old page addresses that were published; each sends the visitor on, with the #section.
+MOVED = {"home-assistant-add-on.html": "home-assistant-app.html"}
 EXTRA = [("CHANGELOG.md", "changelog.md", "Changelog"), ("ROADMAP.md", "roadmap.md", "Roadmap")]  # from the repository root
 
 
@@ -120,6 +122,13 @@ def main():
 
     landing = (SITE / "index.html").read_text(encoding="utf-8")
     (OUT / "index.html").write_text(landing, encoding="utf-8")
+
+    for old, new in MOVED.items():
+        (OUT / old).write_text(
+            f'<!doctype html><html lang="en"><meta charset="utf-8"><title>TileMark</title>'
+            f'<link rel="canonical" href="{new}"><script>location.replace("{new}" + location.hash)</script>'
+            f'<meta http-equiv="refresh" content="1; url={new}"><p><a href="{new}">This page has moved</a></p></html>',
+            encoding="utf-8")
 
     # every local link must point at a page or file that exists
     bad = []

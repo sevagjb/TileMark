@@ -4,7 +4,7 @@ TileMark can appear in Home Assistant as a **device** with its own sensors, set 
 
 **Do you use the TileMark integration?** From TileMark 2.19 it can get the same sensors through sync, without MQTT: [With the sensors of the server](follow.md#with-the-sensors-of-the-server-admin). This page is about MQTT, which stays as it is.
 
-This works with the [Home Assistant app](home-assistant-add-on.md) **and** with TileMark in Docker.
+This works with the [Home Assistant app](home-assistant-app.md) **and** with TileMark in Docker.
 
 ## What you get
 

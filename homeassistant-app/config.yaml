@@ -1,4 +1,4 @@
-# Home Assistant app (formerly "add-on") for TileMark. It runs the same image as the Docker
+# Home Assistant app for TileMark. It runs the same image as the Docker
 # install (ghcr.io/sevagjb/tilemark:<version>), so "version" must be a released TileMark version.
 # Do not change "version" by hand: when a v* tag has been built and pushed, the release
 # workflow sets it (and copies CHANGELOG.md here), so Home Assistant never offers an
@@ -30,6 +30,9 @@ ports_description:
 services:
   - mqtt:want
 environment:
+  TILEMARK_HA_APP: "1"
+  # The name that images up to 2.19.0 know. Home Assistant reads this file from main, also
+  # before the 2.19.1 image is out. Remove this line once 2.19.1 is released.
   TILEMARK_HA_ADDON: "1"
 # No "watchdog" line: the image has a Docker HEALTHCHECK on /healthz, and Home Assistant
 # restarts the app when that check reports it unhealthy (when Watchdog is on, on the Info tab).

@@ -1230,11 +1230,11 @@ def set_user_setting(uid, key, value):
 # discovery, no YAML): sensors for the number of links and broken links (all
 # accounts together; counts only, never links), the time of the last check of every
 # account (weekly, or an admin's "Check now"), and an event entity that fires when it finishes, for automations
-# such as a notification. As an add-on, Home Assistant's own broker is used when no
-# broker is filled in (the add-on asks the Supervisor for it).
+# such as a notification. As an app, Home Assistant's own broker is used when no
+# broker is filled in (the app asks the Supervisor for it).
 def supervisor_mqtt():
     token = os.environ.get("SUPERVISOR_TOKEN")
-    if not (HA_ADDON and token):
+    if not (HA_APP and token):
         return None
     try:
         r = requests.get("http://supervisor/services/mqtt", headers={"Authorization": f"Bearer {token}"}, timeout=5)
@@ -1248,7 +1248,7 @@ def supervisor_panel():
     """The address of the app's sidebar page in Home Assistant (/abcd1234_tilemark), for the
     link back from the device page; empty when the app isn't shown in the sidebar."""
     token = os.environ.get("SUPERVISOR_TOKEN")
-    if not (HA_ADDON and token):
+    if not (HA_APP and token):
         return ""
     try:
         r = requests.get("http://supervisor/addons/self/info", headers={"Authorization": f"Bearer {token}"}, timeout=5)
@@ -1337,7 +1337,7 @@ class MqttBridge:
 
     def link(self):
         """Where this TileMark is opened: Home Assistant shows it as "Visit" on the device page."""
-        if HA_ADDON:
+        if HA_APP:
             # asked again every 10 minutes: "Show in sidebar" can be switched on the app's page
             if time.time() - self._panel[0] > 600:
                 self._panel = (time.time(), supervisor_panel())
@@ -1345,7 +1345,7 @@ class MqttBridge:
         return get_setting("mqtt_url", "")
 
     def default_name(self):
-        if HA_ADDON:
+        if HA_APP:
             return "TileMark (Home Assistant)"
         host = urlparse(get_setting("mqtt_url", "")).hostname
         return f"TileMark ({host})" if host else "TileMark"
@@ -1354,7 +1354,7 @@ class MqttBridge:
         return get_setting("mqtt_name", "") or self.default_name()
 
     def enabled(self):
-        return get_setting("mqtt_enabled", "on" if HA_ADDON else "off") == "on"
+        return get_setting("mqtt_enabled", "on" if HA_APP else "off") == "on"
 
     def config(self):
         if not self.enabled():
@@ -1380,7 +1380,7 @@ class MqttBridge:
     def device(self, node=None):
         node = node or self.node()
         dev = {"identifiers": [f"tilemark_{node}"], "name": self.name(), "manufacturer": "TileMark",
-               "model": "Home Assistant app" if HA_ADDON else "Docker", "sw_version": APP_VERSION}
+               "model": "Home Assistant app" if HA_APP else "Docker", "sw_version": APP_VERSION}
         if self.link():
             dev["configuration_url"] = self.link()
         return dev
@@ -1497,7 +1497,7 @@ class MqttBridge:
                 self.status = {"state": "off", "error": "", "broker": "", "source": ""}
             elif cfg.get("missing"):
                 self.status = {"state": "error", "broker": "", "source": "",
-                               "error": "No broker set and Home Assistant has no MQTT broker." if HA_ADDON else "No broker set."}
+                               "error": "No broker set and Home Assistant has no MQTT broker." if HA_APP else "No broker set."}
             else:
                 self._connect(cfg)
         elif self.connected():
@@ -1637,7 +1637,7 @@ def mqtt_settings():
             set_setting("mqtt_tls", "on" if d["tls"] else "off")
         if "name" in d:
             set_setting("mqtt_name", str(d["name"] or "").strip()[:80])
-        if not HA_ADDON and not request.headers.get("X-Ingress-Path"):
+        if not HA_APP and not request.headers.get("X-Ingress-Path"):
             set_setting("mqtt_url", request.host_url.rstrip("/"))  # the address the admin uses: the "Visit" link
         if d.get("new_id"):
             mqtt.new_node()
@@ -1645,7 +1645,7 @@ def mqtt_settings():
     return jsonify(enabled=mqtt.enabled(), host=get_setting("mqtt_host", ""), port=int(get_setting("mqtt_port", "1883") or 1883),
                    user=get_setting("mqtt_user", ""), has_password=bool(get_setting("mqtt_pass", "")),
                    tls=get_setting("mqtt_tls", "off") == "on", prefix=get_setting("mqtt_prefix", "") or "homeassistant",
-                   addon=HA_ADDON, status=mqtt.status, node=mqtt.node(), name=get_setting("mqtt_name", ""),
+                   ha_app=HA_APP, status=mqtt.status, node=mqtt.node(), name=get_setting("mqtt_name", ""),
                    default_name=mqtt.default_name(), link=mqtt.link())
 
 
@@ -1684,7 +1684,7 @@ def _same_code(sent, code):
 
 def print_setup_code():
     line = "=" * 64
-    if HA_ADDON:  # inside Home Assistant the sidebar creates the first account; the code is only for the direct port
+    if HA_APP:  # inside Home Assistant the sidebar creates the first account; the code is only for the direct port
         print(f"\n{line}\n  TileMark has no account yet.\n  Open TileMark from the Home Assistant sidebar: the first person\n"
               f"  to open it becomes the admin. (Only if you set up TileMark through\n  its own port instead, it asks for this code: {setup_code()})\n{line}\n", flush=True)
         return
@@ -1692,26 +1692,26 @@ def print_setup_code():
           f"      {setup_code()}\n\n  (Show it again: docker exec tilemark python app.py setup-code)\n{line}\n", flush=True)
 
 
-# ------------------------------------------------- Home Assistant add-on
-# As an add-on (TILEMARK_HA_ADDON=1, set by the add-on's config.yaml) TileMark
+# ------------------------------------------------- Home Assistant app
+# As an app (TILEMARK_HA_APP=1, set by the app's config.yaml) TileMark
 # also opens in the Home Assistant sidebar through "ingress". There, Home Assistant
-# has already signed the person in and tells the add-on who it is in X-Remote-User-*
+# has already signed the person in and tells the app who it is in X-Remote-User-*
 # headers; the Supervisor removes any copies a browser tries to send. Those headers
-# are believed only in add-on mode and only from the Supervisor's own address, so a
+# are believed only in app mode and only from the Supervisor's own address, so a
 # request on the direct port can never use them. Every HA user gets their own
 # TileMark account on first visit: the first one, and HA admins, become admins.
-HA_ADDON = os.environ.get("TILEMARK_HA_ADDON") == "1"
+HA_APP = os.environ.get("TILEMARK_HA_APP") == "1"
 HA_PROXY = "172.30.32.2"
 HA_ADMIN_GROUP = "system-admin"
 
 
 def via_ingress():
-    return HA_ADDON and request.remote_addr == HA_PROXY and bool(request.headers.get("X-Remote-User-Id", "").strip())
+    return HA_APP and request.remote_addr == HA_PROXY and bool(request.headers.get("X-Remote-User-Id", "").strip())
 
 
 def base_path():
     """The path prefix the browser sees: /api/hassio_ingress/<token> through ingress, else ''."""
-    if HA_ADDON and request.remote_addr == HA_PROXY:
+    if HA_APP and request.remote_addr == HA_PROXY:
         p = request.headers.get("X-Ingress-Path", "")
         if re.fullmatch(r"/api/hassio_ingress/[\w-]+", p):
             return p
@@ -2273,7 +2273,7 @@ def auth_status():
     u = g.user
     return jsonify(signed_in=bool(u), setup=not u and setup_needed(),
                    username=u["username"] if u else "", is_admin=bool(u and u["is_admin"]),
-                   has_key=bool(u) and _key_count(u["id"]) > 0, api_keys=_key_count(u["id"]) if u else 0, ha=bool(u) and via_ingress(), addon=HA_ADDON,
+                   has_key=bool(u) and _key_count(u["id"]) > 0, api_keys=_key_count(u["id"]) if u else 0, ha=bool(u) and via_ingress(), ha_app=HA_APP,
                    totp=bool(u and u["totp_secret"]), recovery_left=_recovery_left(u) if u else 0, version=APP_VERSION,
                    personal_key=bool(u and u["uk_pub"]), passkeys=_passkey_count(u["id"]) if u else 0)
 
@@ -2977,7 +2977,7 @@ def state():
         out["admin"] = {"fetch_private": fetch_private(), "share_list": get_setting("share_list", "off") == "on",
                         "daily_backup": daily_backup_on(),
                         "backup_last": int(get_setting("backup_last", "0")), "backups": len(list_backups()),
-                        "addon": HA_ADDON}
+                        "ha_app": HA_APP}
     return jsonify(out)
 
 
@@ -4089,15 +4089,15 @@ def restore_backup(uid, data, password="", report=None):
 # KEEP_BACKUPS kept. It holds the database and the pictures people uploaded
 # themselves; fetched thumbnails are left out (they come back with ↻) so seven
 # copies stay small. Restoring: stop TileMark, unzip one into the data folder,
-# start it again. In the Home Assistant add-on it is off by default, because HA's
-# own backups already contain the add-on's data.
+# start it again. In the Home Assistant app it is off by default, because HA's
+# own backups already contain the app's data.
 BACKUP_DIR = os.path.join(DATA_DIR, "backups")
 BACKUP_EVERY = 24 * 3600 - 600
 KEEP_BACKUPS = 7
 
 
 def daily_backup_on():
-    return get_setting("daily_backup", "off" if HA_ADDON else "on") == "on"
+    return get_setting("daily_backup", "off" if HA_APP else "on") == "on"
 
 
 def list_backups():
@@ -4931,7 +4931,7 @@ def _cloud_loop():
 
 def _cloud_label():
     """What an installation's folder starts with, so you recognise it in the cloud."""
-    host = "Home Assistant" if HA_ADDON else request.host.split(":")[0]
+    host = "Home Assistant" if HA_APP else request.host.split(":")[0]
     return re.sub(r"[^A-Za-z0-9. -]", "", host).strip(" .-")[:40] or "TileMark"
 
 
@@ -5071,7 +5071,7 @@ def cloud_restore(key):
 #   admin (or the setting for local addresses), and a redirect is never followed, so the
 #   key goes to no other address than the one that was typed in.
 FOLLOW_EVERY = 300
-FOLLOW_AGENT = f"TileMark/{APP_VERSION} ({'Home Assistant app' if HA_ADDON else 'Docker'})"  # shown on the side that is followed
+FOLLOW_AGENT = f"TileMark/{APP_VERSION} ({'Home Assistant app' if HA_APP else 'Docker'})"  # shown on the side that is followed
 FOLLOW_NOT_SAVED = "The links could not be saved here. The log of this TileMark says why."
 FOLLOW_LOST_AFTER = 3  # failures in a row before it counts as disconnected
 FOLLOW_MAX = 100 * MB
@@ -5151,7 +5151,7 @@ def sync_status():
     if not g.sync_key["status"] or not g.user["is_admin"]:
         return jsonify(error="This sync key can't read the status of the server.", sync=1), 403
     return _sync_answer({"format": STATUS_FORMAT, "version": 1, "install": _install_mark(),
-                         "app": {"version": APP_VERSION, "model": "Home Assistant app" if HA_ADDON else "Docker"},
+                         "app": {"version": APP_VERSION, "model": "Home Assistant app" if HA_APP else "Docker"},
                          **server_status(g.sync_key["id"])})
 
 
@@ -5663,7 +5663,7 @@ app.config.update(SESSION_COOKIE_NAME="tilemark", SESSION_COOKIE_HTTPONLY=True, 
                   PERMANENT_SESSION_LIFETIME=timedelta(days=30))
 _CLI = sys.argv[1:2] in (["reset-login"], ["setup-code"])
 if not _CLI and not os.environ.get("TILEMARK_NO_WORKERS"):
-    if setup_needed():  # (as an add-on, opening it from the HA sidebar also creates the first account)
+    if setup_needed():  # (as an app, opening it from the HA sidebar also creates the first account)
         print_setup_code()
     threading.Thread(target=_check_scheduler, daemon=True).start()
     threading.Thread(target=_cloud_loop, daemon=True).start()

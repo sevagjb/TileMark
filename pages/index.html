@@ -887,7 +887,7 @@ body .list.thumb-xs .actions { top: 50%; transform: translateY(-50%); inset-inli
     <label class="check"><input id="mqOn" type="checkbox"> Send to Home Assistant over MQTT</label>
     <div id="mqForm">
     <label for="mqName">Device name in Home Assistant</label><input id="mqName" type="text" maxlength="80" autocomplete="off">
-    <p class="hint" id="mqAddonHint" hidden>Leave the broker empty to use Home Assistant's own MQTT broker.</p>
+    <p class="hint" id="mqAppHint" hidden>Leave the broker empty to use Home Assistant's own MQTT broker.</p>
     <div style="display:grid;grid-template-columns:1fr 110px;gap:0 10px">
     <div><label for="mqHost">Broker (host name or address)</label><input id="mqHost" type="text" autocomplete="off" placeholder="192.168.1.10"></div>
     <div><label for="mqPort">Port</label><input id="mqPort" type="number" min="1" max="65535" value="1883"></div></div>
@@ -1868,7 +1868,7 @@ function showCheck() {
     $("fpOn").checked = !!S.admin.fetch_private; $("dbOn").checked = !!S.admin.daily_backup; $("slOn").checked = !!S.admin.share_list;
     setSum("install", [c.enabled ? t("Weekly check") : "", S.admin.daily_backup ? t("Daily backups") : ""].filter(Boolean).join(" · ") || t("Off"));
     $("dbState").textContent = (S.admin.backup_last ? t("Last daily backup: {when} ({n} kept).", { when: fmtDate(S.admin.backup_last, true), n: S.admin.backups }) + " " : t("No daily backup yet.") + " ")
-      + t("Each holds every account; to restore one, stop TileMark and unzip it into the data folder.") + (S.admin.addon ? " " + t("Home Assistant's own backups already include TileMark.") : "");
+      + t("Each holds every account; to restore one, stop TileMark and unzip it into the data folder.") + (S.admin.ha_app ? " " + t("Home Assistant's own backups already include TileMark.") : "");
   }
   const problem = !c.running && c.problem === "offline"
       ? t("The check of {when} stopped: TileMark couldn't reach the internet, so no links were changed. Check the network connection of the machine TileMark runs on.", { when: fmtDate(c.problem_at, true) })
@@ -2045,7 +2045,7 @@ async function refreshAuth() {
     ? t("open {address} in the phone's browser and choose “Install app” or “Add to Home screen”. On Android, TileMark then appears in the Share menu of other apps.", { address: base })
     : t("installing TileMark as an app and sharing to it needs the HTTPS address. Open TileMark through HTTPS to see the steps."));
   // Inside the Home Assistant sidebar the address changes every session, so the button
-  // and the phone app need TileMark's own port (add-on → Configuration → Network).
+  // and the phone app need TileMark's own port (app → Configuration → Network).
   $("bmLink").hidden = !!a.ha;
   if (a.ha) $("pwaHint").replaceChildren(el("b", { textContent: t("Inside Home Assistant:") + " " }),
     t("the browser button and the phone app need TileMark's own address. Turn on the port in Home Assistant under Settings → Apps → TileMark → Configuration → Network, open http://<your-home-assistant>:<that port>, sign in there (set a password above first) and set them up from that page. The API key works through that port as well."));
@@ -2538,7 +2538,7 @@ $("clGo").onclick = async () => {
 };
 function showReset(a) {
   $("rtPwWrap").hidden = !!a.ha; $("rtCodeWrap").hidden = !!a.ha || !a.totp;
-  $("rtAfter").textContent = a.addon
+  $("rtAfter").textContent = a.ha_app
     ? t("Afterwards, the first person to open TileMark from the Home Assistant sidebar becomes the admin.")
     : t("Afterwards, TileMark asks for a new setup code, which is printed in the container log (docker logs tilemark, or the log in Dockge).");
   $("rtConfirm").value = $("rtPass").value = $("rtCode").value = ""; $("rtAll").checked = false;
@@ -2734,7 +2734,7 @@ async function cloudBackups(c) {
 // ---------------------------------------------------------------- Home Assistant sensors over MQTT (admin)
 let mqTimer = null;
 function showMqtt(m) {
-  $("mqOn").checked = m.enabled; $("mqForm").hidden = !m.enabled; $("mqAddonHint").hidden = !m.addon;
+  $("mqOn").checked = m.enabled; $("mqForm").hidden = !m.enabled; $("mqAppHint").hidden = !m.ha_app;
   if (document.activeElement && document.activeElement.closest && document.activeElement.closest("#mqForm")) { /* leave fields alone while typing */ }
   else { $("mqHost").value = m.host; $("mqPort").value = m.port; $("mqUser").value = m.user; $("mqTls").checked = m.tls; $("mqPrefix").value = m.prefix;
          $("mqName").value = m.name; $("mqName").placeholder = m.default_name;

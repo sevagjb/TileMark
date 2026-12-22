@@ -58,10 +58,10 @@ jobs:
             GOOGLE_CLIENT_ID=${{ secrets.GOOGLE_CLIENT_ID }}
             GOOGLE_CLIENT_SECRET=${{ secrets.GOOGLE_CLIENT_SECRET }}
 
-  # After a release image exists, point the Home Assistant add-on at it. Doing this
+  # After a release image exists, point the Home Assistant app at it. Doing this
   # here (instead of by hand in a pull request) means Home Assistant never offers an
-  # add-on version whose image has not been pushed yet.
-  addon-version:
+  # app version whose image has not been pushed yet.
+  app-version:
     needs: build
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
@@ -71,18 +71,18 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
-      - name: Set add-on version, changelog and pictures
+      - name: Set app version, changelog and pictures
         run: |
           version="${GITHUB_REF_NAME#v}"
           grep -q "^## ${version}\b" CHANGELOG.md || { echo "CHANGELOG.md has no '## ${version}' section"; exit 1; }
-          sed -i -E "s/^version: .*/version: \"${version}\"/" homeassistant-addon/config.yaml
+          sed -i -E "s/^version: .*/version: \"${version}\"/" homeassistant-app/config.yaml
           # this version and any earlier one still marked unreleased (a version that was skipped)
           awk -v v="## ${version} (unreleased)" 'found==0 && $0==v {found=1} found==1 && /^## / {sub(/ \(unreleased\)$/, "")} {print}' CHANGELOG.md > CHANGELOG.tmp && mv CHANGELOG.tmp CHANGELOG.md
-          cp CHANGELOG.md homeassistant-addon/CHANGELOG.md
+          cp CHANGELOG.md homeassistant-app/CHANGELOG.md
           # the app's documentation shows the pictures of this release (a tag, so they never disappear)
-          sed -i -E "s#(sevagjb/tilemark/)v[0-9]+\.[0-9]+\.[0-9]+(/docs/images/)#\1v${version}\2#g" homeassistant-addon/README.md homeassistant-addon/DOCS.md
-          if git diff --quiet; then echo "Add-on already at ${version}"; exit 0; fi
+          sed -i -E "s#(sevagjb/tilemark/)v[0-9]+\.[0-9]+\.[0-9]+(/docs/images/)#\1v${version}\2#g" homeassistant-app/README.md homeassistant-app/DOCS.md
+          if git diff --quiet; then echo "App already at ${version}"; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -am "Home Assistant add-on: version ${version}"
+          git commit -am "Home Assistant app: version ${version}"
           git push origin HEAD:main

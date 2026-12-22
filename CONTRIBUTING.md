@@ -12,9 +12,9 @@ What goes with every change, so that the app, its translations and its texts alw
 4. **Guide.** The pages in `docs/` describe how it works now, including keyboard shortcuts and settings.
 5. **README.** The feature list, the pictures and the links are still right.
 6. **Website.** The front page (`scripts/site/index.html`) mentions what is new and important. `python3 scripts/build_site.py` finds no broken links.
-7. **Home Assistant app.** `homeassistant-addon/README.md` and `DOCS.md` say the same as the guide. Home Assistant can't show relative links there.
+7. **Home Assistant app.** `homeassistant-app/README.md` and `DOCS.md` say the same as the guide. Home Assistant can't show relative links there.
 8. **Pictures.** They show the app as it looks now, with **invented** links and groups only. `python3 scripts/screenshots.py` makes them all again.
-9. **Changelog and roadmap.** `CHANGELOG.md` says what changed in plain words and is copied to `homeassistant-addon/CHANGELOG.md`; the roadmap lists the release under Done.
+9. **Changelog and roadmap.** `CHANGELOG.md` says what changed in plain words and is copied to `homeassistant-app/CHANGELOG.md`; the roadmap lists the release under Done.
 10. **Tests.** `python3 -m pytest -q` passes, with a test for what is new.
 
 ## What GitHub checks by itself

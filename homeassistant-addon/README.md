@@ -2,7 +2,7 @@
 
 Your web links as picture tiles, in the Home Assistant sidebar. Coloured groups with subgroups, favourites, notes, duplicate detection, a weekly broken-link check, and sensors for your dashboards. Every Home Assistant user gets their own private TileMark; no separate login.
 
-![TileMark with groups on the left and the links of one group beside them](https://raw.githubusercontent.com/sevagjb/tilemark/v2.18.1/docs/images/side-panel.webp)
+![TileMark with groups on the left and the links of one group beside them](https://raw.githubusercontent.com/sevagjb/tilemark/v2.19.0/docs/images/side-panel.webp)
 
 - **Save a link** and TileMark adds its title, description and picture.
 - **Find a link** with the magnifier or the `/` key: results show while you type.

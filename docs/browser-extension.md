@@ -33,7 +33,7 @@ The settings page opens by itself after installing. Later you find it with **⚙
    - **API key**: paste the key.
 3. Press **Save and test**. The browser asks whether the extension may reach that one address; allow it. *Connected. Groups found: …* means it works.
 
-> **Home Assistant app:** use TileMark's **own address** (its direct port), not the Home Assistant sidebar. The sidebar needs a Home Assistant sign-in that the extension doesn't have. See [TileMark's own address](home-assistant-add-on.md#tilemarks-own-address-optional).
+> **Home Assistant app:** use TileMark's **own address** (its direct port), not the Home Assistant sidebar. The sidebar needs a Home Assistant sign-in that the extension doesn't have. See [TileMark's own address](home-assistant-app.md#tilemarks-own-address-optional).
 
 > **One key per browser.** Since TileMark 2.11 an account can have several API keys. Give the extension in each browser its own key, separate from your iPhone Shortcut and scripts: removing one key in TileMark then stops only that browser, and the list in TileMark shows when each key was last used. With TileMark 2.10 or earlier there is one key per account, shared by everything that uses it.
 

@@ -196,7 +196,7 @@ For anyone reading or changing the code. Database names are tables and columns; 
 | Sync with another TileMark | `follow` in `user_settings`; `remote_id` says which link or group there it is |
 | Sync key | a row in `api_keys` with `scope` `sync`; `status` 1 when it is for the Home Assistant integration, with the sensors |
 | Connections to cloud storage | `cloud_onedrive` and `cloud_google` in `settings` |
-| Home Assistant app | `HA_ADDON`, and the folder `homeassistant-addon` |
+| Home Assistant app | `HA_APP` (set by `TILEMARK_HA_ADDON`), and the folder `homeassistant-app` |
 
 ## Earlier names
 
@@ -205,7 +205,8 @@ Older release notes, posts and links may still use these.
 | Earlier | Now | Since |
 | --- | --- | --- |
 | LinkBoard | **TileMark** | 2.0.0 |
-| Home Assistant add-on | **Home Assistant app**. Web addresses, the folder and names in the code keep "add-on", so that old links keep working. | 2.4.4 |
+| Home Assistant add-on | **Home Assistant app**. Since 2.19.1 also in web addresses, folders and the code; the old web address sends you on to the new one. Only names that Home Assistant itself still uses keep "addon", and the setting `TILEMARK_HA_ADDON`. | 2.4.4 |
+| HACS, the store for the TileMark integration | **Home Assistant Marketplace** (**Settings → Marketplace**), part of Home Assistant itself since 2026.11 | 2.19.1 |
 | Settings, one window for everyone | **👤 Your account** for yourself, **⚙ Settings** for admins | 2.8.0 |
 | The API key, one per account | **API keys**, one per device or app. The old one is called **Default**. | 2.11.0 |
 | Appearance: light or dark | **Style** and **Mode** | 2.12.0 |

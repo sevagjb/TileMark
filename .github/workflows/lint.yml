@@ -13,6 +13,6 @@ jobs:
       - uses: actions/checkout@v4
       # The linter the Home Assistant community uses for app folders (config.yaml schema,
       # deprecated and obsolete keys).
-      - uses: frenck/action-addon-linter@v2.21.2
+      - uses: frenck/action-app-linter@v2.21.3
         with:
-          path: ./homeassistant-addon
+          path: ./homeassistant-app

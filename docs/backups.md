@@ -28,7 +28,7 @@ Under **More options** you can choose differently:
 | **A different password instead** | To give the file to someone, or to keep a password that has nothing to do with your login. A forgotten backup password can't be recovered. |
 | **No encryption** | A plain `.zip` file that anyone can open. Only if you really need that. |
 
-In the [Home Assistant app](home-assistant-add-on.md), accounts made by Home Assistant have no TileMark password until you set one in **Your account**. Until then, use **A different password** to encrypt your backup.
+In the [Home Assistant app](home-assistant-app.md), accounts made by Home Assistant have no TileMark password until you set one in **Your account**. Until then, use **A different password** to encrypt your backup.
 
 A backup holds your links, groups, subgroups, colours, order, notes, favourites and pictures. Accounts, passwords and API keys are never part of it.
 

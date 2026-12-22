@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.19.1
+
+The names Home Assistant uses now, everywhere. Nothing needs to be done after updating, and nothing works differently.
+
+### Better
+- **Marketplace instead of HACS.** Since Home Assistant 2026.11, HACS is built in and called the **Marketplace**. The README and the guide now say how to install the [TileMark integration](https://github.com/sevagjb/ha-tilemark) from there, with a link that opens it.
+- **"App" instead of "add-on", now in the last places too.** The texts said it since 2.4.4; now the guide's web address, the folder in the repository and the code do as well. The old address of the guide page on the website sends you on to the new one.
+- The guide says which version of the integration shows the sensors of the server: 0.5 or newer.
+
 ## 2.19.0
 
 The sensors of your server in Home Assistant without MQTT, through the TileMark integration. Nothing needs to be done after updating, and the MQTT sensors work as before.

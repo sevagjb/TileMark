@@ -5,7 +5,7 @@ __pycache__
 .github
 docs
 tests
-homeassistant-addon
+homeassistant-app
 repository.yaml
 extension
 dist

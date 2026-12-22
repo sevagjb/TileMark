@@ -42,9 +42,9 @@ INSERT INTO links (id, url, title, group_id, status, created_at, position, thumb
 """
 
 
-def load_app(data_dir, addon=False):
+def load_app(data_dir, ha_app=False):
     os.environ["DATA_DIR"] = str(data_dir)
-    os.environ["TILEMARK_HA_ADDON"] = "1" if addon else ""
+    os.environ["TILEMARK_HA_ADDON"] = "1" if ha_app else ""
     sys.modules.pop("app", None)
     mod = importlib.import_module("app")
     mod.queue = lambda link_id: None  # no fetching from the internet during tests
@@ -555,7 +555,7 @@ def test_setup_code_cli(tmp_path):
     assert out.returncode == 0 and A.setup_code() in out.stdout
 
 
-# ----------------------------------------------------- Home Assistant add-on
+# ----------------------------------------------------- Home Assistant app
 HA = "172.30.32.2"
 
 
@@ -567,7 +567,7 @@ def ha_client(A, uid="ha-1", name="sevag", groups="system-users,system-admin", a
 
 
 def test_ingress_signs_in_and_creates_accounts(tmp_path):
-    A = load_app(tmp_path, addon=True)
+    A = load_app(tmp_path, ha_app=True)
     c, h = ha_client(A, groups="system-users")  # first visitor: admin even without HA admin rights
     s = c.get("/api/state", headers=h).get_json()
     assert s["me"] == {"username": "sevag", "is_admin": True, "share_list": True}
@@ -590,22 +590,22 @@ def test_ingress_signs_in_and_creates_accounts(tmp_path):
 
 
 def test_ingress_headers_ignored_from_elsewhere(tmp_path):
-    A = load_app(tmp_path, addon=True)
+    A = load_app(tmp_path, ha_app=True)
     for addr in ("172.30.32.1", "192.168.1.50", "127.0.0.1"):  # the direct port, a LAN client, the container
         c, h = ha_client(A, addr=addr)
         assert c.get("/api/state", headers=h).status_code == 401
     assert A.setup_needed()
 
 
-def test_ingress_headers_ignored_outside_addon(tmp_path):
-    A = load_app(tmp_path, addon=False)
+def test_ingress_headers_ignored_outside_ha_app(tmp_path):
+    A = load_app(tmp_path, ha_app=False)
     c, h = ha_client(A)
     assert c.get("/api/state", headers=h).status_code == 401
     assert c.get("/", headers=h).headers["Location"] == "/login"  # no prefix either
 
 
 def test_ingress_redirects_keep_the_prefix(tmp_path):
-    A = load_app(tmp_path, addon=True)
+    A = load_app(tmp_path, ha_app=True)
     c, h = ha_client(A)
     h.pop("X-Remote-User-Id")  # e.g. an old Home Assistant that sends no user
     assert c.get("/", headers=h).headers["Location"] == "/api/hassio_ingress/tok_123/login"
@@ -614,7 +614,7 @@ def test_ingress_redirects_keep_the_prefix(tmp_path):
 
 
 def test_ingress_account_password_without_current(tmp_path):
-    A = load_app(tmp_path, addon=True)
+    A = load_app(tmp_path, ha_app=True)
     c, h = ha_client(A)
     c.get("/api/state", headers=h)
     r = c.post("/api/account", json={"username": "sevag", "password": "portpass1"}, headers=h)
@@ -622,8 +622,8 @@ def test_ingress_account_password_without_current(tmp_path):
     sign_in(A, "sevag", "portpass1")  # now usable on the direct port too
 
 
-def test_addon_still_allows_normal_login_on_port(tmp_path):
-    A = load_app(tmp_path, addon=True)
+def test_app_still_allows_normal_login_on_port(tmp_path):
+    A = load_app(tmp_path, ha_app=True)
     c = setup_admin(A)  # direct port, no HA headers: the welcome screen and code still apply
     assert c.get("/api/state").get_json()["me"]["username"] == "admin"
 
@@ -638,15 +638,15 @@ def test_pages_use_relative_addresses():
         assert not [b for b in bad if not b.startswith("/save")], (name, bad)
 
 
-def test_addon_config_matches_image():
+def test_app_config_matches_image():
     import yaml
-    cfg = yaml.safe_load(open(os.path.join(ROOT, "homeassistant-addon", "config.yaml")))
+    cfg = yaml.safe_load(open(os.path.join(ROOT, "homeassistant-app", "config.yaml")))
     assert cfg["image"] == "ghcr.io/sevagjb/tilemark" and cfg["ingress_port"] == 8080
     assert cfg["environment"]["TILEMARK_HA_ADDON"] == "1"
     assert set(cfg["arch"]) == {"amd64", "aarch64"}  # the two platforms the image is built for
     import re as _re
     changelog = open(os.path.join(ROOT, "CHANGELOG.md")).read()
-    assert f"## {cfg['version']}" in changelog  # the add-on version is a TileMark release
+    assert f"## {cfg['version']}" in changelog  # the app version is a TileMark release
 
 
 # ------------------------------------------------------ daily backup, prefs
@@ -676,8 +676,8 @@ def test_daily_backup_keeps_seven(fresh, monkeypatch):
     assert c.get("/api/state").get_json()["admin"]["daily_backup"] is False
 
 
-def test_daily_backup_default_off_in_addon(tmp_path):
-    A = load_app(tmp_path, addon=True)
+def test_daily_backup_default_off_in_ha_app(tmp_path):
+    A = load_app(tmp_path, ha_app=True)
     assert A.daily_backup_on() is False
 
 
@@ -761,18 +761,18 @@ def test_healthz_is_open_and_says_nothing(fresh):
     assert r.status_code == 200 and r.get_data(as_text=True) == "ok\n"
 
 
-def test_addon_watchdog_and_changelog():
+def test_app_watchdog_and_changelog():
     import re as _re
     import yaml
-    cfg = yaml.safe_load(open(os.path.join(ROOT, "homeassistant-addon", "config.yaml")))
+    cfg = yaml.safe_load(open(os.path.join(ROOT, "homeassistant-app", "config.yaml")))
     # The Supervisor's watchdog uses the image's Docker HEALTHCHECK; Frenck's app linter
     # rejects the old "watchdog" key and keys that only repeat a default.
     assert "watchdog" not in cfg and "stage" not in cfg
     dockerfile = open(os.path.join(ROOT, "Dockerfile")).read()
     assert _re.search(r"^HEALTHCHECK .*\n.*/healthz", dockerfile, _re.M)
     root = open(os.path.join(ROOT, "CHANGELOG.md")).read()
-    assert open(os.path.join(ROOT, "homeassistant-addon", "CHANGELOG.md")).read() == root, \
-        "copy CHANGELOG.md to homeassistant-addon/CHANGELOG.md"
+    assert open(os.path.join(ROOT, "homeassistant-app", "CHANGELOG.md")).read() == root, \
+        "copy CHANGELOG.md to homeassistant-app/CHANGELOG.md"
 
 
 def test_image_has_home_assistant_labels():
@@ -787,7 +787,7 @@ def test_image_has_home_assistant_labels():
     for docker_arch, ha_arch in arch.items():
         assert _re.search(rf"AS base-{docker_arch}\nLABEL io\.hass\.arch=\"{ha_arch}\"", d), docker_arch
     assert "FROM base-${TARGETARCH}" in d
-    cfg = yaml.safe_load(open(os.path.join(ROOT, "homeassistant-addon", "config.yaml")))
+    cfg = yaml.safe_load(open(os.path.join(ROOT, "homeassistant-app", "config.yaml")))
     assert set(cfg["arch"]) == set(arch.values())
     wf = open(os.path.join(ROOT, ".github", "workflows", "docker.yml")).read()
     assert "platforms: linux/amd64,linux/arm64" in wf
@@ -840,7 +840,7 @@ def test_no_old_name_left():
     import subprocess
     files = subprocess.check_output(["git", "ls-files"], cwd=ROOT, text=True).split()
     old = "link" + "board"
-    allowed = {"CHANGELOG.md", "homeassistant-addon/CHANGELOG.md", "README.md", "ROADMAP.md"}  # the "formerly" notes
+    allowed = {"CHANGELOG.md", "homeassistant-app/CHANGELOG.md", "README.md", "ROADMAP.md"}  # the "formerly" notes
 
     def text(f):  # pictures and other binary files are skipped, whatever their extension
         try:
@@ -1069,7 +1069,7 @@ def test_totp_turned_off_by_owner_admin_and_reset(two):
 
 
 def test_totp_not_asked_in_ha_sidebar(tmp_path):
-    A = load_app(tmp_path, addon=True)
+    A = load_app(tmp_path, ha_app=True)
     c, h = ha_client(A)
     assert c.get("/api/state", headers=h).status_code == 200
     with A.db() as con:
@@ -1140,8 +1140,8 @@ def test_restore_refuses_bad_backup(fresh):
     assert r.status_code == 400 and c.get("/api/state").status_code == 200  # nothing changed, still signed in
 
 
-def test_addon_setup_message_points_to_sidebar(tmp_path, capsys):
-    A = load_app(tmp_path, addon=True)
+def test_app_setup_message_points_to_sidebar(tmp_path, capsys):
+    A = load_app(tmp_path, ha_app=True)
     A.print_setup_code()
     out = capsys.readouterr().out
     assert "Home Assistant sidebar" in out and "docker exec" not in out
@@ -1245,11 +1245,11 @@ def test_mqtt_settings_admin_only_and_validated(two):
     assert admin.get("/api/mqtt").get_json()["has_password"] is True
 
 
-def test_mqtt_uses_home_assistant_broker_in_addon(tmp_path, monkeypatch):
-    A = load_app(tmp_path, addon=True)
+def test_mqtt_uses_home_assistant_broker_in_ha_app(tmp_path, monkeypatch):
+    A = load_app(tmp_path, ha_app=True)
     monkeypatch.setattr(A, "supervisor_mqtt", lambda: {"host": "core-mosquitto", "port": 1883, "username": "addons", "password": "pw", "ssl": False})
     cfg = A.mqtt.config()
-    assert A.mqtt.enabled() is True  # on by default in the add-on
+    assert A.mqtt.enabled() is True  # on by default in the app
     assert (cfg["host"], cfg["user"], cfg["source"]) == ("core-mosquitto", "addons", "home-assistant")
     monkeypatch.setattr(A, "supervisor_mqtt", lambda: None)
     A.mqtt._sup = (0, None)
@@ -1433,9 +1433,9 @@ def test_mqtt_client_ids_differ(fresh):
     assert ids[0] != ids[1] and all(i.startswith(f"tilemark-{fresh.mqtt.node()}-".encode()) for i in ids)
 
 
-def test_mqtt_addon_name_and_link(tmp_path, monkeypatch):
+def test_mqtt_ha_app_name_and_link(tmp_path, monkeypatch):
     """"Visit" opens the app's sidebar page (/<slug>); without the sidebar page there is no link."""
-    A = load_app(tmp_path, addon=True)
+    A = load_app(tmp_path, ha_app=True)
     monkeypatch.setenv("SUPERVISOR_TOKEN", "t")
     info = {"slug": "abcd1234_tilemark", "ingress_panel": True}
 
@@ -1499,13 +1499,13 @@ def test_website_menu_matches_the_pages():
         assert title in heading, (name, title, heading)
 
 
-def test_addon_pictures_are_pinned_and_exist():
-    """The add-on's Info and Documentation tabs are read from Home Assistant's own copy of the
+def test_app_pictures_are_pinned_and_exist():
+    """The app's Info and Documentation tabs are read from Home Assistant's own copy of the
     repository, which can be older than main. Pictures must point to a release tag (not main),
     and to a picture that still exists, so an older copy never shows a broken image."""
     import re as _re
     for name in ("README.md", "DOCS.md"):
-        text = open(os.path.join(ROOT, "homeassistant-addon", name), encoding="utf-8").read()
+        text = open(os.path.join(ROOT, "homeassistant-app", name), encoding="utf-8").read()
         urls = _re.findall(r"!\[[^\]]*\]\((\S+?)\)|<img[^>]*src=\"([^\"]+)\"", text)
         urls = [a or b for a, b in urls]
         assert urls, f"{name} has no pictures"
@@ -1695,9 +1695,9 @@ def test_turning_off_keeps_encrypted_backups_readable(fresh):
     assert _restore(c, "tilemark-2000-01-01.tmk", key).status_code == 200
 
 
-def test_encryption_is_off_by_default_also_in_the_addon(fresh, tmp_path):
+def test_encryption_is_off_by_default_also_in_the_ha_app(fresh, tmp_path):
     assert fresh.backup_encryption_on() is False
-    A = load_app(tmp_path / "addon", addon=True)
+    A = load_app(tmp_path / "ha_app", ha_app=True)
     assert A.backup_encryption_on() is False
 
 
@@ -1743,8 +1743,8 @@ def test_personal_backup_other_password_and_plain_still_possible(two):
     assert plain.startswith(b"PK")
 
 
-def test_addon_account_without_password_gets_plain_backup_only_when_asked(tmp_path):
-    A = load_app(tmp_path, addon=True)
+def test_app_account_without_password_gets_plain_backup_only_when_asked(tmp_path):
+    A = load_app(tmp_path, ha_app=True)
     c = A.app.test_client()
     h = {"X-Remote-User-Id": "ha1", "X-Remote-User-Name": "sevag", "X-Remote-User-Display-Name": "Sevag"}
     c.environ_base["REMOTE_ADDR"] = "172.30.32.2"
@@ -2292,7 +2292,7 @@ def urlsplit_host(origin):
 
 
 def test_passkeys_not_in_home_assistant_sidebar(tmp_path):
-    A = load_app(tmp_path, addon=True)
+    A = load_app(tmp_path, ha_app=True)
     c = A.app.test_client()
     h = {"X-Remote-User-Id": "abc", "X-Remote-User-Name": "Sevag", **_from()}
     env = {"REMOTE_ADDR": A.HA_PROXY}
@@ -2366,7 +2366,7 @@ def test_delete_all_my_links(two):
 
 
 def test_delete_all_my_links_in_ha_sidebar(tmp_path):
-    A = load_app(tmp_path, addon=True)
+    A = load_app(tmp_path, ha_app=True)
     c = A.app.test_client()
     h = {"X-Remote-User-Id": "abc", "X-Remote-User-Name": "Sevag"}
     env = {"REMOTE_ADDR": A.HA_PROXY}
@@ -2445,7 +2445,7 @@ def test_reset_with_encrypted_backups_keeps_an_encrypted_copy(fresh):
 
 
 def test_reset_in_home_assistant_sidebar(tmp_path):
-    A = load_app(tmp_path, addon=True)
+    A = load_app(tmp_path, ha_app=True)
     c = A.app.test_client()
     h = {"X-Remote-User-Id": "abc", "X-Remote-User-Name": "Sevag"}
     env = {"REMOTE_ADDR": A.HA_PROXY}
@@ -2580,7 +2580,7 @@ def test_privacy_wording_is_honest():
     """The admin can't browse someone's links, but can set a new password for them, and the
     daily backups hold everyone's links. The texts must not promise more than that."""
     import subprocess
-    files = subprocess.check_output(["git", "ls-files", "pages", "docs", "homeassistant-addon/DOCS.md", "README.md"],
+    files = subprocess.check_output(["git", "ls-files", "pages", "docs", "homeassistant-app/DOCS.md", "README.md"],
                                     cwd=ROOT, text=True).split()
     for f in files:
         if f.endswith((".html", ".md", ".json")):

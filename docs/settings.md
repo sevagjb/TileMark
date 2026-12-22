@@ -26,7 +26,7 @@ Your own choices (layout, appearance, language, cards, start screen) are saved *
 | **Current password** | Needed to save any change. |
 | **Save account** | Saves the changes above. |
 
-In the [Home Assistant app](home-assistant-add-on.md) you are signed in through Home Assistant; set a password here only if you also want to use TileMark's own address.
+In the [Home Assistant app](home-assistant-app.md) you are signed in through Home Assistant; set a password here only if you also want to use TileMark's own address.
 
 ## Layout
 

@@ -4,7 +4,6 @@ What is planned next, and what each release brought. Changes per version in deta
 
 ## Next (medium)
 
-- [ ] **The sensors in the TileMark integration for Home Assistant:** the server is ready for it (2.19.0); the integration still has to show them.
 - [ ] **Browser extension for Safari:** waits for an Apple developer account. Edge, Chrome and Firefox have it from their stores (see Done).
 - [ ] **Shared groups, later steps** (after testing 2.9.0): a "may change" level next to view only (the database already has room for it), your own order for groups shared with you, and whether stopping a share should still remove its links from the other person straight away. (Notes on shared links stay visible to members, as decided in 2.9.0.)
 
@@ -21,6 +20,10 @@ What is planned next, and what each release brought. Changes per version in deta
 - Sync in both directions between two installations. For now: a view-only copy that follows the other one (2.17.0), or one installation used from everywhere.
 
 ## Done
+
+### 2.19.1
+- [x] The current Home Assistant names everywhere: **app** and **Marketplace**, also in web addresses, folders and the code.
+- [x] The sensors of the server in the TileMark integration for Home Assistant (integration 0.5.0).
 
 ### 2.19.0
 - [x] The sensors of the server through sync, for the TileMark integration for Home Assistant only: a sync key an admin makes for it, next to MQTT.
@@ -125,7 +128,7 @@ What is planned next, and what each release brought. Changes per version in deta
 - [x] Encrypted backups, unlocked with your login password: personal backups by default, daily backups when an admin turns it on, with a recovery key.
 
 ### 2.3.3
-- [x] A complete Documentation tab in the Home Assistant add-on, with screenshots.
+- [x] A complete Documentation tab in the Home Assistant app, with screenshots.
 
 ### 2.3.2
 - [x] A complete guide with screenshots, and a website for it.
@@ -139,7 +142,7 @@ What is planned next, and what each release brought. Changes per version in deta
 - [x] Interface languages (14): English, Dutch and Arabic, chosen by the browser or per account, with right-to-left layout for Arabic.
 
 ### 2.2.0
-- [x] Home Assistant sensors and link-check event through MQTT discovery (add-on: Home Assistant's broker by itself).
+- [x] Home Assistant sensors and link-check event through MQTT discovery (app: Home Assistant's broker by itself).
 - [x] Restore a daily backup of the whole installation from the admin settings, with a safety copy first.
 - [x] Dialogs close with a click outside or Esc.
 
@@ -154,15 +157,15 @@ What is planned next, and what each release brought. Changes per version in deta
 
 ### 2.0.0
 - [x] LinkBoard renamed to TileMark everywhere (clean break: fresh install, then restore the old backup).
-- [x] Home Assistant add-on tested on a real installation (separate accounts, non-admin user, direct port, HA backup and restore, updates) and marked stable.
+- [x] Home Assistant app tested on a real installation (separate accounts, non-admin user, direct port, HA backup and restore, updates) and marked stable.
 
 ### 1.2.1
 - [x] Titles of bot-check and consent screens are no longer saved.
-- [x] Health check: Docker/Dockge show an unhealthy container, and Home Assistant's watchdog restarts the add-on.
-- [x] Add-on release notes shown in Home Assistant; a release is just publishing the tag (the add-on version follows by itself).
+- [x] Health check: Docker/Dockge show an unhealthy container, and Home Assistant's watchdog restarts the app.
+- [x] App release notes shown in Home Assistant; a release is just publishing the tag (the app version follows by itself).
 
 ### 1.2.0
-- [x] Home Assistant add-on with a sidebar panel and Home Assistant sign-in; every HA user gets their own account.
+- [x] Home Assistant app with a sidebar panel and Home Assistant sign-in; every HA user gets their own account.
 - [x] One-time setup code for a new installation.
 - [x] Daily backup of the whole installation, last 7 kept.
 - [x] Card options: picture size, open in the same or a new tab, default group.

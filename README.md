@@ -116,11 +116,11 @@ Full walkthrough: [Getting started](docs/getting-started.md).
 
 [![Add repository to my Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fsevagjb%2Ftilemark)
 
-Add the repository, install **TileMark**, turn on **Show in sidebar** and start it. You're signed in with your Home Assistant account. More: [Home Assistant app](docs/home-assistant-add-on.md).
+Add the repository, install **TileMark**, turn on **Show in sidebar** and start it. You're signed in with your Home Assistant account. More: [Home Assistant app](docs/home-assistant-app.md).
 
 ### Home Assistant integration
 
-Already run TileMark on a server, and only want to see your links in Home Assistant? Install the **[TileMark integration for Home Assistant](https://github.com/sevagjb/ha-tilemark)** through HACS and connect it to your server with a sync key: a sidebar page in TileMark's own look, plus sensors. How: [Sync with another TileMark](docs/follow.md#the-tilemark-integration-for-home-assistant).
+Already run TileMark on a server, and only want to see your links in Home Assistant? Install the **[TileMark integration for Home Assistant](https://github.com/sevagjb/ha-tilemark)** from the **[Home Assistant Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=sevagjb&repository=ha-tilemark&category=integration)** and connect it to your server with a sync key: a sidebar page in TileMark's own look, plus sensors. How: [Sync with another TileMark](docs/follow.md#the-tilemark-integration-for-home-assistant).
 
 ## A closer look
 
@@ -144,7 +144,7 @@ Already run TileMark on a server, and only want to see your links in Home Assist
 | | |
 | --- | --- |
 | [Getting started](docs/getting-started.md) | Install, first account, first links, updating, HTTPS |
-| [Home Assistant app](docs/home-assistant-add-on.md) | Sidebar, accounts, own address, backups |
+| [Home Assistant app](docs/home-assistant-app.md) | Sidebar, accounts, own address, backups |
 | [Sync with another TileMark](docs/follow.md) | A view-only copy in another TileMark, or your links in Home Assistant through the [TileMark integration](https://github.com/sevagjb/ha-tilemark) |
 | [Links and groups](docs/links-and-groups.md) | Everything on the main page, subgroups, and sharing a group |
 | [Import and export](docs/import-export.md) | Bookmarks in, files out, duplicates |

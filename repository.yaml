@@ -1,5 +1,5 @@
 # Lets Home Assistant use this repository as an app repository
-# (Settings → Apps → App store → ⋮ → Repositories). The app is in homeassistant-addon/.
+# (Settings → Apps → App store → ⋮ → Repositories). The app is in homeassistant-app/.
 name: TileMark
 url: https://github.com/sevagjb/tilemark
 maintainer: Sevag Barsoumian

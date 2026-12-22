@@ -116,7 +116,7 @@ Update TileMark: since 2.15.1 it waits a moment and goes on by itself. Home Assi
 Home Assistant checks for updates now and then. Force it: **Settings → Apps → App store → ⋮ → Check for updates**.
 
 **The browser button or an API key doesn't work in Home Assistant.**
-They need TileMark's own address, not the sidebar. See [TileMark's own address](home-assistant-add-on.md#tilemarks-own-address-optional).
+They need TileMark's own address, not the sidebar. See [TileMark's own address](home-assistant-app.md#tilemarks-own-address-optional).
 
 **TileMark stays empty in a Webpage card on my dashboard.**
 TileMark only lets its own address show it in a frame, so other sites can't trick you into clicking in it. Use the TileMark app's sidebar panel, which works as it is. To embed TileMark's Docker address anyway, add your Home Assistant address to the `FRAME_ANCESTORS` [container option](getting-started.md#container-options).

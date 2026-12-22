@@ -41,6 +41,19 @@ The [TileMark integration](https://github.com/sevagjb/ha-tilemark) is a separate
 1. On your server, under **Let others sync from this one**, press **Create sync key** and give it a name, such as *Home Assistant integration*.
 2. In Home Assistant, add the **TileMark** integration and enter the address of your server and the key.
 
+### With the sensors of the server (admin)
+
+The integration can also get the [sensors](home-assistant-sensors.md) that TileMark otherwise sends over MQTT, so that everything is in one place and you need no MQTT broker. This needs TileMark **2.19 or newer** on the server, and a version of the integration that shows them (see [its own guide](https://github.com/sevagjb/ha-tilemark#readme)).
+
+<img src="images/sync-key.webp" width="480" alt="Making a sync key for the Home Assistant integration, with the sensors of this server">
+
+1. On your server, as an admin, tick **For the Home Assistant integration, with the sensors of this server**, and then press **Create sync key**.
+2. Enter that key in the TileMark integration. Do you use the integration already? Its old key can't get the sensors: make a new one, enter it with **Reconfigure**, and remove the old one.
+
+- **Only for the integration.** Another TileMark can't follow with this key, and a key without this choice never gets the sensors. The choice is made when you create the key and can't be changed later.
+- **Only an admin** can make one, because the sensors are about the whole installation. If you stop being an admin, the key reads only your links.
+- What Home Assistant gets is the same as [over MQTT](home-assistant-sensors.md#what-you-get). You can use both, or turn MQTT off.
+
 Everything else, such as installing it, is in [its own guide](https://github.com/sevagjb/ha-tilemark#readme). On the server, it is listed with your other sync keys, under [Who syncs from this server?](#who-syncs-from-this-server)
 
 ## How it works
@@ -59,6 +72,7 @@ The bar at the top says **View only · … is not connected**, and the card says
 | **The other TileMark can't be reached.** | Nothing, if the server is off for a moment: TileMark keeps trying, and the copy stays as it was. Otherwise check the address. |
 | **The links could not be saved here.** | The fault is in the copy, not on the server. Look in its log for the reason, and please [report it](https://github.com/sevagjb/TileMark/issues). |
 | **New key needed** | The sync key was removed on the server, or TileMark was restored on a new machine. Make a new key on the server and enter it. |
+| **That sync key is for the TileMark integration for Home Assistant.** | Make another key on the server, without the choice for the Home Assistant integration. |
 | **There is no TileMark 2.17 or newer at that address.** | Update the server, or check the address: is it TileMark's own page? |
 
 With the [Home Assistant sensors](home-assistant-sensors.md), the copy also has **Main server** (connected or not), **Follows** (its address) and **Last sync**. The main server has a **Follower** sensor for each sync key, so you see there whether the copy still follows.
@@ -85,6 +99,6 @@ Either side can end it, and they don't need each other for that. Did you throw t
 
 ## Is it safe?
 
-A sync key can **read** the links, notes and pictures of one account, and nothing else: it can't change anything, sign in, or see other accounts. Treat it like a password all the same, and make one key per TileMark, so that you can remove one without the other. The server only stores a fingerprint of it, and it is never part of a backup. TileMark sends the key only to the address you typed, also when that address tries to send it on.
+A sync key can **read** the links, notes and pictures of one account, and nothing else: it can't change anything, sign in, or see other accounts. Only a key that an admin made [for the Home Assistant integration](#with-the-sensors-of-the-server-admin) also reads the sensors of the server: counts, times and on/off states, and the names and addresses of what syncs from it. TileMark can't tell who holds a key, so give that one to Home Assistant only. Treat it like a password all the same, and make one key per TileMark, so that you can remove one without the other. The server only stores a fingerprint of it, and it is never part of a backup. TileMark sends the key only to the address you typed, also when that address tries to send it on.
 
 > **A copy is not a backup.** What you delete on the server disappears from the copy too. Keep [backups](backups.md) as well.

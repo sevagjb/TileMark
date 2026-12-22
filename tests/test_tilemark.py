@@ -4069,3 +4069,133 @@ def test_sync_card_names_the_home_assistant_integration(fresh):
     assert '<span class="st">Sync with another TileMark</span>' in page
     assert "Copy of another TileMark" not in page and "View only · copy of" not in page
     assert '<a href="https://github.com/sevagjb/ha-tilemark" target="_blank" rel="noopener">' in page
+
+
+# ------------------------------------------------------------------- 2.19.0: the sensors through sync
+def _status_key(s, name="HA integration"):
+    r = s.post("/api/apikeys", json={"name": name, "scope": "sync", "status": True})
+    assert r.status_code == 200, r.get_json()
+    return {"Authorization": "Bearer " + r.get_json()["key"], "User-Agent": "HomeAssistant-TileMark/0.5.0"}
+
+
+def test_status_only_for_a_key_made_for_the_integration(pair):
+    server, s, home, h, url = pair
+    c, bearer = server.app.test_client(), lambda k: {"Authorization": "Bearer " + k, "User-Agent": "HomeAssistant-TileMark/0.5.0"}
+    where = "/api/sync/status"
+    head = _status_key(s)
+    r = c.get(where, headers=head)
+    assert r.status_code == 200 and "no-store" in r.headers["Cache-Control"]
+    d = r.get_json()
+    assert (d["format"], d["version"], d["install"]) == ("tilemark-status", 1, server._install_mark())
+    assert d["app"] == {"version": server.APP_VERSION, "model": "Docker"}
+    assert c.get("/api/sync", headers=head).status_code == 200  # and the library, as with any sync key
+    # nobody else: a mirror's key (whatever it says it is), an API key, a sign-in, nothing
+    assert c.get(where, headers=bearer(_sync_key(s))).status_code == 403
+    api = s.post("/api/apikeys", json={"name": "phone"}).get_json()["key"]
+    assert c.get(where, headers=bearer(api)).status_code == 401
+    assert c.get(where).status_code == 401 and s.get(where).status_code == 401
+    # a key never becomes one, and only an admin makes them
+    keys = {k["name"]: k for k in s.get("/api/apikeys?scope=sync").get_json()["keys"]}
+    assert (keys["HA integration"]["status"], keys["Home Assistant"]["status"]) == (1, 0)
+    s.patch(f"/api/apikeys/{keys['Home Assistant']['id']}", json={"name": "x", "status": True})
+    assert [k["status"] for k in s.get("/api/apikeys?scope=sync").get_json()["keys"]] == [1, 0]
+    s.post("/api/apikeys", json={"name": "add", "status": True})
+    assert s.get("/api/apikeys").get_json()["keys"][1]["status"] == 0
+    add_user(s, "bob")
+    bob = sign_in(server, "bob", "userpass11")
+    assert bob.post("/api/apikeys", json={"name": "b", "scope": "sync", "status": True}).status_code == 403
+    assert bob.post("/api/apikeys", json={"name": "b", "scope": "sync"}).status_code == 200
+
+
+def test_status_key_of_someone_who_is_no_longer_admin(fresh):
+    A, admin = fresh, setup_admin(fresh)
+    add_user(admin, "bob")
+    bid = next(u["id"] for u in admin.get("/api/users").get_json()["users"] if u["username"] == "bob")
+    admin.patch(f"/api/users/{bid}", json={"is_admin": True})
+    head, c = _status_key(sign_in(A, "bob", "userpass11")), A.app.test_client()
+    assert c.get("/api/sync/status", headers=head).status_code == 200
+    admin.patch(f"/api/users/{bid}", json={"is_admin": False})
+    assert c.get("/api/sync/status", headers=head).status_code == 403
+    assert c.get("/api/sync", headers=head).status_code == 200
+
+
+def test_another_tilemark_cannot_follow_with_the_key_of_the_integration(pair):
+    server, s, home, h, url = pair
+    key = _status_key(s)["Authorization"][7:]
+    r = h.post("/api/follow", json={"action": "connect", "url": url, "key": key})
+    assert r.status_code == 400 and r.get_json()["error"] == home.FOLLOW_HA_KEY
+    # one that is already following and gets that key: told that it needs another one
+    _follow(home, h, url, _sync_key(s))
+    home.set_user_setting(1, "follow_key", key)
+    assert home.follow_sync(1, force=True) is False and home._follow_status(1)["state"] == "key"
+    for path in ("/api/sync", "/api/sync/status", "/api/sync/pictures/x.webp"):
+        r = server.app.test_client().get(path, headers={"Authorization": "Bearer " + key, "User-Agent": home.FOLLOW_AGENT})
+        assert r.status_code == 401 and r.get_json()["integration"] == 1, path
+    assert s.get("/api/apikeys?scope=sync").get_json()["keys"][0]["last_used"] == 0  # and it doesn't count as used
+
+
+def test_every_mqtt_entity_is_in_the_status(pair, monkeypatch):
+    """With everything in use: each entity of MQTT has its value in /api/sync/status, and the same one."""
+    server, s, home, h, url = pair
+    s.post("/api/links", json={"url": "https://a.example"})
+    s.post("/api/links", json={"url": "https://b.example"})
+    head, c = _status_key(s), server.app.test_client()
+    get = lambda: c.get("/api/sync/status", headers=head).get_json()
+    s.post("/api/settings", json={"daily_backup": False})
+    d = get()
+    assert (d["links"], d["broken"], d["last_check"], d["link_check"], d["backup"], d["clouds"], d["following"]) == (2, 0, None, None, None, [], None)
+    server.daily_backup()
+    server.set_setting("cloud_onedrive", json.dumps({"cid": "1", "refresh": "x", "account": "alex@example.com", "folder": "f", "last": 1000000000,
+                                                     "mark": "", "fails": 0, "retry": 0, "problem": "", "login": False}))
+    server.set_setting("cloud_google", json.dumps({"cid": "2", "refresh": "x", "account": "", "folder": "f", "last": 0,
+                                                   "mark": "", "fails": 0, "retry": 0, "problem": "", "login": True}))
+    server.set_user_setting(1, "follow", json.dumps({"cid": "1", "url": "https://links.example.com", "name": "x", "tag": "", "last": 1000000000,
+                                                     "next": 0, "fails": 0, "problem": "", "key_bad": False, "own": 0}))
+    monkeypatch.setattr(server, "_online", lambda: True)
+    monkeypatch.setattr(server, "_check_one", lambda link_id, u, unreachable=None: unreachable.append(link_id) if "a." in u else None)
+    assert server.run_link_check() and _wait(lambda: not server._check["running"])
+    d = get()
+    assert d["broken"] == 1 and d["link_check"] == {"finished": d["last_check"], "checked": 2, "broken": 1, "new_broken": 1}
+    assert d["backup"]["last"] and d["backup"]["encrypted"] is False
+    assert d["clouds"] == [
+        {"id": "onedrive", "name": "OneDrive", "connected": True, "last_upload": "2001-09-09T01:46:40Z"},
+        {"id": "google", "name": "Google Drive", "connected": False, "last_upload": None}]
+    assert d["following"] == {"connected": True, "address": "links.example.com", "last_sync": "2001-09-09T01:00:00Z"}
+    kid = d["followers"][0]["id"]
+    assert d["followers"] == [{"id": kid, "name": "HA integration", "connected": True, "address": "127.0.0.1", "this_key": True}]
+    assert not any(x in json.dumps(d) for x in ("alex@", "a.example", "b.example", "sevag"))  # no account, no links
+    # MQTT: a new entity there has to be added to the status, and here
+    entities = {t.split("/")[-2] for t in server.mqtt.discovery("homeassistant")}
+    assert entities == {"links", "broken", "last_check", "link_check", "last_backup", "backup_encryption", "onedrive", "onedrive_last",
+                        "google", "google_last", "main_server", "follows", "last_sync", f"follower_{kid}"}
+    on = lambda x: "ON" if x else "OFF"
+    assert server.mqtt.stats() == {
+        "links": d["links"], "broken": d["broken"], "last_check": d["last_check"], "last_backup": d["backup"]["last"],
+        "backup_encryption": "OFF", "onedrive": "ON", "onedrive_last": d["clouds"][0]["last_upload"], "google": "OFF", "google_last": None,
+        "main_server": on(d["following"]["connected"]), "follows": d["following"]["address"], "last_sync": d["following"]["last_sync"],
+        "followers": {str(kid): {"state": "ON", "address": "127.0.0.1"}}}
+
+
+def test_status_leaves_the_library_alone(pair):
+    """Its values change often: they have a tag of their own, and don't make the library come again."""
+    server, s, home, h, url = pair
+    s.post("/api/links", json={"url": "https://a.example"})
+    head, c = _status_key(s), server.app.test_client()
+    ask = lambda path, tag="": c.get(path, headers={**head, "If-None-Match": tag})
+    c.get("/api/sync/status", headers=head)  # the key itself counts as connected from now on
+    lib, st = ask("/api/sync").headers["ETag"], ask("/api/sync/status").headers["ETag"]
+    assert ask("/api/sync", lib).status_code == 304 and ask("/api/sync/status", st).status_code == 304
+    _sync_key(s, "Office Docker")
+    assert ask("/api/sync", lib).status_code == 304 and ask("/api/sync/status", st).status_code == 200
+
+
+def test_sync_keys_from_before_2_19_have_no_status(tmp_path):
+    A = load_app(tmp_path)
+    key = _sync_key(setup_admin(A))
+    con = sqlite3.connect(A.DB_PATH)
+    con.execute("ALTER TABLE api_keys DROP COLUMN status")
+    con.commit()
+    con.close()
+    c, head = load_app(tmp_path).app.test_client(), {"Authorization": "Bearer " + key}
+    assert c.get("/api/sync", headers=head).status_code == 200
+    assert c.get("/api/sync/status", headers=head).status_code == 403

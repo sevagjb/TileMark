@@ -796,6 +796,8 @@ body .list.thumb-xs .actions { top: 50%; transform: translateY(-50%); inset-inli
       <p class="hint"><a href="https://github.com/sevagjb/ha-tilemark" target="_blank" rel="noopener">About the TileMark integration for Home Assistant</a></p>
       <div id="syKeys"></div>
       <div id="syShow" hidden><p class="hint" id="syFor"></p><input class="keybox" id="syVal" type="text" readonly><p class="hint">Copy it now; it is shown only this once.</p></div>
+      <div id="syStatusBox" hidden><label class="check"><input id="syStatus" type="checkbox"> For the Home Assistant integration, with the sensors of this server</label>
+      <p class="hint">Home Assistant then also gets the number of links and broken links, the backups, the cloud storage and who syncs from here, for the whole installation. Another TileMark can't use this key.</p></div>
       <div class="row" style="justify-content:flex-start;margin-top:8px"><button class="btn" type="button" id="syMake">Create sync key</button></div>
     </div>
   </div></details>
@@ -2029,6 +2031,7 @@ async function refreshAuth() {
   $("auUser").value = a.username || ""; $("auPass").value = ""; $("auCur").value = "";
   $("settingsBtn").hidden = !a.is_admin;
   if (!a.is_admin && drawer === $("settingsDlg")) closeDrawer();
+  $("syStatusBox").hidden = !a.is_admin; if (!a.is_admin) $("syStatus").checked = false;
   setSum("account", a.username + (a.is_admin ? " · " + t("admin") : ""));
   setSum("save", a.api_keys ? (a.api_keys === 1 ? t("{n} API key", { n: 1 }) : t("{n} API keys", { n: a.api_keys })) : "");
   showBackupHow(a);
@@ -2092,6 +2095,7 @@ const keyText = k => !k.last_used ? t("Not used yet") : k.connected ? t("Connect
 const keyApp = k => { const m = /^(?:(Docker|Home Assistant app) )?(\S+)$/.exec(k.last_app || ""); return m ? (m[1] === "Docker" ? "Docker" : m[1] ? t("Home Assistant app") : "TileMark") + " " + m[2] : ""; };
 const keyLine = k => [keyApp(k), k.last_ip].filter(Boolean).flatMap((x, i) => [...(i ? [" · "] : []), el("bdi", { textContent: x })]);
 const keyInfo = (k, title) => [el("span", { className: "dot " + keyDot(k) }), el("b", { textContent: title }), el("span", { className: "pill", textContent: keyText(k) }),
+  ...(k.status ? [" ", el("span", { className: "pill", textContent: t("With sensors") })] : []),
   ...(k.last_used ? [el("small", {}, ...keyLine(k)), el("small", { textContent: t("Last synced {when}", { when: ago(k.last_used) }) })] : [])];
 async function refreshSync(quiet) {
   const before = syKeys;
@@ -2138,9 +2142,10 @@ $("syStop").onclick = () => {
   $("stopDlg").showModal();
 };
 $("syMake").onclick = async () => {
-  const name = prompt(t("A name for this key, so you know which TileMark uses it (for example Home Assistant):"), "Home Assistant");
+  const status = $("syStatus").checked;
+  const name = prompt(t("A name for this key, so you know which TileMark uses it (for example Home Assistant):"), status ? "Home Assistant integration" : "Home Assistant");
   if (name === null || !name.trim()) return;
-  try { const r = await api("POST", "api/apikeys", { name, scope: "sync" }); await refreshSync();
+  try { const r = await api("POST", "api/apikeys", { name, scope: "sync", status }); $("syStatus").checked = false; await refreshSync();
         $("syFor").textContent = t("New sync key “{name}”:", { name: r.name }); $("syVal").value = r.key; $("syShow").hidden = false; $("syVal").select(); } catch (e) { toast(e.message); }
 };
 $("keyNew").onclick = async () => {

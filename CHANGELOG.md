@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.19.0
+
+The sensors of your server in Home Assistant without MQTT, through the TileMark integration. Nothing needs to be done after updating, and the MQTT sensors work as before.
+
+### New
+- **The sensors of the server through sync.** An admin can make a sync key **For the Home Assistant integration, with the sensors of this server**, in **👤 Your account → Sync with another TileMark**. With it, the [TileMark integration](https://github.com/sevagjb/ha-tilemark) can read everything TileMark sends over MQTT: links and broken links, the last link check and its result, the backups, the cloud storage, the main server and the followers. The integration needs a version that shows them; that one comes after this release.
+- **Only for Home Assistant.** Another TileMark can't follow with such a key, and says so. The keys you already have, and new ones without this choice, can't read the sensors.
+- Only an admin can make one, because the sensors are about the whole installation. If that person is no longer an admin, the key reads only their links.
+
+### Better
+- A sync key that can read the sensors says **With sensors** in the list of keys and in **⚙ Settings → Connections**.
+
 ## 2.18.1
 
 Clearer names for syncing, and the TileMark integration for Home Assistant. Nothing needs to be done after updating.

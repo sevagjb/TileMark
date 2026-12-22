@@ -233,6 +233,8 @@ def init_db():
             c.execute("ALTER TABLE api_keys ADD COLUMN last_ip TEXT NOT NULL DEFAULT ''")  # where a follower asks from
         if "last_app" not in kcols:  # 2.18
             c.execute("ALTER TABLE api_keys ADD COLUMN last_app TEXT NOT NULL DEFAULT ''")  # and what it says it is
+        if "status" not in kcols:  # 2.19: 1 = made for the Home Assistant integration, also reads the server's status
+            c.execute("ALTER TABLE api_keys ADD COLUMN status INTEGER NOT NULL DEFAULT 0")
         # The one key of 2.10 and earlier (also in an older backup that was just restored)
         # becomes the account's first key, so Shortcuts and the extension keep working.
         for r in c.execute("SELECT id, api_key_hash FROM users WHERE api_key_hash != ''").fetchall():
@@ -1115,6 +1117,10 @@ def run_link_check(uid=None):
                 set_setting("linkcheck_last", now)
                 with _check_lock:
                     checked, new_broken = _check["total"], _check["new_broken"]
+                with db() as c:
+                    broken = c.execute("SELECT COUNT(*) FROM links WHERE broken=1").fetchone()[0]
+                set_setting("linkcheck_result", json.dumps(
+                    {"finished": int(now), "checked": checked, "broken": broken, "new_broken": new_broken}))
                 mqtt.check_finished(checked, new_broken)  # a check of every account (weekly or an admin's)
         except Exception:
             app.logger.exception("link check failed")
@@ -1254,6 +1260,39 @@ def supervisor_panel():
     # Home Assistant registers the sidebar page under the app's slug. The older
     # /hassio/ingress/<slug> route no longer exists and lands on the default dashboard.
     return f"homeassistant://{data['slug']}"
+
+
+def _iso(ts):
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(ts)) if ts else None
+
+
+def server_status(kid=0):
+    """What Home Assistant gets to know about this installation: counts, times and on/off states.
+    The one source for both ways there, MQTT and GET /api/sync/status, so that they always say
+    the same. What isn't in use is None or an empty list. `kid`: the sync key that asks."""
+    with db() as c:
+        links, broken = c.execute("SELECT COUNT(*), COALESCE(SUM(broken), 0) FROM links").fetchone()
+    # the newest daily backup of the whole installation (not the safety copies made before a restore)
+    daily = [b["made_at"] for b in all_backups() if b["kind"] == "daily"]
+    copies = [f for _, f in followers()]  # several accounts: good only when all are, and the one longest ago
+    sync = min((f["last"] for f in copies), default=0)
+    try:
+        check = json.loads(get_setting("linkcheck_result", "") or "null")
+    except ValueError:
+        check = None
+    return {
+        "links": links, "broken": broken, "last_check": _iso(int(get_setting("linkcheck_last", "0"))),
+        # the last finished check of all links: the "Link check" event
+        "link_check": {**check, "finished": _iso(check["finished"])} if check else None,
+        "backup": {"last": _iso(max(daily, default=0)), "encrypted": backup_encryption_on()} if daily or daily_backup_on() else None,
+        "clouds": [{"id": c.key, "name": c.name, "connected": c.connected(), "last_upload": _iso(st["last"])}
+                   for c in CLOUDS.values() if (st := c.state())],
+        "following": {"connected": all(map(_follow_ok, copies)),
+                      "address": ", ".join(sorted({urlsplit(f["url"]).netloc for f in copies}))[:250],
+                      "last_sync": _iso(sync - sync % 3600)} if copies else None,  # whole hours: not a new value every 5 minutes
+        "followers": [{"id": r["id"], "name": r["name"], "connected": time.time() - r["last_used"] < FOLLOWER_LOST,
+                       "address": r["last_ip"], "this_key": r["id"] == kid} for r in sync_key_rows()],
+    }
 
 
 class MqttBridge:
@@ -1410,25 +1449,17 @@ class MqttBridge:
         }
 
     def stats(self):
-        with db() as c:
-            links, broken = c.execute("SELECT COUNT(*), COALESCE(SUM(broken), 0) FROM links").fetchone()
-        last = int(get_setting("linkcheck_last", "0"))
-        iso = lambda ts: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(ts)) if ts else None
-        # the newest daily backup of the whole installation (not the safety copies made before a restore)
-        backup = max((b["made_at"] for b in all_backups() if b["kind"] == "daily"), default=0)
-        copies = [f for _, f in followers()]  # several accounts: good only when all are, and the one longest ago
-        sync = min((f["last"] for f in copies), default=0)
-        more = {"main_server": "ON" if all(map(_follow_ok, copies)) else "OFF",
-                "last_sync": iso(sync - sync % 3600),
-                "follows": ", ".join(sorted({urlsplit(f["url"]).netloc for f in copies}))[:250]} if copies else {}  # whole hours: not a new value every 5 minutes
-        asked = {str(r["id"]): {"state": "ON" if time.time() - r["last_used"] < FOLLOWER_LOST else "OFF", "address": r["last_ip"]}
-                 for r in sync_key_rows()}
-        if asked:
-            more["followers"] = asked
-        return {**more, "links": links, "broken": broken, "last_check": iso(last), "last_backup": iso(backup),
-                "backup_encryption": "ON" if backup_encryption_on() else "OFF",
-                **{k: v for c in CLOUDS.values() if (st := c.state())
-                   for k, v in ((c.key, "ON" if c.connected() else "OFF"), (c.key + "_last", iso(st["last"])))}}
+        """What server_status() says, in the shape of the MQTT messages."""
+        st = server_status()
+        on, f = (lambda x: "ON" if x else "OFF"), st["following"]
+        more = {"main_server": on(f["connected"]), "last_sync": f["last_sync"], "follows": f["address"]} if f else {}
+        if st["followers"]:
+            more["followers"] = {str(x["id"]): {"state": on(x["connected"]), "address": x["address"]} for x in st["followers"]}
+        for c in st["clouds"]:
+            more.update({c["id"]: on(c["connected"]), c["id"] + "_last": c["last_upload"]})
+        backup = st["backup"] or {"last": None, "encrypted": backup_encryption_on()}
+        return {**more, "links": st["links"], "broken": st["broken"], "last_check": st["last_check"],
+                "last_backup": backup["last"], "backup_encryption": on(backup["encrypted"])}
 
     # -- connection
     def start(self):
@@ -1763,9 +1794,13 @@ def key_user(scope=""):
         return None
     digest = _key_hash(sent[7:].strip())
     with db() as c:
-        k = c.execute("SELECT id, user_id, hash, last_used FROM api_keys WHERE hash=? AND scope=?", (digest, scope)).fetchone()
+        k = c.execute("SELECT id, user_id, hash, last_used, status FROM api_keys WHERE hash=? AND scope=?", (digest, scope)).fetchone()
         if not k or not secrets.compare_digest(k["hash"], digest):
             return None
+        if k["status"] and (request.headers.get("User-Agent") or "").startswith("TileMark/"):
+            g.wrong_kind = True  # made for the Home Assistant integration: no other TileMark may follow with it
+            return None
+        g.sync_key = k
         now = int(time.time())
         if now - k["last_used"] > 60:
             c.execute("UPDATE api_keys SET last_used=?, last_ip=?, last_app=? WHERE id=?",
@@ -1990,7 +2025,7 @@ def _check_new_credentials(username, password, need_password=True):
 OPEN_ENDPOINTS = {"login_page", "api_login", "api_login_totp", "passkey_login_options", "passkey_login", "auth_status", "api_setup", "icon", "save_page", "manifest",
                   "service_worker", "healthz", "i18n_script", "passkey_script"}
 KEY_ENDPOINTS = {"create_link", "list_groups"}  # all an API key may do: add links, read group names
-SYNC_ENDPOINTS = {"sync_library", "sync_picture"}  # all a sync key may do: read its account's library
+SYNC_ENDPOINTS = {"sync_library", "sync_picture", "sync_status"}  # all a sync key may do: read its account's library (and the last one: see there)
 # Everything that changes one's own links, groups or pictures: refused while the account is a
 # view-only copy of another TileMark.
 LIBRARY_ENDPOINTS = {"create_link", "set_thumb", "drop_thumb", "order_links", "bulk_links", "update_link", "refresh_link", "delete_link",
@@ -2081,6 +2116,8 @@ def require_login():
         return _view_only()
     if request.endpoint in SYNC_ENDPOINTS:  # by key only: a browser has no use for these
         g.user = key_user("sync")
+        if g.user is None and g.get("wrong_kind"):
+            return jsonify(error=FOLLOW_HA_KEY, sync=1, integration=1), 401
         return None if g.user else (jsonify(error="This sync key is not valid.", sync=1), 401)
     if _foreign_request():
         return jsonify(error="This request came from another website and was refused."), 403
@@ -2713,7 +2750,7 @@ def _key_name(d):
 @app.get("/api/apikeys")
 def list_api_keys():
     with db() as c:
-        rows = c.execute("SELECT id, name, prefix, created_at, last_used, last_ip, last_app FROM api_keys WHERE user_id=? AND scope=? ORDER BY created_at, id",
+        rows = c.execute("SELECT id, name, prefix, created_at, last_used, last_ip, last_app, status FROM api_keys WHERE user_id=? AND scope=? ORDER BY created_at, id",
                          (me(), _key_scope(request.args))).fetchall()
     # connected: by this server's clock, which the browser's may differ from
     return jsonify(keys=[{**dict(r), "connected": time.time() - r["last_used"] < FOLLOWER_LOST} for r in rows], max=MAX_API_KEYS)
@@ -2727,14 +2764,18 @@ def make_api_key():
     if not name:
         return jsonify(error="Give the key a name, for example iPhone or Edge on the laptop."), 400
     scope = _key_scope(d)
+    # chosen when the key is made and never changed: a key another TileMark may have can't become one
+    status = scope == "sync" and d.get("status") is True
+    if status and not g.user["is_admin"]:  # the status is about the whole installation
+        return jsonify(error="Only an admin can do this."), 403
     key = ("tmsync_" if scope else "tm_") + secrets.token_urlsafe(32)
     with db() as c:
         if c.execute("SELECT COUNT(*) FROM api_keys WHERE user_id=? AND scope=?", (me(), scope)).fetchone()[0] >= MAX_API_KEYS:
             return jsonify(error="You have the most API keys an account can have. Remove one you no longer use first."), 400
         if c.execute("SELECT 1 FROM api_keys WHERE user_id=? AND name=? COLLATE NOCASE AND scope=?", (me(), name, scope)).fetchone():
             return jsonify(error="You already have a key with that name."), 409
-        kid = c.execute("INSERT INTO api_keys (user_id, name, hash, prefix, created_at, scope) VALUES (?,?,?,?,?,?)",
-                        (me(), name, _key_hash(key), key[:11] if scope else key[:7], int(time.time()), scope)).lastrowid
+        kid = c.execute("INSERT INTO api_keys (user_id, name, hash, prefix, created_at, scope, status) VALUES (?,?,?,?,?,?,?)",
+                        (me(), name, _key_hash(key), key[:11] if scope else key[:7], int(time.time()), scope, int(status))).lastrowid
     if scope:
         mqtt.reannounce()  # the follower gets its own entity
     return jsonify(key=key, id=kid, name=name)
@@ -5017,6 +5058,8 @@ def cloud_restore(key):
 #
 # On the server being followed: the person makes a sync key. With that key another TileMark
 # can read this one account's links, groups and pictures (GET /api/sync), and nothing else.
+# An admin can make one for the Home Assistant integration instead (api_keys.status): it also
+# reads the status of the server (GET /api/sync/status), and no TileMark can follow with it.
 #
 # On the follower:
 # * Every FOLLOW_EVERY seconds it asks whether anything changed (an ETag: when nothing did,
@@ -5033,7 +5076,9 @@ FOLLOW_NOT_SAVED = "The links could not be saved here. The log of this TileMark 
 FOLLOW_LOST_AFTER = 3  # failures in a row before it counts as disconnected
 FOLLOW_MAX = 100 * MB
 FOLLOW_DIR = os.path.join(DATA_DIR, "before-copy")
+FOLLOW_HA_KEY = "That sync key is for the TileMark integration for Home Assistant. Make another one for this TileMark."
 SYNC_FORMAT = "tilemark-sync"
+STATUS_FORMAT = "tilemark-status"
 SYNC_LINK_COLS = ("id", "url", "title", "description", "group_id", "custom_title", "created_at", "position", "pinned",
                   "note", "opened_at", "custom_thumb", "broken", "thumb", "thumb_kind", "final_key")
 _follow_wake = threading.Event()
@@ -5076,6 +5121,16 @@ def _install_mark():
 
 
 # -- the side that is followed
+def _sync_answer(data):
+    """As JSON, or empty (304) when the one who asks has exactly this already."""
+    body = json.dumps(data, ensure_ascii=False, sort_keys=True).encode("utf-8")
+    tag = hashlib.sha256(body).hexdigest()[:32]
+    resp = Response(status=304) if request.if_none_match.contains(tag) else Response(body, mimetype="application/json")
+    resp.set_etag(tag)
+    resp.headers["Cache-Control"] = "private, no-store"
+    return resp
+
+
 @app.get("/api/sync")
 def sync_library():
     """Everything in this account's library, for the holder of a sync key."""
@@ -5084,16 +5139,20 @@ def sync_library():
     with db() as c:
         groups = [dict(r) for r in c.execute("SELECT id, parent_id, name, color, position FROM groups WHERE user_id=? ORDER BY id", (me(),))]
         links = [dict(r) for r in c.execute(f"SELECT {', '.join(SYNC_LINK_COLS)} FROM links WHERE user_id=? ORDER BY id", (me(),))]
-    body = json.dumps({"format": SYNC_FORMAT, "version": 1, "install": _install_mark(), "username": g.user["username"],
-                       "groups": groups, "links": links}, ensure_ascii=False, sort_keys=True).encode("utf-8")
-    tag = hashlib.sha256(body).hexdigest()[:32]
-    if request.if_none_match.contains(tag):
-        resp = Response(status=304)
-    else:
-        resp = Response(body, mimetype="application/json")
-    resp.set_etag(tag)
-    resp.headers["Cache-Control"] = "private, no-store"
-    return resp
+    return _sync_answer({"format": SYNC_FORMAT, "version": 1, "install": _install_mark(), "username": g.user["username"],
+                         "groups": groups, "links": links})
+
+
+@app.get("/api/sync/status")
+def sync_status():
+    """The sensors of this installation, for the TileMark integration for Home Assistant only: with a
+    key an admin made for it, and as long as they are an admin. Apart from /api/sync, because these
+    values change often and the library would be sent again each time."""
+    if not g.sync_key["status"] or not g.user["is_admin"]:
+        return jsonify(error="This sync key can't read the status of the server.", sync=1), 403
+    return _sync_answer({"format": STATUS_FORMAT, "version": 1, "install": _install_mark(),
+                         "app": {"version": APP_VERSION, "model": "Home Assistant app" if HA_ADDON else "Docker"},
+                         **server_status(g.sync_key["id"])})
 
 
 @app.get("/api/sync/pictures/<name>")
@@ -5169,6 +5228,8 @@ def _follow_fetch(session, base, key, private, etag=""):
             d = None
         if not isinstance(d, dict):
             d = {}
+        if d.get("integration") and r.status_code == 401:
+            raise FollowError(FOLLOW_HA_KEY, key=True)
         if d.get("sync") and r.status_code == 401:
             raise FollowError("The sync key is not valid. Make a new one on the other TileMark.", key=True)
         if d.get("sync") and r.status_code == 409:

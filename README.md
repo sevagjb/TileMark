@@ -31,7 +31,7 @@
 - **Everywhere you are.** One page in any browser, on any device. Save from a browser button, your phone's Share menu, or a script.
 - **Yours, and private.** Runs on your own server with one container and one data folder. No cloud service needed, no tracking. Each person in your home gets their own private links, shares a group only when they choose to, and backups are encrypted with your login password.
 - **Tidy by itself.** Duplicates are recognised, tracking junk is stripped from addresses, and a weekly check finds links that stopped working.
-- **At home in Home Assistant.** Install it as an app with its own sidebar page, and get sensors and notifications through MQTT. Or keep TileMark on your server and show its links in Home Assistant with the [TileMark integration](https://github.com/sevagjb/ha-tilemark).
+- **At home in Home Assistant.** Install it as an app with its own sidebar page, and get sensors and notifications through MQTT. Or keep TileMark on your server and show its links in Home Assistant with the [TileMark integration](https://github.com/sevagjb/ha-tilemark); it can also get the sensors, without MQTT.
 
 ## Features
 
@@ -153,7 +153,7 @@ Already run TileMark on a server, and only want to see your links in Home Assist
 | [Broken links](docs/broken-links.md) | The weekly check |
 | [Accounts and security](docs/accounts-and-security.md) | People, what an admin can do, two-factor sign-in, passkeys, devices, passwords, reset, uploads, container user |
 | [Backups](docs/backups.md) | Your own, daily, restoring, and what happens to shared groups |
-| [Home Assistant sensors](docs/home-assistant-sensors.md) | Sensors and notifications over MQTT |
+| [Home Assistant sensors](docs/home-assistant-sensors.md) | Sensors and notifications over MQTT, and through the TileMark integration |
 | [Settings](docs/settings.md) | Every option, card by card |
 | [Questions and troubleshooting](docs/faq.md) | Common questions and fixes |
 | [Glossary and rules](docs/glossary.md) | What each word means, the rules TileMark always follows, where each choice is kept |

@@ -108,6 +108,8 @@ with sync_playwright() as pw:
     p.click("#importBtn"); p.fill("#iText","https://www.home-assistant.io/docs/?utm_campaign=x\nhttps://nodered.org/#start\nhttps://www.printables.com\nhttps://www.thingiverse.com/\nhttps://www.thingiverse.com"); save("import"); p.click("#iGo"); p.wait_for_selector("#reviewDlg[open]"); p.wait_for_timeout(4500); save("import-review")
     p.locator("#reviewDlg button",has_text="Discard all").click(); p.wait_for_timeout(300)
     go("",[],start="empty"); save("start-screen"); p.click("#accountBtn"); save("settings"); p.locator("#accountDlg summary",has_text="Two-factor").click(); save("settings-2fa")
+    p.locator("#accountDlg summary",has_text="Sync with another").click(); p.check("#syStatus"); p.wait_for_timeout(300); p.locator("#syMake").scroll_into_view_if_needed()
+    d=p.locator("#accountDlg").bounding_box(); y=p.locator("#syOff h4").nth(1).bounding_box()["y"]-12; e=p.locator("#syMake").bounding_box(); save("sync-key",clip={"x":d["x"],"y":y,"width":d["width"],"height":e["y"]+e["height"]+16-y})
     c.post("/api/backups/encryption",json={"action":"on","password":"adminpass1","confirm":True})
     go("",[],start="empty"); p.click("#settingsBtn"); p.wait_for_timeout(400); p.locator("#settingsDlg summary",has_text="Restore the whole").click(); p.wait_for_timeout(500)
     d=p.locator("#settingsDlg").bounding_box(); save("backup-encryption",clip={"x":d["x"],"y":d["y"],"width":d["width"],"height":min(d["height"],620)})

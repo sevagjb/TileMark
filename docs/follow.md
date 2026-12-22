@@ -36,7 +36,7 @@ Use the **https** address of your server if you have one, for example the one of
 
 ## The TileMark integration for Home Assistant
 
-The [TileMark integration](https://github.com/sevagjb/ha-tilemark) is a separate project for Home Assistant, installed from the **Home Assistant Marketplace** (called HACS before Home Assistant 2026.11). It adds a sidebar page that shows the links, groups, notes and pictures of one account on your server, in TileMark's own look, plus sensors such as **Last sync** and **Server reachable**. It doesn't run a TileMark of its own; you add and change links on your server.
+The [TileMark integration](https://github.com/sevagjb/ha-tilemark) is a separate project for Home Assistant, installed from the **Home Assistant Marketplace**. It adds a sidebar page that shows the links, groups, notes and pictures of one account on your server, in TileMark's own look, plus sensors such as **Last sync** and **Server reachable**. It doesn't run a TileMark of its own; you add and change links on your server.
 
 1. On your server, under **Let others sync from this one**, press **Create sync key** and give it a name, such as *Home Assistant integration*.
 2. In Home Assistant, [open TileMark in the Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=sevagjb&repository=ha-tilemark&category=integration) and install it. Or go to **Settings → Marketplace** and add `https://github.com/sevagjb/ha-tilemark` as a custom repository, category **Integration**. Then restart Home Assistant.

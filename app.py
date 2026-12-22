@@ -1693,16 +1693,14 @@ def print_setup_code():
 
 
 # ------------------------------------------------- Home Assistant app
-# As an app (TILEMARK_HA_ADDON=1, set by the app's config.yaml) TileMark
+# As an app (TILEMARK_HA_APP=1, set by the app's config.yaml) TileMark
 # also opens in the Home Assistant sidebar through "ingress". There, Home Assistant
 # has already signed the person in and tells the app who it is in X-Remote-User-*
 # headers; the Supervisor removes any copies a browser tries to send. Those headers
 # are believed only in app mode and only from the Supervisor's own address, so a
 # request on the direct port can never use them. Every HA user gets their own
 # TileMark account on first visit: the first one, and HA admins, become admins.
-# The setting keeps its old name: Home Assistant reads config.yaml from main, also while the
-# newest released image is still an older one that only knows this name.
-HA_APP = os.environ.get("TILEMARK_HA_ADDON") == "1"
+HA_APP = os.environ.get("TILEMARK_HA_APP") == "1"
 HA_PROXY = "172.30.32.2"
 HA_ADMIN_GROUP = "system-admin"
 

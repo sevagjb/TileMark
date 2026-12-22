@@ -5,8 +5,8 @@
 The names Home Assistant uses now, everywhere. Nothing needs to be done after updating, and nothing works differently.
 
 ### Better
-- **Marketplace instead of HACS.** Since Home Assistant 2026.11, HACS is built in and called the **Marketplace**. The README and the guide now say how to install the [TileMark integration](https://github.com/sevagjb/ha-tilemark) from there, with a link that opens it.
-- **"App" instead of "add-on", now in the last places too.** The texts said it since 2.4.4; now the guide's web address, the folder in the repository and the code do as well. The old address of the guide page on the website sends you on to the new one.
+- **Home Assistant Marketplace.** The Marketplace is part of Home Assistant since 2026.11. The README and the guide now say how to install the [TileMark integration](https://github.com/sevagjb/ha-tilemark) from there, with a link that opens it.
+- **Home Assistant app**, now in the last places too. The texts said it since 2.4.4; now the guide's web address, the folder in the repository, the code and the older release notes do as well. The old address of the guide page on the website sends you on to the new one.
 - The guide says which version of the integration shows the sensors of the server: 0.5 or newer.
 
 ## 2.19.0
@@ -376,7 +376,7 @@ A security update. Updating is recommended for everyone. **After updating, every
 ## 2.4.4
 
 ### Changed
-- **"App" instead of "add-on".** Home Assistant calls add-ons *apps* since 2026.2. TileMark's Home Assistant page, the guide, the Settings hint for the direct port (English, Nederlands, العربية) and the device model in Home Assistant now say app. Menu paths point to **Settings → Apps → App store**. Web addresses of the guide pages stay the same.
+- **TileMark is a Home Assistant "app".** That is what Home Assistant calls it since 2026.2. TileMark's Home Assistant page, the guide, the Settings hint for the direct port (English, Nederlands, العربية) and the device model in Home Assistant now say app. Menu paths point to **Settings → Apps → App store**. Web addresses of the guide pages stay the same.
 - **Home Assistant app meets the current app standards.** The image carries the labels Home Assistant reads (type, version and architecture). The app's settings no longer use the outdated *watchdog* line: Home Assistant now restarts TileMark through the image's own health check, as before. Every change to the app is checked with the community app linter.
 - The app's Documentation tab has a **License** section (MIT).
 
@@ -400,7 +400,7 @@ A security update. Updating is recommended for everyone. **After updating, every
 ## 2.4.1
 
 ### Fixed
-- **YouTube links blocked in the Home Assistant sidebar.** A left click showed "www.youtube.com is blocked" (ERR_BLOCKED_BY_RESPONSE), while right-click → Open in new tab worked. Home Assistant shows add-ons in a sandboxed frame, a tab opened from it inherits the sandbox, and sites that send a Cross-Origin-Opener-Policy (YouTube, X …) refuse to load in a sandboxed tab. Tabs are now opened from Home Assistant's own page, which isn't sandboxed. On TileMark's own address nothing changes.
+- **YouTube links blocked in the Home Assistant sidebar.** A left click showed "www.youtube.com is blocked" (ERR_BLOCKED_BY_RESPONSE), while right-click → Open in new tab worked. Home Assistant shows apps in a sandboxed frame, a tab opened from it inherits the sandbox, and sites that send a Cross-Origin-Opener-Policy (YouTube, X …) refuse to load in a sandboxed tab. Tabs are now opened from Home Assistant's own page, which isn't sandboxed. On TileMark's own address nothing changes.
 - **Open all in tabs** said "Your browser blocked N tabs" even when every tab opened.
 - **Passwords are hidden while you type them.** The questions for a password (setting up encrypted backups, turning encryption on or off, a new recovery key, restoring an encrypted backup, two-factor sign-in, a new password for someone in People) used the browser's own box, which shows what is typed. They now use TileMark's own window, hidden by default. Every password field has a button to show what you typed.
 - **Restoring a protected backup with no password** looked like nothing happened. The message was there, but behind the Settings window. Messages now always appear on top, and a missing password is said right away, next to the password field.
@@ -420,10 +420,10 @@ A security update. Updating is recommended for everyone. **After updating, every
 ## 2.3.3
 
 ### Changed
-- **Home Assistant add-on: a complete Documentation tab.** It now explains every part of TileMark (saving links, groups, import, duplicates, broken links, settings, backups, sensors, TileMark's own address, troubleshooting) with screenshots, instead of a short summary. The Info tab got a picture and a feature list.
+- **Home Assistant app: a complete Documentation tab.** It now explains every part of TileMark (saving links, groups, import, duplicates, broken links, settings, backups, sensors, TileMark's own address, troubleshooting) with screenshots, instead of a short summary. The Info tab got a picture and a feature list.
 
 ### Fixed
-- The add-on's Info tab showed a broken picture after the screenshots moved. The add-on's pictures now point to the release they belong to, so they keep working when the guide changes.
+- The app's Info tab showed a broken picture after the screenshots moved. The app's pictures now point to the release they belong to, so they keep working when the guide changes.
 
 ## 2.3.2
 
@@ -441,10 +441,10 @@ A security update. Updating is recommended for everyone. **After updating, every
 
 ### New
 - **Settings in cards:** every section opens and closes with a click on its title, and shows a short status while closed (for example "Two-factor sign-in: Off" or "Home Assistant sensors: Connected"). Open cards are remembered. Admin sections are grouped at the bottom.
-- **Home Assistant sensors:** a device name you can set, a **Visit** link on the device page back to TileMark (for the add-on, its sidebar page), and the device ID with a **New ID** button.
+- **Home Assistant sensors:** a device name you can set, a **Visit** link on the device page back to TileMark (for the app, its sidebar page), and the device ID with a **New ID** button.
 
 ### Fixed
-- Two TileMarks made from the same database (for example the add-on and a Docker one) showed up in Home Assistant as one device and kept pushing each other off the MQTT broker. Each connection now has its own client name, and **New ID** separates the devices.
+- Two TileMarks made from the same database (for example the app and a Docker one) showed up in Home Assistant as one device and kept pushing each other off the MQTT broker. Each connection now has its own client name, and **New ID** separates the devices.
 
 ## 2.3.0
 
@@ -455,13 +455,13 @@ A security update. Updating is recommended for everyone. **After updating, every
 ## 2.2.0
 
 ### New
-- **Home Assistant sensors over MQTT:** TileMark appears in Home Assistant as a device with sensors for links, broken links and the last weekly check, plus an event when that check finishes (with the number of newly broken links), set up by MQTT discovery. Settings → Home Assistant sensors; in the add-on it uses Home Assistant's broker by itself.
+- **Home Assistant sensors over MQTT:** TileMark appears in Home Assistant as a device with sensors for links, broken links and the last weekly check, plus an event when that check finishes (with the number of newly broken links), set up by MQTT discovery. Settings → Home Assistant sensors; in the app it uses Home Assistant's broker by itself.
 - **Restore the whole installation from a daily backup** in the admin settings, with Download, Restore and "Make a backup now". The admin types the backup's date to confirm, and a safety copy of the current state is made first, so a restore can be undone.
 - The version number is shown at the bottom of Settings.
 
 ### Changed
 - Dialogs (Settings, Export, Duplicates, editing) close with a click outside them or with Esc. The import review and Settings while recovery codes are shown stay open, so nothing is lost by accident.
-- In the Home Assistant add-on, the start-up message for a new installation points to the sidebar instead of a setup code.
+- In the Home Assistant app, the start-up message for a new installation points to the sidebar instead of a setup code.
 
 ## 2.1.0
 
@@ -481,10 +481,10 @@ A security update. Updating is recommended for everyone. **After updating, every
 ## 2.0.0
 
 ### LinkBoard is now TileMark
-- New name everywhere: the app, the container image (`ghcr.io/sevagjb/tilemark`), the repository (`sevagjb/TileMark`), the Home Assistant add-on (slug `tilemark`), commands (`docker exec tilemark …`), settings (`TILEMARK_*`), the database file and the backup format.
+- New name everywhere: the app, the container image (`ghcr.io/sevagjb/tilemark`), the repository (`sevagjb/TileMark`), the Home Assistant app (slug `tilemark`), commands (`docker exec tilemark …`), settings (`TILEMARK_*`), the database file and the backup format.
 - This is a clean break, not an upgrade: install TileMark fresh and restore your LinkBoard backup in **Settings → Restore**. LinkBoard backup files (`.lbk` and `.zip`) are accepted, encrypted or not.
 - Signing in, browser settings and API keys start fresh with the new installation.
-- The Home Assistant add-on is now marked stable.
+- The Home Assistant app is now marked stable.
 
 ## 1.2.1
 
@@ -492,18 +492,18 @@ A security update. Updating is recommended for everyone. **After updating, every
 - Titles from bot-check and consent screens ("Just a moment…", "One moment, please…", "Security Check", Cloudflare's "Attention Required") are no longer saved as a link's title. The old title is kept, or the site name is shown. Links that already have such a title are fetched again once after the update.
 
 ### New
-- Health check: `/healthz` answers when TileMark and its database work. Docker (and Dockge) show the container as unhealthy when it stops answering, and the Home Assistant add-on is restarted by HA's watchdog.
-- The add-on shows these release notes when Home Assistant offers an update.
+- Health check: `/healthz` answers when TileMark and its database work. Docker (and Dockge) show the container as unhealthy when it stops answering, and the Home Assistant app is restarted by HA's watchdog.
+- The app shows these release notes when Home Assistant offers an update.
 
 ### Release process
-- Publishing a `v*` tag is the whole release: after the image is built and pushed, the workflow sets the add-on's version and copies this changelog into the add-on folder, so Home Assistant only offers versions whose image exists.
+- Publishing a `v*` tag is the whole release: after the image is built and pushed, the workflow sets the app's version and copies this changelog into the app folder, so Home Assistant only offers versions whose image exists.
 
 ## 1.2.0
 
 ### New
-- **Home Assistant add-on.** Add `https://github.com/sevagjb/tilemark` as an add-on repository and TileMark gets its own panel in the HA sidebar. Home Assistant signs people in: every HA user gets their own TileMark account on first visit (the first one and HA admins are admins). The direct port is off unless you set one. Data lives in the add-on folder, so HA backups include it.
+- **Home Assistant app.** Add `https://github.com/sevagjb/tilemark` as an app repository and TileMark gets its own panel in the HA sidebar. Home Assistant signs people in: every HA user gets their own TileMark account on first visit (the first one and HA admins are admins). The direct port is off unless you set one. Data lives in the app folder, so HA backups include it.
 - **Setup code.** A new installation prints a one-time code in the container log, and the welcome screen asks for it, so nobody else on the network can claim a fresh install. `docker exec tilemark python app.py setup-code` shows it again.
-- **Daily backup** of the whole installation in `data/backups/`, last 7 kept (admin setting; off in the add-on, where HA backups cover it).
+- **Daily backup** of the whole installation in `data/backups/`, last 7 kept (admin setting; off in the app, where HA backups cover it).
 - **Card options** per account: picture size (small, medium, large), open links in a new tab or this tab, default group for new links.
 
 ### Changed

@@ -44,7 +44,7 @@ INSERT INTO links (id, url, title, group_id, status, created_at, position, thumb
 
 def load_app(data_dir, ha_app=False):
     os.environ["DATA_DIR"] = str(data_dir)
-    os.environ["TILEMARK_HA_ADDON"] = "1" if ha_app else ""
+    os.environ["TILEMARK_HA_APP"] = "1" if ha_app else ""
     sys.modules.pop("app", None)
     mod = importlib.import_module("app")
     mod.queue = lambda link_id: None  # no fetching from the internet during tests
@@ -642,7 +642,7 @@ def test_app_config_matches_image():
     import yaml
     cfg = yaml.safe_load(open(os.path.join(ROOT, "homeassistant-app", "config.yaml")))
     assert cfg["image"] == "ghcr.io/sevagjb/tilemark" and cfg["ingress_port"] == 8080
-    assert cfg["environment"]["TILEMARK_HA_ADDON"] == "1"
+    assert cfg["environment"]["TILEMARK_HA_APP"] == "1"
     assert set(cfg["arch"]) == {"amd64", "aarch64"}  # the two platforms the image is built for
     import re as _re
     changelog = open(os.path.join(ROOT, "CHANGELOG.md")).read()

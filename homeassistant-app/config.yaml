@@ -30,7 +30,9 @@ ports_description:
 services:
   - mqtt:want
 environment:
-  # Keeps its old name: Home Assistant reads this file before the next image is out.
+  TILEMARK_HA_APP: "1"
+  # The name that images up to 2.19.0 know. Home Assistant reads this file from main, also
+  # before the 2.19.1 image is out. Remove this line once 2.19.1 is released.
   TILEMARK_HA_ADDON: "1"
 # No "watchdog" line: the image has a Docker HEALTHCHECK on /healthz, and Home Assistant
 # restarts the app when that check reports it unhealthy (when Watchdog is on, on the Info tab).

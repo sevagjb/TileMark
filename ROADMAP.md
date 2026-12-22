@@ -120,7 +120,7 @@ What is planned next, and what each release brought. Changes per version in deta
 - [x] YouTube links open from the Home Assistant sidebar; passwords hidden while typing (2.4.1).
 - [x] The version under the name, a guide button, Sign out always at hand (2.4.2).
 - [x] Two-row top bar on phones, the light-bulb guide button (2.4.3).
-- [x] "App" instead of "add-on" and the current Home Assistant app standards (2.4.4).
+- [x] The name "app" and the current Home Assistant app standards (2.4.4).
 - [x] Last backup and Backup encryption entities in Home Assistant (2.4.5).
 - [x] An admin's Check now checks every account (2.4.6).
 

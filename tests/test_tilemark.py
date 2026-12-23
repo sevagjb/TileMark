@@ -3217,6 +3217,24 @@ def test_release_is_written_up_everywhere():
         assert f'save("{picture[:-5]}"' in script, f"scripts/screenshots.py doesn't make {picture}"
 
 
+def test_release_notes_come_from_the_changelog():
+    """A merge releases the version on top of CHANGELOG.md, unless it is marked unreleased."""
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    import release_notes as rn
+    log = "# Changelog\n\n## 1.10.0\n\nNew.\n\n### Better\n- A\n\n## 1.1.0\n\nOld.\n"
+    assert rn.newest(log) == "1.10.0"
+    assert rn.notes(log, "1.10.0") == "## 1.10.0\n\nNew.\n\n### Better\n- A\n"
+    assert rn.notes(log, "1.1.0") == "## 1.1.0\n\nOld.\n"
+    assert rn.newest(log.replace("## 1.10.0", "## 1.10.0 (unreleased)")) == ""
+    for bad in ("## 1.10\n", "## Next\n\n## 1.1.0\n", "# Changelog\n"):
+        with pytest.raises(ValueError):
+            rn.newest(bad)
+    with pytest.raises(ValueError):
+        rn.notes(log, "1.1")
+    real = open(os.path.join(ROOT, "CHANGELOG.md"), encoding="utf-8").read()
+    rn.newest(real)  # the real changelog can always be read
+
+
 def test_pull_request_checklist():
     """Every point of the checklist is explained, and a pull request passes only with all of them ticked."""
     sys.path.insert(0, os.path.join(ROOT, "scripts"))

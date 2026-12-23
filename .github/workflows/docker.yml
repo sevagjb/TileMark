@@ -1,5 +1,8 @@
 name: Build image
 
+# On every change of main: test and build :edge. When CHANGELOG.md then has a new version on
+# top, the "release" job publishes it and starts this workflow again for the new tag, which
+# builds the release image and updates the Home Assistant app.
 on:
   push:
     branches: [main]
@@ -57,6 +60,44 @@ jobs:
             ONEDRIVE_CLIENT_ID=${{ secrets.ONEDRIVE_CLIENT_ID }}
             GOOGLE_CLIENT_ID=${{ secrets.GOOGLE_CLIENT_ID }}
             GOOGLE_CLIENT_SECRET=${{ secrets.GOOGLE_CLIENT_SECRET }}
+
+  # A new version on top of CHANGELOG.md is a release, once main is tested and built. No new
+  # version, or one marked "(unreleased)": nothing happens.
+  release:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish the version on top of the changelog, if it is new
+        run: |
+          version="$(python3 scripts/release_notes.py version)"
+          if [ -z "$version" ]; then
+            echo "::notice::The newest version in CHANGELOG.md is marked unreleased: nothing to release."
+            exit 0
+          fi
+          tag="v${version}"
+          # an empty answer is "no such tag"; a failed request stops here
+          found="$(gh api "repos/$GH_REPO/git/matching-refs/tags/$tag" --jq ".[] | select(.ref == \"refs/tags/$tag\") | .ref")"
+          if [ -n "$found" ]; then
+            echo "::notice::$version is already released: nothing to release."
+            exit 0
+          fi
+          python3 scripts/release_notes.py notes "$version" > "$RUNNER_TEMP/notes.md"
+          gh release create "$tag" --target "$GITHUB_SHA" --title "$version" --notes-file "$RUNNER_TEMP/notes.md" --latest
+          # GitHub starts no workflow for a tag that a workflow made, so start it here
+          gh workflow run docker.yml --ref "$tag" \
+            || { echo "::error::$tag is published, but its image isn't being built. Actions → Build image → Run workflow, and choose the tag $tag."; exit 1; }
+          echo "::notice::Released $version. Its image is being built in a new run of this workflow."
 
   # After a release image exists, point the Home Assistant app at it. Doing this
   # here (instead of by hand in a pull request) means Home Assistant never offers an

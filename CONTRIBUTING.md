@@ -25,9 +25,16 @@ They can't see whether a text is still *true* or a picture is still current. Tha
 
 ## Releasing
 
-1. Merge the pull request into `main` and wait for the green check.
-2. Publish a release with the tag `vX.Y.Z` from `main`, with that version's part of the changelog as its text.
-3. The workflow builds the image and sets the version and the picture links of the Home Assistant app. Don't change those by hand.
-4. Look at the [website](https://sevagjb.github.io/TileMark/) and at the app in Home Assistant.
+A release makes itself. The version is the newest heading in `CHANGELOG.md`; there is no other place to change it.
+
+1. Merge the pull request into `main`. When its changelog has a new version on top (`## 2.20.0`), GitHub tests and builds `main`, publishes the release `v2.20.0` with that part of the changelog as its text, builds the image, and then sets the version and the picture links of the Home Assistant app. Don't change those by hand.
+2. Wait until both runs of **Build image** under [Actions](https://github.com/sevagjb/TileMark/actions/workflows/docker.yml) are green: the one for `main` and the one for the tag.
+3. Look at the [website](https://sevagjb.github.io/TileMark/) and at the app in Home Assistant.
+
+**No release:** a change without a new version in the changelog only updates `edge`. To merge something now and release it later, write `## 2.20.0 (unreleased)`, in both changelogs; the release comes when a later pull request takes that mark away.
+
+**When it stops halfway:** open the failed run and choose **Re-run failed jobs**. If the release is there but its image isn't, choose **Run workflow** on the same page, with the tag.
+
+The browser extension has its own version and tag (`ext-v1.2.3`), and is released by hand.
 
 A new feature raises the middle number (2.**15**.0), a fix the last one (2.15.**1**).

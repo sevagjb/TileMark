@@ -39,6 +39,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 \
-            || gh release create "$GITHUB_REF_NAME" --title "Browser extension ${GITHUB_REF_NAME#ext-v}" \
+            || gh release create "$GITHUB_REF_NAME" --latest=false --title "Browser extension ${GITHUB_REF_NAME#ext-v}" \
                  --notes "TileMark browser extension ${GITHUB_REF_NAME#ext-v}. tilemark-extension-*.zip is for Edge, Chrome, Brave and Vivaldi (unzip, open the extensions page, turn on Developer mode, Load unpacked); tilemark-extension-*-firefox.zip is for Firefox. See https://sevagjb.github.io/TileMark/browser-extension.html"
           gh release upload "$GITHUB_REF_NAME" dist/*.zip --clobber

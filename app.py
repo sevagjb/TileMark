@@ -1,6 +1,7 @@
 """TileMark - a tiny self-hosted page for your links, with thumbnails and groups."""
 import base64
 import functools
+import glob
 import hmac
 import html
 import ipaddress
@@ -130,7 +131,11 @@ class _Sessions(SecureCookieSessionInterface):
         # https visitors get an https-only cookie, whether they reach the app directly
         # or through a reverse proxy (which reports the scheme in X-Forwarded-Proto).
         # A forged header only changes the forger's own cookie, so it needs no setting.
-        return request.is_secure or request.headers.get("X-Forwarded-Proto", "").split(",")[-1].strip() == "https"
+        return _over_https()
+
+
+def _over_https():
+    return request.is_secure or request.headers.get("X-Forwarded-Proto", "").split(",")[-1].strip() == "https"
 
 
 app.session_interface = _Sessions()
@@ -167,6 +172,7 @@ def init_db():
             if col not in lcols:
                 c.execute(f"ALTER TABLE links ADD COLUMN {col} TEXT NOT NULL DEFAULT ''")
         c.execute("CREATE INDEX IF NOT EXISTS links_ukey ON links(user_id, ukey)")
+        c.execute("CREATE INDEX IF NOT EXISTS links_final ON links(user_id, final_key)")
         # 2.17: in an account that is a copy of one on another TileMark, which link, group
         # and picture there each one is (0 and empty for everything that is one's own)
         if "remote_id" not in lcols:
@@ -235,6 +241,11 @@ def init_db():
             c.execute("ALTER TABLE api_keys ADD COLUMN last_app TEXT NOT NULL DEFAULT ''")  # and what it says it is
         if "status" not in kcols:  # 2.19: 1 = made for the Home Assistant integration, also reads the server's status
             c.execute("ALTER TABLE api_keys ADD COLUMN status INTEGER NOT NULL DEFAULT 0")
+        if "every" not in kcols:  # 2.19.2: how often the one that uses a sync key asks, in seconds, when it says so
+            c.execute("ALTER TABLE api_keys ADD COLUMN every INTEGER NOT NULL DEFAULT 0")
+        # 2.19.2: keys and passkeys someone removed (only a hash), so that restoring an older
+        # backup doesn't make them work again
+        c.execute("CREATE TABLE IF NOT EXISTS removed_keys (hash TEXT PRIMARY KEY, removed_at INTEGER NOT NULL)")
         # The one key of 2.10 and earlier (also in an older backup that was just restored)
         # becomes the account's first key, so Shortcuts and the extension keep working.
         for r in c.execute("SELECT id, api_key_hash FROM users WHERE api_key_hash != ''").fetchall():
@@ -636,8 +647,9 @@ def add_link(c, uid, url, group_id=None, title="", top=True):
     """Insert a link, first in the list (or last, for imports, so a file keeps its
     order). Returns the new id, or None if this user already has it."""
     title = (title or "").strip()[:300]
-    lo, hi = c.execute("SELECT COALESCE(MIN(position), 0), COALESCE(MAX(position), 0) FROM links WHERE user_id=?",
-                       (uid,)).fetchone()
+    # two lookups: together in one, SQLite reads every link instead of the ends of the index
+    lo, hi = (c.execute(f"SELECT COALESCE({end}(position), 0) FROM links WHERE user_id=?", (uid,)).fetchone()[0]
+              for end in ("MIN", "MAX"))
     try:
         return c.execute(
             "INSERT INTO links (user_id, url, title, group_id, custom_title, created_at, position, ukey) VALUES (?,?,?,?,?,?,?,?)",
@@ -650,8 +662,10 @@ def find_duplicate(c, uid, key, exclude_id=0):
     """A link of this user that is the same page (same key, or one that ended up there after redirects)."""
     return c.execute(f"SELECT l.id, l.url, l.title, {GROUP_PATH} AS group_name FROM links l "
                      "LEFT JOIN groups g ON g.id = l.group_id LEFT JOIN groups p ON p.id = g.parent_id "
-                     "WHERE l.user_id=? AND l.id != ? AND (l.ukey=? OR l.final_key=?) ORDER BY l.id LIMIT 1",
-                     (uid, exclude_id, key, key)).fetchone()
+                     # two searches: with an "or" SQLite reads every link of the user instead of the indexes
+                     "WHERE l.id IN (SELECT id FROM links WHERE user_id=? AND ukey=? UNION ALL "
+                     "SELECT id FROM links WHERE user_id=? AND final_key=?) AND l.id != ? ORDER BY l.id LIMIT 1",
+                     (uid, key, uid, key, exclude_id)).fetchone()
 
 
 def _dup_info(row):
@@ -947,8 +961,9 @@ def fetch_meta(link_id):
             break
 
     with db() as c:
+        c.execute("BEGIN IMMEDIATE")
         cur = c.execute("SELECT * FROM links WHERE id = ?", (link_id,)).fetchone()
-        if not cur:
+        if not cur or cur["url"] != url:  # gone, or its address was changed meanwhile: that has its own fetch
             if thumb:
                 _remove_thumb(thumb)
             return
@@ -1038,14 +1053,17 @@ def _probe(url):
     return "gone" if code in (404, 410) else "ok" if code < 400 else "unknown"
 
 
-def _mark(link_id, broken):
-    """Store the outcome for one link; True when it is newly broken."""
+def _mark(link_id, url, broken):
+    """Store the outcome for one link; True when it is newly broken. Nothing is stored when
+    its address was changed during the check: the outcome is about the old one."""
     with db() as c:
         if broken is None:
-            c.execute("UPDATE links SET checked_at=? WHERE id=?", (int(time.time()), link_id))
+            c.execute("UPDATE links SET checked_at=? WHERE id=? AND url=?", (int(time.time()), link_id, url))
             return False
-        was = c.execute("SELECT broken FROM links WHERE id=?", (link_id,)).fetchone()
-        c.execute("UPDATE links SET broken=?, checked_at=? WHERE id=?", (1 if broken else 0, int(time.time()), link_id))
+        c.execute("BEGIN IMMEDIATE")
+        was = c.execute("SELECT broken FROM links WHERE id=? AND url=?", (link_id, url)).fetchone()
+        c.execute("UPDATE links SET broken=?, checked_at=? WHERE id=? AND url=?",
+                  (1 if broken else 0, int(time.time()), link_id, url))
         return bool(broken) and was is not None and not was["broken"]
 
 
@@ -1062,7 +1080,7 @@ def _check_one(link_id, url, unreachable=None):
         with _check_lock:
             unreachable.append(link_id)
     else:
-        newly = _mark(link_id, None if result == "unknown" else result in ("gone", "unreachable"))
+        newly = _mark(link_id, url, None if result == "unknown" else result in ("gone", "unreachable"))
     with _check_lock:
         _check["done"] += 1
         _check["new_broken"] += 1 if newly else 0
@@ -1095,7 +1113,7 @@ def run_link_check(uid=None):
                                  (uid,) if uid else ()).fetchall()
             with _check_lock:
                 _check["total"] = len(rows)
-            unreachable = []
+            unreachable, urls = [], {r["id"]: r["url"] for r in rows}
             with ThreadPoolExecutor(max_workers=4) as ex:
                 for r in rows:
                     ex.submit(_check_one, r["id"], r["url"], unreachable)
@@ -1103,10 +1121,10 @@ def run_link_check(uid=None):
                 app.logger.warning("link check: %d of %d links unreachable, taken as a connection problem",
                                    len(unreachable), len(rows))
                 for link_id in unreachable:
-                    _mark(link_id, None)  # left as they were
+                    _mark(link_id, urls[link_id], None)  # left as they were
                 _problem("unreachable", uid, len(unreachable))
             else:
-                newly = sum(_mark(link_id, True) for link_id in unreachable)
+                newly = sum(_mark(link_id, urls[link_id], True) for link_id in unreachable)
                 with _check_lock:
                     _check["new_broken"] += newly
                 _problem("", uid)
@@ -1149,37 +1167,55 @@ def _check_scheduler():
 
 
 # ------------------------------------------------------------------ import
-TOKEN = re.compile(
-    r"<h3[^>]*>(?P<folder>.*?)</h3>|(?P<open><dl\b[^>]*>)|(?P<close></dl>)|"
-    r"<a\b[^>]*?href\s*=\s*[\"'](?P<href>[^\"']+)[\"'][^>]*>(?P<title>.*?)</a>",
-    re.I | re.S)
+# Read from front to back, once. One pattern for a whole link or folder, up to its closing tag,
+# looks ahead to the end of the file again and again when closing tags are missing.
+TAG = re.compile(r"<(/?)(h3|dl|a)\b", re.I)
+HREF = re.compile(r"href\s*=\s*[\"']([^\"']+)[\"']", re.I)
 ROOT_FOLDERS = {"favorites bar", "favourites bar", "bookmarks bar", "bookmarks toolbar",
                 "bookmarks menu", "other favorites", "other bookmarks", "bookmarks", "favorites"}
 
 
 def _text(s):
-    return html.unescape(re.sub(r"<[^>]+>", "", s or "")).strip()
+    return html.unescape(re.sub(r"<[^<>]+>", "", s or "")).strip()
 
 
 def parse_bookmarks_html(text):
     """Browser bookmark export (Edge/Chrome/Firefox). Yields (url, title, path): the names of
     the folder it is in and of the one around that, as (group,) or (group, subgroup), or ().
     A folder deeper than that counts as part of the subgroup it lies in."""
-    stack, pending = [], None
-    for m in TOKEN.finditer(text):
-        if m.group("folder") is not None:
-            pending = _text(m.group("folder"))
-        elif m.group("open"):
+    stack, pending, pos = [], None, 0
+    link = folder = None  # what is open: a link as (address, where its title starts), a folder name as where it starts
+
+    def path():
+        named = [f for f in stack if f]
+        if named and named[0].lower() in ROOT_FOLDERS:  # the browser's own top folder says nothing
+            named = named[1:]
+        return tuple(named[:2])
+
+    while m := TAG.search(text, pos):
+        end = text.find(">", m.end())
+        if end < 0:
+            break
+        pos, closing, tag = end + 1, bool(m.group(1)), m.group(2).lower()
+        if link and tag == "h3":  # part of the title
+            continue
+        if link:  # its closing tag, or the next link or list when that is missing
+            yield link[0], _text(text[link[1]:m.start()]), path()
+            link = None
+        if tag == "h3" and not closing:
+            folder = pos
+        elif tag == "h3" and folder is not None:
+            pending, folder = _text(text[folder:m.start()]), None
+        elif tag == "dl" and not closing:
             stack.append(pending)
-            pending = None
-        elif m.group("close"):
+            pending = folder = None
+        elif tag == "dl":
             if stack:
                 stack.pop()
-        else:
-            named = [f for f in stack if f]
-            if named and named[0].lower() in ROOT_FOLDERS:  # the browser's own top folder says nothing
-                named = named[1:]
-            yield html.unescape(m.group("href")), _text(m.group("title")), tuple(named[:2])
+        elif tag == "a" and not closing and (href := HREF.search(text, m.end(), end)):
+            link = html.unescape(href.group(1)), pos
+    if link:
+        yield link[0], _text(text[link[1]:]), path()
 
 
 def parse_plain(text):
@@ -1290,7 +1326,7 @@ def server_status(kid=0):
         "following": {"connected": all(map(_follow_ok, copies)),
                       "address": ", ".join(sorted({urlsplit(f["url"]).netloc for f in copies}))[:250],
                       "last_sync": _iso(sync - sync % 3600)} if copies else None,  # whole hours: not a new value every 5 minutes
-        "followers": [{"id": r["id"], "name": r["name"], "connected": time.time() - r["last_used"] < FOLLOWER_LOST,
+        "followers": [{"id": r["id"], "name": r["name"], "connected": _still_asks(r),
                        "address": r["last_ip"], "this_key": r["id"] == kid} for r in sync_key_rows()],
     }
 
@@ -1638,7 +1674,7 @@ def mqtt_settings():
         if "name" in d:
             set_setting("mqtt_name", str(d["name"] or "").strip()[:80])
         if not HA_APP and not request.headers.get("X-Ingress-Path"):
-            set_setting("mqtt_url", request.host_url.rstrip("/"))  # the address the admin uses: the "Visit" link
+            set_setting("mqtt_url", f"{'https' if _over_https() else 'http'}://{request.host}")  # the address the admin uses: the "Visit" link
         if d.get("new_id"):
             mqtt.new_node()
         mqtt.reload()
@@ -1780,10 +1816,32 @@ def _key_hash(key):
     return hashlib.sha256(key.encode()).hexdigest()
 
 
+def _remember_removed(c, digest):
+    """A key or passkey its owner removed: restoring an older backup must not bring it back."""
+    c.execute("INSERT OR IGNORE INTO removed_keys (hash, removed_at) VALUES (?, ?)", (digest, int(time.time())))
+
+
+def _drop_removed(c, removed):
+    """After a restore: remove again what was removed since that backup. removed: rows of removed_keys."""
+    c.executemany("INSERT OR IGNORE INTO removed_keys (hash, removed_at) VALUES (?, ?)", removed)
+    c.execute("DELETE FROM api_keys WHERE hash IN (SELECT hash FROM removed_keys)")
+    gone = {r["hash"] for r in c.execute("SELECT hash FROM removed_keys")}
+    for r in c.execute("SELECT id FROM passkeys").fetchall():
+        if _key_hash(r["id"]) in gone:
+            c.execute("DELETE FROM passkeys WHERE id=?", (r["id"],))
+
+
 def _follower_app(agent):
     """What a follower says it is: "Docker 2.18.0", or only the version (2.17). "" for anything else."""
     m = re.fullmatch(r"TileMark/([\w.+-]{1,30})(?: \((Docker|Home Assistant app)\))?", agent or "")
     return f"{m[2] or ''} {m[1]}".strip() if m else ""
+
+
+def _asks_every():
+    """How often the one that uses a sync key asks, in seconds, or 0 when it doesn't say. The
+    Home Assistant integration does, because its interval can be anything up to a day."""
+    sent = request.headers.get("X-TileMark-Interval", "")
+    return min(int(sent), 24 * 3600) if re.fullmatch(r"[0-9]{1,6}", sent) else 0
 
 
 def key_user(scope=""):
@@ -1803,8 +1861,8 @@ def key_user(scope=""):
         g.sync_key = k
         now = int(time.time())
         if now - k["last_used"] > 60:
-            c.execute("UPDATE api_keys SET last_used=?, last_ip=?, last_app=? WHERE id=?",
-                      (now, *((_visitor_ip(), _follower_app(request.headers.get("User-Agent"))) if scope else ("", "")), k["id"]))
+            c.execute("UPDATE api_keys SET last_used=?, last_ip=?, last_app=?, every=? WHERE id=?",
+                      (now, *((_visitor_ip(), _follower_app(request.headers.get("User-Agent")), _asks_every()) if scope else ("", "", 0)), k["id"]))
         return c.execute("SELECT * FROM users WHERE id=?", (k["user_id"],)).fetchone()
 
 
@@ -2634,6 +2692,8 @@ def rename_passkey(cid):
 def delete_passkey(cid):
     with db() as c:
         n = c.execute("DELETE FROM passkeys WHERE id=? AND user_id=?", (cid, me())).rowcount
+        if n:
+            _remember_removed(c, _key_hash(cid))
     return (jsonify(ok=True), 200) if n else (jsonify(error="Not found"), 404)
 
 
@@ -2750,10 +2810,10 @@ def _key_name(d):
 @app.get("/api/apikeys")
 def list_api_keys():
     with db() as c:
-        rows = c.execute("SELECT id, name, prefix, created_at, last_used, last_ip, last_app, status FROM api_keys WHERE user_id=? AND scope=? ORDER BY created_at, id",
+        rows = c.execute("SELECT id, name, prefix, created_at, last_used, last_ip, last_app, status, every FROM api_keys WHERE user_id=? AND scope=? ORDER BY created_at, id",
                          (me(), _key_scope(request.args))).fetchall()
     # connected: by this server's clock, which the browser's may differ from
-    return jsonify(keys=[{**dict(r), "connected": time.time() - r["last_used"] < FOLLOWER_LOST} for r in rows], max=MAX_API_KEYS)
+    return jsonify(keys=[{**dict(r), "connected": _still_asks(r)} for r in rows], max=MAX_API_KEYS)
 
 
 @app.post("/api/apikeys")
@@ -2799,6 +2859,9 @@ def rename_api_key(kid):
 def drop_api_key(kid):
     """Removes one key: whatever uses it stops working, the other keys keep working."""
     with db() as c:
+        row = c.execute("SELECT hash FROM api_keys WHERE id=? AND user_id=?", (kid, me())).fetchone()
+        if row:
+            _remember_removed(c, row["hash"])
         n = c.execute("DELETE FROM api_keys WHERE id=? AND user_id=?", (kid, me())).rowcount
     mqtt.reannounce()
     return (jsonify(ok=True), 200) if n else (jsonify(error="Not found"), 404)
@@ -2911,6 +2974,8 @@ def delete_user(uid):
     for name in thumbs:
         _remove_thumb(name)
     _forget_aside(uid)
+    for path in glob.glob(os.path.join(glob.escape(FOLLOW_DIR), f"{int(uid)}-*.zip")):
+        os.remove(path)
     return jsonify(ok=True)
 
 
@@ -3464,7 +3529,7 @@ def copy_links():
             gid = own_group(c, uid, d["group_id"])
             if gid is None:
                 return jsonify(error="That group no longer exists."), 404
-        rows = [r for r in (visible_link(c, uid, i) for i in _ids(d)[:MAX_REVIEW]) if r]
+        rows = [r for r in (visible_link(c, uid, i) for i in _ids(d)[:2000]) if r]
         if not rows:
             return jsonify(error="Nothing selected."), 400
         for r in rows:
@@ -3498,7 +3563,6 @@ def copy_links():
 # returned in "duplicates", each next to the link it matches, so the person can
 # download them, keep some as separate links, and discard the rest.
 EXPORT_FORMAT = "tilemark-export"
-MAX_REVIEW = 2000
 
 
 def _parse_export(text):
@@ -3536,9 +3600,9 @@ def import_links():
                  for l in sorted(rich, key=lambda l: (l.get("position", 0) if isinstance(l.get("position"), int) else 0))]
     else:
         groups = []
-        is_bookmarks = bool(re.search(r"<a\b[^>]*href", text, re.I))
+        is_bookmarks = bool(re.search(r"<a\b[^<>]*href", text, re.I))
         items = [(u, t, path, None) for u, t, path in (parse_bookmarks_html(text) if is_bookmarks else parse_plain(text))]
-    added, skipped, new_ids, dups, uid = 0, 0, [], [], me()
+    added, skipped, new_ids, pictures, dups, uid = 0, 0, [], [], [], me()
     with db() as c:
         target = own_group(c, uid, request.form.get("group_id")) if request.form.get("group_id") else None
         colours = {tuple(n.lower() for n in _path(g.get("parent"), g.get("name"))): g for g in groups}
@@ -3570,10 +3634,9 @@ def import_links():
             match = find_duplicate(c, uid, key)
             earlier = seen.get(key)
             if match or earlier:
-                if len(dups) < MAX_REVIEW:
-                    dups.append({"url": url, "title": title.strip()[:300], "folder": folder, "note": str((extra or {}).get("note") or "")[:2000],
-                                 "existing": {"id": None, "earlier": True, **earlier} if earlier else _dup_info(match),
-                                 "same_address": (earlier["url"] if earlier else match["url"]) == url})
+                dups.append({"url": url, "title": title.strip()[:300], "folder": folder, "note": str((extra or {}).get("note") or "")[:2000],
+                             "existing": {"id": None, "earlier": True, **earlier} if earlier else _dup_info(match),
+                             "same_address": (earlier["url"] if earlier else match["url"]) == url})
                 continue
             gid = target
             if gid is None and path:
@@ -3585,29 +3648,38 @@ def import_links():
             seen[key] = {"url": url, "title": title.strip()[:300], "group": folder}
             if extra:
                 _apply_export_fields(c, link_id, extra)
+                if isinstance(extra.get("picture"), str) and extra["picture"]:
+                    pictures.append((link_id, extra["picture"]))
             added += 1
             new_ids.append(link_id)
+    for link_id, picture in pictures:  # after the links are saved: this is slow, and nobody else could save meanwhile
+        _import_picture(link_id, picture)
     for link_id in new_ids:
         queue(link_id)
     return jsonify(added=added, skipped=skipped, duplicates=dups)
 
 
 def _apply_export_fields(c, link_id, d):
-    """Notes, favourite, dates, own title and own picture from a TileMark export."""
+    """Notes, favourite, dates and own title from a TileMark export."""
     def num(v):
         return v if isinstance(v, int) and v >= 0 else 0
     c.execute("UPDATE links SET description=?, note=?, pinned=?, created_at=COALESCE(NULLIF(?, 0), created_at), "
               "opened_at=?, custom_title=? WHERE id=?",
               (str(d.get("description") or "")[:500], str(d.get("note") or "")[:2000], 1 if d.get("pinned") else 0,
                num(d.get("created_at")), num(d.get("opened_at")), 1 if d.get("custom_title") and d.get("title") else 0, link_id))
-    pic = d.get("picture")
-    if isinstance(pic, str) and pic:
-        try:
-            name = _save_thumb(link_id, base64.b64decode(pic, validate=True), "image")
-        except (ValueError, TypeError):
-            name = None
-        if name:
-            c.execute("UPDATE links SET thumb=?, thumb_kind='image', custom_thumb=1 WHERE id=?", (name, link_id))
+
+
+def _import_picture(link_id, picture):
+    """The own picture of a link in a TileMark export."""
+    try:
+        name = _save_thumb(link_id, base64.b64decode(picture, validate=True), "image")
+    except (ValueError, TypeError):
+        return
+    if name:
+        with db() as c:
+            n = c.execute("UPDATE links SET thumb=?, thumb_kind='image', custom_thumb=1 WHERE id=?", (name, link_id)).rowcount
+        if not n:  # deleted meanwhile
+            _remove_thumb(name)
 
 
 @app.post("/api/duplicates/merge")
@@ -4109,6 +4181,7 @@ def list_backups():
 
 SAFETY_PREFIX, KEEP_SAFETY = "tilemark-before-restore-", 3
 RESET_PREFIX = "tilemark-before-reset-"  # the copy kept when the installation is reset
+ASIDE_IN_BACKUP = "before-copy/"  # as in the data folder: see _follow_aside
 KEEP_ON_RESTORE = ("node_id", "secret_key", "cookie_key_v2", "mqtt_enabled", "mqtt_host", "mqtt_port", "mqtt_user", "mqtt_pass", "mqtt_tls",
                    "mqtt_prefix", "mqtt_name", "mqtt_url", "mqtt_followers", "cloud_onedrive", "cloud_google")
 
@@ -4187,6 +4260,11 @@ def _write_full_backup(base):
                 path = os.path.join(THUMB_DIR, os.path.basename(name))
                 if os.path.isfile(path):
                     z.write(path, "thumbs/" + os.path.basename(name), zipfile.ZIP_STORED)
+            for uid, path in sorted(_asides().items()):  # the own links of accounts that follow another TileMark
+                try:
+                    z.write(path, f"{ASIDE_IN_BACKUP}{uid}.zip", zipfile.ZIP_STORED)
+                except FileNotFoundError:  # brought back just now
+                    pass
     if encrypt:
         with open(part, "rb") as f:
             plain = f.read()
@@ -4320,6 +4398,9 @@ def restore_full_file(path, secret="", uid=None):
             sync_keys = [(r["user_id"], r["username"], json.loads(r["follow"])["url"], r["value"]) for r in c.execute(
                 "SELECT k.user_id, u.username, f.value AS follow, k.value FROM user_settings k JOIN users u ON u.id = k.user_id "
                 "JOIN user_settings f ON f.user_id = k.user_id AND f.key='follow' WHERE k.key='follow_key'")]
+            removed = [tuple(r) for r in c.execute("SELECT hash, removed_at FROM removed_keys")]
+            old_thumbs = {r["thumb"] for r in c.execute("SELECT thumb FROM links WHERE thumb != ''")}
+            old_names = {r["id"]: r["username"] for r in c.execute("SELECT id, username FROM users")}
         src, dst = sqlite3.connect(snap), sqlite3.connect(DB_PATH, timeout=60)
         try:
             src.backup(dst)  # replaces the live database in one step, while the app keeps running
@@ -4332,6 +4413,15 @@ def restore_full_file(path, secret="", uid=None):
                     and member.file_size <= 20_000_000 and not os.path.exists(os.path.join(THUMB_DIR, fname))):
                 with open(os.path.join(THUMB_DIR, fname), "wb") as f:
                     f.write(z.read(member))
+        # the links that accounts had put aside that day. Those of now are in the safety copy.
+        asides = {}
+        for member in z.infolist():
+            m = re.fullmatch(re.escape(ASIDE_IN_BACKUP) + r"(\d+)\.zip", member.filename)
+            if m:
+                os.makedirs(FOLLOW_DIR, mode=0o700, exist_ok=True)
+                asides[int(m.group(1))] = path_ = _follow_aside(m.group(1)) + ".part"
+                with z.open(member) as src, open(path_, "wb") as out:
+                    shutil.copyfileobj(src, out)
     init_db()  # an older backup gets today's columns
     pending = []
     with db() as c:
@@ -4352,6 +4442,16 @@ def restore_full_file(path, secret="", uid=None):
                 c.execute("UPDATE links SET thumb='', thumb_kind='', custom_thumb=0, status='pending' WHERE id=?", (r["id"],))
                 pending.append(r["id"])
         c.execute("DELETE FROM sessions")  # everyone signs in again, with the restored accounts
+        _drop_removed(c, removed)
+        thumbs = {r["thumb"] for r in c.execute("SELECT thumb FROM links WHERE thumb != ''")}
+        names = {r["id"]: r["username"] for r in c.execute("SELECT id, username FROM users")}
+    for thumb in old_thumbs - thumbs:
+        _remove_thumb(thumb)
+    for uid_ in _asides():  # a backup from before 2.19.2 has none: then only the same person's file stays
+        if uid_ not in asides and names.get(uid_) != old_names.get(uid_):
+            _forget_aside(uid_)
+    for uid_, path_ in asides.items():
+        os.replace(path_, _follow_aside(uid_))
     for link_id in pending:
         queue(link_id)
     mqtt.last_payload = None  # publish the restored counts
@@ -5106,13 +5206,15 @@ def followers():
     return [(i, f) for i in ids if (f := following(i))]
 
 
-FOLLOWER_LOST = 3 * FOLLOW_EVERY + 60  # a follower that skipped three rounds counts as disconnected
+def _still_asks(key):
+    """A follower that skipped three rounds counts as disconnected."""
+    return time.time() - key["last_used"] < 3 * max(key["every"], FOLLOW_EVERY) + 60
 
 
 def sync_key_rows():
     """The TileMarks that may follow an account here: one per sync key."""
     with db() as c:
-        return c.execute("SELECT id, name, last_used, last_ip FROM api_keys WHERE scope='sync' ORDER BY id").fetchall()
+        return c.execute("SELECT id, name, last_used, last_ip, every FROM api_keys WHERE scope='sync' ORDER BY id").fetchall()
 
 
 def _install_mark():
@@ -5122,10 +5224,11 @@ def _install_mark():
 
 # -- the side that is followed
 def _sync_answer(data):
-    """As JSON, or empty (304) when the one who asks has exactly this already."""
+    """As JSON, or empty (304) when the one who asks has exactly this already. A proxy that
+    compresses answers marks the tag as weak (W/"…"): the same tag for this."""
     body = json.dumps(data, ensure_ascii=False, sort_keys=True).encode("utf-8")
     tag = hashlib.sha256(body).hexdigest()[:32]
-    resp = Response(status=304) if request.if_none_match.contains(tag) else Response(body, mimetype="application/json")
+    resp = Response(status=304) if request.if_none_match.contains_weak(tag) else Response(body, mimetype="application/json")
     resp.set_etag(tag)
     resp.headers["Cache-Control"] = "private, no-store"
     return resp
@@ -5306,7 +5409,10 @@ def _follow_apply(uid, cid, data):
                 else:
                     lid = c.execute(f"INSERT INTO links (user_id, remote_id, opened_at, {', '.join(vals)}) VALUES (?,?,?,{','.join('?' * len(vals))})",
                                     (uid, rid, _num(x.get("opened_at")), *vals.values())).lastrowid
-            except sqlite3.IntegrityError:  # the same address twice
+            except sqlite3.IntegrityError:  # the same address twice: one of them is enough
+                if rid in mine:
+                    c.execute("DELETE FROM links WHERE id=?", (mine[rid]["id"],))
+                    gone.append(mine[rid]["thumb"])
                 continue
             pic = _text_of(x.get("thumb"), 200)
             pic = pic if re.fullmatch(r"[\w.-]+\.(webp|png)", pic) else ""
@@ -5348,7 +5454,7 @@ def _follow_pictures(session, uid, f, key, private, want):
         _remove_thumb(old["thumb"] if old else name)
 
 
-def _follow_update(uid, cid, **changes):
+def _follow_update(uid, cid, /, **changes):
     with db() as c:
         c.execute("BEGIN IMMEDIATE")
         row = c.execute("SELECT value FROM user_settings WHERE user_id=? AND key='follow'", (uid,)).fetchone()
@@ -5432,6 +5538,15 @@ def _forget_aside(uid):
         pass
 
 
+def _asides():
+    """{user id: path} of the links that are put aside now."""
+    try:
+        names = os.listdir(FOLLOW_DIR)
+    except OSError:
+        return {}
+    return {int(n[:-4]): os.path.join(FOLLOW_DIR, n) for n in names if re.fullmatch(r"\d+\.zip", n)}
+
+
 def _follow_ok(f):
     """A failure or two is fine for a copy that worked before; not for one that never did."""
     return not f["key_bad"] and f["fails"] < (FOLLOW_LOST_AFTER if f["last"] else 1)
@@ -5482,7 +5597,8 @@ def follow_action():
                 own_groups = c.execute("SELECT COUNT(*) FROM groups WHERE user_id=?", (uid,)).fetchone()[0]
             if not d.get("confirm"):
                 return jsonify(need_confirm=True, name=_text_of(data.get("username"), 60), links=len(data["links"]), own=own)
-            _forget_aside(uid)
+            if os.path.isfile(_follow_aside(uid)):  # left by a stop that went wrong (before 2.19.2): maybe the only copy
+                os.replace(_follow_aside(uid), os.path.join(FOLLOW_DIR, f"{int(uid)}-{int(time.time())}.zip"))
             if own or own_groups:  # put aside first: without that file nothing is replaced
                 os.makedirs(FOLLOW_DIR, mode=0o700, exist_ok=True)
                 part = _follow_aside(uid) + ".part"
@@ -5506,15 +5622,19 @@ def follow_action():
         _follow_wake.set()
     elif action == "stop":
         back = d.get("keep") == "own" and os.path.isfile(_follow_aside(uid))
-        with db() as c:  # a round that is busy notices this, and ends
-            c.execute("DELETE FROM user_settings WHERE user_id=? AND key IN ('follow', 'follow_key')", (uid,))
+        _follow_update(uid, f["cid"], cid=secrets.token_hex(6))  # a round that is busy notices this, and ends
         with _follow_lock:
+            if back:  # first: when this fails, the account still follows, the file is still there, and it can be tried again
+                try:
+                    with open(_follow_aside(uid), "rb") as fh:
+                        restore_backup(uid, fh.read())
+                except Exception:
+                    app.logger.exception("bringing back the links from before following")
+                    return jsonify(error="Your own links could not be brought back. They are still kept: try again. The log of this TileMark says why."), 500
             with db() as c:
+                c.execute("DELETE FROM user_settings WHERE user_id=? AND key IN ('follow', 'follow_key')", (uid,))
                 c.execute("UPDATE links SET remote_id=0, remote_thumb='' WHERE user_id=?", (uid,))
                 c.execute("UPDATE groups SET remote_id=0 WHERE user_id=?", (uid,))
-            if back:
-                with open(_follow_aside(uid), "rb") as fh:
-                    restore_backup(uid, fh.read())
         _forget_aside(uid)
         mqtt.reannounce()
     else:

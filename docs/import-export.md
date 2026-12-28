@@ -51,7 +51,7 @@ If you already have the page, TileMark tells you where it is (for example *alrea
 
 Links you already have are **never added twice and never thrown away silently**. After the import a window lists each one, with the link it matches (or *the same page appears earlier in this import*). From there you can:
 
-- **Download as TileMark file** or **Download as bookmarks file** to keep a copy;
+- **Download as TileMark file** or **Download as bookmarks file** to keep a copy (the window lists the first 2,000, the files have all of them);
 - **tick** links to keep them as separate links anyway (not possible when the address is exactly the same);
 - **Keep ticked, discard the rest**, or **Discard all**.
 

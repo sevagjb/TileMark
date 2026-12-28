@@ -85,14 +85,14 @@ On the server, **👤 Your account → Sync with another TileMark** lists your s
 | Status | Meaning |
 | --- | --- |
 | **Not used yet** | Nothing has used this key. It changes by itself when one does. |
-| **Connected** | It asked for changes in the last 15 minutes or so. |
+| **Connected** | It asked for changes in the last 15 minutes or so. The TileMark integration for Home Assistant may ask less often, as set there: then it may skip two of its checks. |
 | **Not connected** | It hasn't: it is off, can't reach the server, or stopped following. |
 
 Below it you see what it is, its version, and the address it asks from, such as *Docker 2.18.0 · 203.0.113.7*. Two TileMarks behind one internet connection have the same address, so make **one key for each**, with a name that tells them apart: *Office Docker*, *Home Assistant at work*. With a shared key they count as one, and removing it ends both.
 
 ## Stopping
 
-**In the copy:** **Stop following**. The copied links stay, and become your own: you can change them again, and the server is not touched. If you had links of your own before, they were put aside, and TileMark asks: **Keep the copied links**, or **Bring back my own links**? What you don't choose is deleted in the copy. You can follow again at any time.
+**In the copy:** **Stop following**. The copied links stay, and become your own: you can change them again, and the server is not touched. If you had links of your own before, they were put aside, and TileMark asks: **Keep the copied links**, or **Bring back my own links**? What you don't choose is deleted in the copy. If bringing them back fails, nothing is lost: the account still follows, and you can try again. You can follow again at any time.
 
 **On the server:** press **Remove** next to the copy's name, in **⚙ Settings → Connections** or in **👤 Your account → Sync with another TileMark**. The copy keeps what it has, gets nothing new, and says **New key needed**.
 

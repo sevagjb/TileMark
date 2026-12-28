@@ -20,7 +20,7 @@ This works with the [Home Assistant app](home-assistant-app.md) **and** with Til
 | **Main server** | Binary sensor | Connected or disconnected, for an account that [syncs from another TileMark](follow.md). Disconnected after three failed tries in a row, or when a new key is needed. Only there while an account follows. |
 | **Follows** | Sensor | The address of the TileMark it is a copy of, such as `links.example.com`. |
 | **Last sync** | Sensor (time) | When the copy was last up to date, in whole hours, so that it doesn't fill your database. |
-| **Follower …** | Binary sensor | On the main server: one for each sync key, with the name you gave it, such as *Follower Home Assistant*. Connected while that TileMark keeps asking for changes; disconnected when it hasn't for about 15 minutes. Its `address` attribute says where it last asked from. |
+| **Follower …** | Binary sensor | On the main server: one for each sync key, with the name you gave it, such as *Follower Home Assistant*. Connected while that TileMark keeps asking for changes; disconnected when it hasn't for about 15 minutes, or for three checks of a Home Assistant integration that is set to check less often. Its `address` attribute says where it last asked from. |
 | **Link check** | Event | Fires when a check of all links finishes (weekly, or an admin's **Check now**), with `checked`, `broken` and `new_broken`. |
 
 **Nobody's links, titles or notes go to Home Assistant**, and neither does the name of your cloud account. What is sent are counts, times and on/off states, and, when one TileMark follows another: the address of the main server, the names you gave the sync keys, and the network address each follower last asked from.
@@ -137,6 +137,7 @@ The TileMark integration reads the same values with `GET /api/sync/status` and t
 - `model` is `Docker` or `Home Assistant app`. `install` is the same as in `/api/sync`. `this_key` marks the key that asks.
 - `link_check` is the last finished check of all links. When `finished` changes, a new one was done: the **Link check** event.
 - Send the `ETag` back as `If-None-Match`, and the answer is an empty 304 while nothing changed. It is separate from the one of `/api/sync`.
+- Send how often you ask, in seconds, as `X-TileMark-Interval` (at most `86400`) when that is less often than every 5 minutes. TileMark then waits three times as long before it calls the key disconnected.
 - **403** means that the key is valid but can't read the status, **401** with `"sync": 1` that the key isn't valid (any more). A TileMark older than 2.19 answers 401 without `sync`.
 
 ## Troubleshooting

@@ -31,6 +31,8 @@ A release makes itself. The version is the newest heading in `CHANGELOG.md`; the
 2. Wait until both runs of **Build image** under [Actions](https://github.com/sevagjb/TileMark/actions/workflows/docker.yml) are green: the one for `main` and the one for the tag.
 3. Look at the [website](https://sevagjb.github.io/TileMark/) and at the app in Home Assistant.
 
+**A version can only go up.** When the version on top is lower than the newest release, such as 2.9.2 instead of 2.19.2, the run stops with an error and nothing is released.
+
 **No release:** a change without a new version in the changelog only updates `edge`. To merge something now and release it later, write `## 2.20.0 (unreleased)`, in both changelogs; the release comes when a later pull request takes that mark away.
 
 **When it stops halfway:** open the failed run and choose **Re-run failed jobs**. If the release is there but its image isn't, choose **Run workflow** on the same page, with the tag.

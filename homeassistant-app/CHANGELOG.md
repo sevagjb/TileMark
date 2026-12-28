@@ -1,5 +1,28 @@
 # Changelog
 
+## 2.19.2
+
+Fixes from a review of the whole code: your own links are safer while you follow another TileMark, and imports are much faster. Nothing needs to be done after updating.
+
+### Fixed
+- **Your own links can't get lost when you stop following.** If **Bring back my own links** failed, for example because the disk was full, TileMark had already stopped following and didn't offer them again. Now nothing changes until they are back, and you can try again.
+- **Links that are put aside are in the daily backups**, and in the copy that is kept when TileMark is reset. Before, they were only in the data folder.
+- **A damaged bookmarks file can't freeze TileMark any more.** A small file with missing closing tags could keep it busy for minutes, for everyone.
+- **Large imports are much faster**, and other people can save links meanwhile: 20,000 links took about 25 seconds on our test computer, and now less than one.
+- **Every duplicate of an import is in the downloads**, also after the first 2,000.
+- **A corrected address keeps its own title.** When you changed the address of a link while TileMark was still fetching the old page, the link could get the title and description of the wrong page, or its **Broken** label.
+- **Removed keys stay removed.** Restoring a backup of the whole installation made API keys, sync keys and passkeys work again that were removed after that day. This counts for keys you remove from now on.
+- **No link called "moving:…" in a copy**, when two links on the main server get the same address.
+- A restore of the whole installation no longer leaves pictures on the disk that no link uses.
+- The **Visit** link of the MQTT device starts with `https` when TileMark is behind a proxy with HTTPS.
+
+### Better
+- **A Home Assistant integration that checks less often** than every 5 minutes no longer shows as disconnected between two checks. This needs version 0.5.3 of the integration.
+- **Less data for each check** behind a proxy that compresses answers: the whole library was sent again each time.
+- The page stays calmer while new links are fetched: it is only drawn again when something changed, and the card you had selected with the keyboard stays selected.
+- **👤 Your account → Username and password** says that your keys and passkeys keep working after a new password.
+- For developers: a version lower than the newest release can't be released by a typo, and building an older version again doesn't move `latest`.
+
 ## 2.19.1
 
 The names Home Assistant uses now, everywhere. Nothing needs to be done after updating, and nothing works differently.

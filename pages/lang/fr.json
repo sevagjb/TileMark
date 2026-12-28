@@ -759,5 +759,8 @@
   "Home Assistant then also gets the number of links and broken links, the backups, the cloud storage and who syncs from here, for the whole installation. Another TileMark can't use this key.": "Home Assistant reçoit alors aussi le nombre de liens et de liens cassés, les sauvegardes, le stockage cloud et qui se synchronise à partir d'ici, pour toute l'installation. Un autre TileMark ne peut pas utiliser cette clé.",
   "With sensors": "Avec capteurs",
   "That sync key is for the TileMark integration for Home Assistant. Make another one for this TileMark.": "Cette clé de synchronisation est destinée à l'intégration TileMark pour Home Assistant. Créez-en une autre pour ce TileMark.",
-  "This sync key can't read the status of the server.": "Cette clé de synchronisation ne peut pas lire l'état du serveur."
+  "This sync key can't read the status of the server.": "Cette clé de synchronisation ne peut pas lire l'état du serveur.",
+  "Your own links could not be brought back. They are still kept: try again. The log of this TileMark says why.": "Vos propres liens n'ont pas pu être rétablis. Ils sont toujours conservés : réessayez. Le journal de ce TileMark en donne la raison.",
+  "Only the first {n} are shown here; the downloads have all of them.": "Seuls les {n} premiers sont affichés ici ; les téléchargements les contiennent tous.",
+  "A new password signs out your other devices. Your API keys, sync keys and passkeys keep working: remove the ones you no longer trust.": "Un nouveau mot de passe déconnecte vos autres appareils. Vos clés API, clés de synchronisation et clés d'accès continuent de fonctionner : supprimez celles auxquelles vous ne faites plus confiance."
 }

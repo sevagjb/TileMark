@@ -21,6 +21,9 @@ What is planned next, and what each release brought. Changes per version in deta
 
 ## Done
 
+### 2.19.2
+- [x] Fixes from a review of the whole code: own links are safe while following, and in the backups; faster imports; removed keys stay removed after a restore.
+
 ### 2.19.1
 - [x] The current Home Assistant names everywhere: **app** and **Marketplace**, also in web addresses, folders and the code.
 - [x] The sensors of the server in the TileMark integration for Home Assistant (integration 0.5.0).

@@ -3235,6 +3235,15 @@ def test_release_notes_come_from_the_changelog():
     rn.newest(real)  # the real changelog can always be read
 
 
+def test_only_the_newest_version_is_released_as_the_newest():
+    """2.9.2 typed instead of 2.19.2 is no release, and an older image never becomes "latest" again."""
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    import release_notes as rn
+    tags = ["refs/tags/v2.19.1\n", "refs/tags/v2.9.0\n", "ext-v9.0.0\n", "\n"]
+    assert [rn.is_newest(v, tags) for v in ("2.19.2", "2.19.1", "2.9.2", "2.19.0", "3.0.0")] == [True, True, False, False, True]
+    assert rn.is_newest("1.0.0", [])
+
+
 def test_pull_request_checklist():
     """Every point of the checklist is explained, and a pull request passes only with all of them ticked."""
     sys.path.insert(0, os.path.join(ROOT, "scripts"))
@@ -4217,3 +4226,191 @@ def test_sync_keys_from_before_2_19_have_no_status(tmp_path):
     c, head = load_app(tmp_path).app.test_client(), {"Authorization": "Bearer " + key}
     assert c.get("/api/sync", headers=head).status_code == 200
     assert c.get("/api/sync/status", headers=head).status_code == 403
+
+
+# ------------------------------------------------------------------- 2.19.2
+def test_own_links_survive_a_stop_that_goes_wrong(pair, monkeypatch):
+    server, s, home, h, url = pair
+    s.post("/api/links", json={"url": "https://a.example"})
+    h.post("/api/links", json={"url": "https://mine.example", "note": "keep"})
+    old = _library(h)
+    _follow(home, h, url, _sync_key(s))
+    real = home.restore_backup
+    monkeypatch.setattr(home, "restore_backup", lambda *a, **k: (_ for _ in ()).throw(sqlite3.OperationalError("database is locked")))
+    r = h.post("/api/follow", json={"action": "stop", "keep": "own"})
+    assert r.status_code == 500 and "still kept" in r.get_json()["error"]
+    st = h.get("/api/follow").get_json()["following"]
+    assert st["own"] == 1 and _library(h) == _library(s)  # nothing changed, and it still follows
+    home.follow_sync(1, force=True)
+    assert h.get("/api/follow").get_json()["following"]["state"] == "connected"
+    monkeypatch.setattr(home, "restore_backup", real)
+    assert h.post("/api/follow", json={"action": "stop", "keep": "own"}).status_code == 200
+    assert _library(h) == old and not os.path.exists(home._follow_aside(1))
+
+
+def test_a_file_left_by_an_earlier_stop_is_never_thrown_away(pair):
+    server, s, home, h, url = pair
+    os.makedirs(home.FOLLOW_DIR, exist_ok=True)
+    with open(home._follow_aside(1), "wb") as f:
+        f.write(b"the only copy")
+    _follow(home, h, url, _sync_key(s))
+    kept = [n for n in os.listdir(home.FOLLOW_DIR) if n != "1.zip"]
+    assert len(kept) == 1 and open(os.path.join(home.FOLLOW_DIR, kept[0]), "rb").read() == b"the only copy"
+
+
+@pytest.mark.parametrize("how", ["disk", "reset"])
+def test_links_put_aside_are_in_full_backups(pair, how):
+    """After a new disk or a reset, a restore brings them back too."""
+    server, s, home, h, url = pair
+    s.post("/api/links", json={"url": "https://a.example"})
+    h.post("/api/links", json={"url": "https://mine.example"})
+    old = _library(h)
+    _follow(home, h, url, _sync_key(s))
+    if how == "disk":
+        name = os.path.basename(home.daily_backup())
+        os.remove(home._follow_aside(1))
+    else:
+        name = h.post("/api/reset", json={"confirm": "RESET", "password": "adminpass1"}).get_json()["safety"]
+        assert not home._asides()
+        setup_admin(home, "someone")
+    home.restore_full_backup(name)
+    h = sign_in(home, "ha", "adminpass1")
+    assert h.get("/api/follow").get_json()["following"]["own"] == 1
+    assert h.post("/api/follow", json={"action": "stop", "keep": "own"}).status_code == 200
+    assert _library(h) == old
+
+
+def test_a_restore_never_gives_put_aside_links_to_someone_else(fresh):
+    """A backup from before 2.19.2 has none of these files, and a number can be another person there."""
+    A = fresh
+    admin = setup_admin(A)
+    add_user(admin, "bob")
+    name = os.path.basename(A.daily_backup())
+    with A.db() as c:
+        c.execute("UPDATE users SET username='carol' WHERE username='bob'")
+    os.makedirs(A.FOLLOW_DIR, exist_ok=True)
+    for uid in (1, 2):
+        open(A._follow_aside(uid), "wb").close()
+    A.restore_full_backup(name)
+    assert list(A._asides()) == [1]
+
+
+def test_removed_keys_stay_removed_after_a_restore(fresh):
+    A = fresh
+    admin = setup_admin(A)
+    lost, kept = (admin.post("/api/apikeys", json={"name": n}).get_json() for n in ("lost phone", "laptop"))
+    sync = admin.post("/api/apikeys", json={"name": "old copy", "scope": "sync"}).get_json()
+    dev = SoftAuthenticator()
+    add_passkey(admin, dev)
+    name = os.path.basename(A.daily_backup())
+    for k in (lost, sync):
+        assert admin.delete(f"/api/apikeys/{k['id']}").status_code == 200
+    cid = admin.get("/api/passkeys").get_json()["passkeys"][0]["id"]
+    assert admin.delete(f"/api/passkeys/{cid}").status_code == 200
+    later = admin.post("/api/apikeys", json={"name": "made later"}).get_json()
+    safety = A.restore_full_backup(name)["safety"]
+    c = A.app.test_client()
+    use = lambda k, path="/api/groups": c.get(path, headers={"Authorization": "Bearer " + k["key"]}).status_code
+    assert (use(lost), use(kept), use(sync, "/api/sync"), use(later)) == (401, 200, 401, 401)
+    assert passkey_sign_in(A, dev)[1].status_code != 200
+    A.restore_full_backup(safety)  # undoing the restore brings back what nobody removed
+    assert (use(lost), use(kept), use(later)) == (401, 200, 200)
+
+
+def test_restore_leaves_no_pictures_behind(fresh):
+    A = fresh
+    admin = setup_admin(A)
+    name = os.path.basename(A.daily_backup())
+    lid = admin.post("/api/links", json={"url": "https://a.example"}).get_json()["id"]
+    _picture(A, lid, "red")
+    A.restore_full_backup(name)
+    assert os.listdir(A.THUMB_DIR) == []
+
+
+def test_an_address_changed_during_the_fetch_or_the_check(fresh, monkeypatch):
+    A = fresh
+    c = setup_admin(A)
+    lid = c.post("/api/links", json={"url": "https://typo.example/a"}).get_json()["id"]
+
+    def scrape(url, headers):
+        if "typo" in url:  # the address is corrected while this page is fetched
+            assert c.patch(f"/api/links/{lid}", json={"url": "https://right.example/a"}).status_code == 200
+        return {"title": "Wrong" if "typo" in url else "Right", "desc": "", "images": [], "icons": [], "final": url}
+    monkeypatch.setattr(A, "_scrape", scrape)
+    monkeypatch.setattr(A, "_oembed", lambda url: ("", ""))
+    monkeypatch.setattr(A, "_download", lambda *a, **k: (_ for _ in ()).throw(RuntimeError()))
+    link = lambda: c.get("/api/state").get_json()["links"][0]
+    A.fetch_meta(lid)
+    assert link()["title"] != "Wrong" and link()["status"] == "pending"
+    A.fetch_meta(lid)
+    assert link()["title"] == "Right"
+    assert A._mark(lid, "https://typo.example/a", True) is False and link()["broken"] == 0
+    assert A._mark(lid, "https://right.example/a", True) is True and link()["broken"] == 1
+
+
+def test_bookmarks_with_missing_closing_tags(fresh):
+    parse = lambda t: list(fresh.parse_bookmarks_html(t))
+    assert parse('<DL><p><DT><H3 A="1">Work</H3><DL><p><DT><A HREF="https://a.example" ICON="data:x">A &amp; <b>B</b></A><DT><A HREF="https://b.example">B'
+                 '<DT><H3>Sub</H3><DL><DT><A HREF="https://c.example">C</A></DL></DL><DT><A HREF="https://d.example">D</A></DL>') == [
+        ("https://a.example", "A & B", ("Work",)), ("https://b.example", "BSub", ("Work",)), ("https://c.example", "C", ("Work",)),
+        ("https://d.example", "D", ())]
+    assert parse('<a class="x" href="https://e.example"><h3>Title</h3></a><a name="no">x</a>') == [("https://e.example", "Title", ())]
+    for piece in ('<a href="http://x.y">', "<a ", "<a href=", "<h3>", "<h3", "<dl>", "<", '<a href="'):
+        t = time.time()
+        text = piece * (1_000_000 // len(piece))
+        parse(text), parse("<a href='http://x.y'>" + text + "</a>")
+        assert time.time() - t < 10, piece  # was minutes to hours
+
+
+def test_a_large_import_is_quick_and_lists_every_duplicate(fresh):
+    c = setup_admin(fresh)
+    text = "\n".join(f"https://s{i}.example/p" for i in range(6000))
+    t = time.time()
+    assert c.post("/api/import", data={"text": text}).get_json()["added"] == 6000
+    assert len(c.post("/api/import", data={"text": text}).get_json()["duplicates"]) == 6000
+    assert time.time() - t < 10
+
+
+def test_a_follower_that_says_how_often_it_asks(fresh):
+    A = fresh
+    s = setup_admin(A)
+    head = {"Authorization": "Bearer " + _sync_key(s), "User-Agent": "HomeAssistant-TileMark/0.6.0"}
+    row = lambda: s.get("/api/apikeys?scope=sync").get_json()["keys"][0]
+
+    def ask(every, ago):
+        with A.db() as c:
+            c.execute("UPDATE api_keys SET last_used=0")
+        assert A.app.test_client().get("/api/sync", headers={**head, **({"X-TileMark-Interval": every} if every else {})}).status_code == 200
+        with A.db() as c:
+            c.execute("UPDATE api_keys SET last_used=last_used-?", (ago,))
+        return row()["connected"]
+    assert ask("3600", 3 * 3600) and not ask("3600", 3 * 3600 + 100)
+    assert not ask("", 1000) and not ask("60", 1000) and ask("60", 800)
+    assert not ask("999999", 4 * 86400) and not ask("x", 1000) and not ask("-5", 1000)
+
+
+def test_sync_tag_that_a_proxy_marked_as_weak(fresh):
+    head = {"Authorization": "Bearer " + _sync_key(setup_admin(fresh))}
+    c = fresh.app.test_client()
+    tag = c.get("/api/sync", headers=head).headers["ETag"]
+    assert c.get("/api/sync", headers={**head, "If-None-Match": "W/" + tag}).status_code == 304
+
+
+def test_two_links_that_become_the_same_address_in_a_copy(fresh):
+    A = fresh
+    c = setup_admin(A)
+    A.set_user_setting(1, "follow", json.dumps({"cid": "z", "url": "https://m", "name": "", "tag": "", "last": 0, "next": 0, "fails": 0,
+                                                "problem": "", "key_bad": False, "own": 0}))
+    data = lambda second: {"groups": [], "links": [{"id": 1, "url": "https://e.example/a"}, {"id": 2, "url": second}]}
+    urls = lambda: sorted(l["url"] for l in c.get("/api/state").get_json()["links"])
+    A._follow_apply(1, "z", data("https://e.example/b"))
+    A._follow_apply(1, "z", data("https://e.example/a?utm_source=x"))
+    assert urls() == ["https://e.example/a"]
+    A._follow_apply(1, "z", data("https://e.example/b"))
+    assert urls() == ["https://e.example/a", "https://e.example/b"]
+
+
+def test_visit_link_behind_an_https_proxy(fresh):
+    c = setup_admin(fresh)
+    c.post("/api/mqtt", json={"name": "x"}, headers={"X-Forwarded-Proto": "https"})
+    assert fresh.get_setting("mqtt_url") == "https://localhost"

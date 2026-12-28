@@ -108,7 +108,7 @@ These hold everywhere in TileMark. A change that breaks one of them is a mistake
 ### Sync with another TileMark
 
 - **One way.** Changes are made on the main server only; the copy is view only. [Sync with another TileMark](follow.md)
-- **Your own links are put aside**, never thrown away, when an account starts to follow. You choose whether they come back.
+- **Your own links are put aside**, never thrown away, when an account starts to follow. You choose whether they come back. The daily backups and the copy made before a reset hold them too.
 - **A sync key only reads**, and only one account. Only one made by an admin for the Home Assistant integration also reads [the sensors of the server](follow.md#with-the-sensors-of-the-server-admin), and no other TileMark can follow with it. It goes to no other address than the one you typed, and into no backup.
 - **A copy is not a backup:** what is deleted on the main server disappears from the copy too.
 

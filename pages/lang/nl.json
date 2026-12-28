@@ -759,5 +759,8 @@
   "Home Assistant then also gets the number of links and broken links, the backups, the cloud storage and who syncs from here, for the whole installation. Another TileMark can't use this key.": "Home Assistant krijgt dan ook het aantal links en kapotte links, de back-ups, de cloudopslag en wie er vanaf hier synchroniseert, voor de hele installatie. Een andere TileMark kan deze sleutel niet gebruiken.",
   "With sensors": "Met sensoren",
   "That sync key is for the TileMark integration for Home Assistant. Make another one for this TileMark.": "Die synchronisatiesleutel is voor de TileMark-integratie voor Home Assistant. Maak een andere voor deze TileMark.",
-  "This sync key can't read the status of the server.": "Deze synchronisatiesleutel kan de status van de server niet lezen."
+  "This sync key can't read the status of the server.": "Deze synchronisatiesleutel kan de status van de server niet lezen.",
+  "Your own links could not be brought back. They are still kept: try again. The log of this TileMark says why.": "Je eigen links konden niet worden teruggehaald. Ze zijn er nog: probeer het opnieuw. In het logboek van deze TileMark staat waarom.",
+  "Only the first {n} are shown here; the downloads have all of them.": "Alleen de eerste {n} staan hier; de downloads bevatten ze allemaal.",
+  "A new password signs out your other devices. Your API keys, sync keys and passkeys keep working: remove the ones you no longer trust.": "Een nieuw wachtwoord meldt je andere apparaten af. Je API-sleutels, synchronisatiesleutels en passkeys blijven werken: verwijder de sleutels die je niet meer vertrouwt."
 }

@@ -60,7 +60,7 @@ Who may see a [shared group](links-and-groups.md#sharing-a-group) is decided by 
 
 ## Daily backups of the whole installation
 
-Every day TileMark copies the whole installation (every account with its links and settings, and the pictures people uploaded themselves) into `data/backups/`. The **last 7** are kept. Fetched pictures are left out to keep the files small; they come back by themselves.
+Every day TileMark copies the whole installation (every account with its links and settings, and the pictures people uploaded themselves) into `data/backups/`. The **last 7** are kept. Links that someone [put aside to follow another TileMark](follow.md#stopping) are in it too. Fetched pictures are left out to keep the files small; they come back by themselves.
 
 A daily backup never holds the key that signs sign-in cookies, the list of signed-in devices, the MQTT broker password or the connection to your cloud storage, so a copy of it can't be used to sign in. A restore keeps this installation's own; if you set up a new installation from a copied backup, enter the MQTT password and connect the cloud storage there again.
 
@@ -163,6 +163,8 @@ To restore:
 3. For an encrypted backup, enter **your password**, or the **recovery key**.
 4. TileMark first saves a **safety copy** of how things are now (listed as *Before restore*; the last 3 are kept), then restores.
 5. Everyone signs in again, with the accounts and passwords of that day.
+
+**Removed keys stay removed.** An API key, sync key or passkey that someone removed after that day doesn't start working again. This counts for keys removed with TileMark 2.19.2 or newer, on this TileMark: after a restore on a new server, or of a key removed before, check the lists in **👤 Your account**.
 
 Changed your mind? Restore the safety copy, and you're back where you were.
 

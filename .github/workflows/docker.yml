@@ -39,15 +39,13 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: ghcr.io/sevagjb/tilemark  # image names must be lowercase; the repo is TileMark
-          # main -> :edge (to try what is coming). A v1.2.3 tag -> :1.2.3, :1.2 and :latest,
-          # so people on :latest only ever get a tested release.
+          # main -> :edge (to try what is coming). A v1.2.3 tag -> :1.2.3 here, and :1.2 and
+          # :latest below, so people on :latest only ever get a tested release.
           flavor: |
             latest=false
           tags: |
             type=raw,value=edge,enable={{is_default_branch}}
             type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
       - uses: docker/build-push-action@v6
         with:
           context: .
@@ -60,6 +58,22 @@ jobs:
             ONEDRIVE_CLIENT_ID=${{ secrets.ONEDRIVE_CLIENT_ID }}
             GOOGLE_CLIENT_ID=${{ secrets.GOOGLE_CLIENT_ID }}
             GOOGLE_CLIENT_SECRET=${{ secrets.GOOGLE_CLIENT_SECRET }}
+      # After the build, because a newer version can come out during it. Building an older
+      # version again never moves these back.
+      - name: Point latest at the newest release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          tags="$(gh api --paginate "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v" --jq '.[].ref')"
+          newest="$(python3 scripts/release_notes.py newest "$version" <<< "$tags")"
+          if [ "$newest" != yes ]; then
+            echo "::notice::There is a newer release than $version: latest stays where it is."
+            exit 0
+          fi
+          image=ghcr.io/sevagjb/tilemark
+          docker buildx imagetools create -t "$image:latest" -t "$image:${version%.*}" "$image:$version"
 
   # A new version on top of CHANGELOG.md is a release, once main is tested and built. No new
   # version, or one marked "(unreleased)": nothing happens.
@@ -92,6 +106,11 @@ jobs:
             echo "::notice::$version is already released: nothing to release."
             exit 0
           fi
+          tags="$(gh api --paginate "repos/$GH_REPO/git/matching-refs/tags/v" --jq '.[].ref')"
+          if [ "$(python3 scripts/release_notes.py newest "$version" <<< "$tags")" != yes ]; then
+            echo "::error::$version is on top of CHANGELOG.md, but a newer version is already released. Is it a typo?"
+            exit 1
+          fi
           python3 scripts/release_notes.py notes "$version" > "$RUNNER_TEMP/notes.md"
           gh release create "$tag" --target "$GITHUB_SHA" --title "$version" --notes-file "$RUNNER_TEMP/notes.md" --latest
           # GitHub starts no workflow for a tag that a workflow made, so start it here
@@ -113,8 +132,15 @@ jobs:
         with:
           ref: main
       - name: Set app version, changelog and pictures
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           version="${GITHUB_REF_NAME#v}"
+          tags="$(gh api --paginate "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v" --jq '.[].ref')"
+          if [ "$(python3 scripts/release_notes.py newest "$version" <<< "$tags")" != yes ]; then
+            echo "::notice::There is a newer release than $version: the app keeps its version."
+            exit 0
+          fi
           grep -q "^## ${version}\b" CHANGELOG.md || { echo "CHANGELOG.md has no '## ${version}' section"; exit 1; }
           sed -i -E "s/^version: .*/version: \"${version}\"/" homeassistant-app/config.yaml
           # this version and any earlier one still marked unreleased (a version that was skipped)
@@ -126,4 +152,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -am "Home Assistant app: version ${version}"
-          git push origin HEAD:main
+          # something can have been merged since the checkout
+          git push origin HEAD:main || { git pull --rebase origin main && git push origin HEAD:main; }

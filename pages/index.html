@@ -695,6 +695,7 @@ body .list.thumb-xs .actions { top: 50%; transform: translateY(-50%); inset-inli
     <label for="auUser">Username</label><input id="auUser" type="text" maxlength="60" autocomplete="username">
     <label for="auPass">New password (leave empty to keep the current one)</label><input id="auPass" type="password" autocomplete="new-password">
     <div id="auCurWrap"><label for="auCur">Current password</label><input id="auCur" type="password" autocomplete="current-password"></div>
+    <p class="hint">A new password signs out your other devices. Your API keys, sync keys and passkeys keep working: remove the ones you no longer trust.</p>
     </div>
     <div class="row" style="justify-content:flex-start;margin-top:12px">
     <button class="btn primary" type="button" id="auSave">Save account</button>
@@ -1130,9 +1131,16 @@ function takePrefs(p) {
   applySettings();
 }
 
-async function load() {
+let loadStarted = 0, loadShown = 0, lastState = "";
+async function load(quiet = false) {  // quiet: only looking whether something changed; when nothing did, the page stays as it is
   lastLoad = Date.now();
-  try { S = await api("GET", "api/state"); } catch (e) { toast(e.message); return; }
+  const n = ++loadStarted; let fresh;
+  try { fresh = await api("GET", "api/state"); } catch (e) { toast(e.message); return; }
+  if (n < loadShown) return;  // a later request was answered first: this one is out of date
+  loadShown = n;
+  const text = JSON.stringify(fresh), same = text === lastState; lastState = text;
+  if (quiet && same) { lookAgain(); return; }
+  S = fresh;
   S.shared_groups = S.shared_groups || []; S.shared_links = S.shared_links || [];
   S.groups = arrange(S.groups); S.shared_groups = arrange(S.shared_groups);
   if (S.version) {  // the version under the name (and on hover), so nobody has to open Settings for it
@@ -1149,18 +1157,30 @@ async function load() {
   // "" is the start screen; a group or list that no longer exists also leads back to it
   if (filter && (filter === "none" ? !S.links.some(l => l.group_id === null) : !(filter in SPECIAL) && !group(+filter))) filter = "";
   const at = group(+filter); if (at && at.parent_id) openSubs.add(at.parent_id);  // the open subgroup is always in sight
-  render();
-  clearTimeout(timer);
-  if (S.links.some(l => l.status === "pending") || (S.check && S.check.running) || (S.following && (S.following.syncing || S.following.state === "starting"))) timer = setTimeout(load, 2000);
+  if (quiet) keepFocus(render); else render();
+  lookAgain();
   if (drawer) showCheck();
+}
+function lookAgain() {  // while something is busy; less often when it is a lot, because then the whole list is drawn each time
+  clearTimeout(timer);
+  const pending = S.links.filter(l => l.status === "pending").length;
+  if (pending || (S.check && S.check.running) || (S.following && (S.following.syncing || S.following.state === "starting")))
+    timer = setTimeout(() => load(true), pending > 50 ? 6000 : 2000);
+}
+function keepFocus(draw) {  // the cards are made again: the one (or its button) that had the keyboard gets it back
+  const at = document.activeElement, card = at && at.closest(".card"), i = card ? [...card.querySelectorAll("button")].indexOf(at) : -1;
+  draw();
+  if (!card || at.isConnected) return;
+  const now = document.querySelector('.card[data-id="' + card.dataset.id + '"]');
+  if (now) (now.querySelectorAll("button")[i] || now).focus({ preventScroll: true });
 }
 // Links can be added elsewhere (browser button, phone, API key, another device): fetch the
 // list again when this tab is shown again, and every 5 minutes while it is visible.
 let lastLoad = 0;
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible" && Date.now() - lastLoad > 3000 && !document.querySelector("dialog[open]")) load();
+  if (document.visibilityState === "visible" && Date.now() - lastLoad > 3000 && !document.querySelector("dialog[open]")) load(true);
 });
-setInterval(() => { if (document.visibilityState === "visible" && !selecting && !document.querySelector("dialog[open]")) load(); }, 5 * 60 * 1000);
+setInterval(() => { if (document.visibilityState === "visible" && !selecting && !document.querySelector("dialog[open]")) load(true); }, 5 * 60 * 1000);
 function setFilter(f) {
   filter = String(f); localStorage.setItem("tm.filter", filter);
   if (!filter && selecting) { selecting = false; selected.clear(); }  // nothing left to select on the start screen
@@ -1334,6 +1354,7 @@ function card(l, size = thumbNow()) {
   const g = group(l.group_id), copy = viewOnly();
   const ro = !!l.shared;  // a link in a group someone shared with you: view, copy and your own favourite only
   const a = el("a", { className: "card" + (ro ? " ro" : ""), href: isWeb(l.url) ? l.url : "#", target: cfg.open === "same" ? "_top" : "_blank", rel: "noopener noreferrer", draggable: !ro && !copy, title: l.description || l.url });
+  a.dataset.id = l.id;
   if (g) a.style.setProperty("--c", g.color);
   if (selected.has(l.id)) a.classList.add("sel");
   a.append(el("span", { className: "tick", textContent: selected.has(l.id) ? "✓" : "" }));
@@ -2327,12 +2348,14 @@ $("expGo").onclick = () => {
 
 // ---------------------------------------------------------------- import review
 let review = [];
+const REVIEW_SHOWN = 2000;  // more rows make the browser slow; the downloads have all of them
 function openReview(dups) {
   review = dups;
   const same = dups.filter(d => d.same_address).length;
   $("revIntro").textContent = (dups.length === 1 ? t("1 link was not added because you already have it.") : t("{n} links were not added because you already have them.", { n: dups.length }))
-    + (same ? " " + t("{n} of them have exactly the same address.", { n: same }) : "") + " " + t("Download them to keep a copy, keep some as separate links, or discard them.");
-  $("revList").replaceChildren(...dups.map((d, i) => {
+    + (same ? " " + t("{n} of them have exactly the same address.", { n: same }) : "") + " " + t("Download them to keep a copy, keep some as separate links, or discard them.")
+    + (dups.length > REVIEW_SHOWN ? " " + t("Only the first {n} are shown here; the downloads have all of them.", { n: REVIEW_SHOWN }) : "");
+  $("revList").replaceChildren(...dups.slice(0, REVIEW_SHOWN).map((d, i) => {
     const box = el("input", { type: "checkbox", disabled: d.same_address, title: d.same_address ? t("Identical address: already saved") : t("Keep as a separate link") });
     box.dataset.i = i;
     const ex = d.existing || {};

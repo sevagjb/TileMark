@@ -39,7 +39,7 @@ TileMark keeps everyone's links apart, but it is not a safe against the admin, w
 
 ## Your account
 
-**👤 Your account → Username and password** changes your **username** or **password**. Saving needs your **current password**. A new password signs you out on your other devices.
+**👤 Your account → Username and password** changes your **username** or **password**. Saving needs your **current password**. A new password signs you out on your other devices. Your **API keys**, **sync keys** and **passkeys** keep working: remove the ones you no longer trust.
 
 **👤 Your account → Delete all my links**, the last card, empties your library for a fresh start: all your links, groups and pictures are deleted. Your account, settings and passkeys stay, and other people's links aren't touched. It asks you to confirm and for your current password, and it can't be undone, so press **Download backup first** if you might want them back.
 

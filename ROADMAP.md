@@ -20,6 +20,9 @@ What is planned next, and what each release brought. Changes per version in deta
 
 ## Done
 
+### 2.22.0
+- [x] A search on the website, through the whole guide, the changelog and the roadmap.
+
 ### 2.21.0
 - [x] Shared groups: **View only** or **May change** per person, a list of changes by others with Restore, and your own order for the groups shared with you. Stopping a share still removes its links from the other person straight away, except the ones they copied.
 

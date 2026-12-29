@@ -170,7 +170,7 @@ Already run TileMark on a server, and only want to see your links in Home Assist
 | [Translating TileMark](docs/translating.md) | Add a language or improve one |
 | [Working on TileMark](CONTRIBUTING.md) | The checklist that goes with every change |
 
-The same guide, as a website: **<https://sevagjb.github.io/TileMark/>**
+The same guide, as a website with a search: **<https://sevagjb.github.io/TileMark/>**
 
 ## Roadmap and changes
 

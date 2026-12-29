@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.22.0
+
+A search on the website, so you find anything in the guide quickly. The app itself works as before; nothing needs to be done after updating.
+
+### New
+- **Search on the [website](https://sevagjb.github.io/TileMark/).** Click **Search** at the top of any page, or press **/**. It looks through the whole guide, every question in Questions and troubleshooting, the changelog and the roadmap, and opens the right place on the page. What you type stays in your browser.
+
 ## 2.21.0
 
 Work on a shared group together: you choose who may change its links, and you can undo what they did. Nothing needs to be done after updating, and everyone you share with now stays view only until you choose otherwise.

@@ -7,10 +7,12 @@
 <meta name="description" content="TileMark: your web links as picture tiles, on your own server. Guide and documentation.">
 <link rel="icon" href="logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
+<script src="search.js" defer></script>
 </head>
 <body class="doc">
 <header class="top">
   <a class="brand" href="index.html"><img src="logo.svg" alt="" width="30" height="30">TileMark</a>
+  <button class="find" type="button" aria-label="Search the guide" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg><span>Search</span><kbd>/</kbd></button>
   <button class="menu" type="button" aria-label="Menu" onclick="document.body.classList.toggle('open')">☰</button>
   <nav class="links"><a href="guide.html">Guide</a><a href="faq.html">FAQ</a><a href="https://github.com/sevagjb/TileMark">GitHub</a></nav>
 </header>

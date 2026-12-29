@@ -8,6 +8,7 @@ This script wraps them in the site's layout, adds the landing page, and fixes li
 (.md becomes .html; links outside docs/ go to the repository on GitHub).
 """
 import html
+import json
 import re
 import shutil
 import sys
@@ -84,6 +85,33 @@ def render(text):
     return body, md.toc_tokens
 
 
+def questions(body):
+    """Each question of the FAQ (a bold first line) gets an id, so the search can open it."""
+    return re.sub(r"<p><strong>(.*?)</strong>\n", lambda m: f'<p id="q-{slug(m[1])}"><strong>{m[1]}</strong>\n', body)
+
+
+def plain(body):
+    """The words of a piece of HTML, for the search."""
+    body = re.sub(r"</?(?:p|li|ul|ol|t[dhr]|table|div|pre|blockquote|br|h\d)\b[^>]*>", " ", body)
+    return " ".join(html.unescape(re.sub(r"<[^>]+>", "", body)).split())
+
+
+def sections(title, url, body, old=False):
+    """What the search knows of a page: one row per section, so a result opens at the right place.
+    p = page, h = heading, u = address, x = text; old = after the guide (changelog and roadmap,
+    where only the h2 sections count)."""
+    levels = "12" if old else "123"
+    body = re.sub(r'<p id="(q-[^"]+)"><strong>(.*?)</strong>', r'<h3 id="\1">\2</h3><p>', body)
+    parts = re.split(rf'<h([{levels}]) id="([^"]+)">(.*?)</h\1>', body, flags=re.S)
+    rows = []
+    for anchor, heading, text in zip(parts[2::4], parts[3::4], parts[4::4]):
+        first = not rows  # the page itself
+        row = {"p": title, "h": title if first else plain(heading),
+               "u": url if first else f"{url}#{anchor}", "x": plain(text)}
+        rows.append(row | {"old": 1} if old else row)
+    return rows
+
+
 def page(template, title, body, current, toc_tokens=()):
     nav = "".join(
         f'<a href="{f[:-3]}.html"{" class=on" if f == current else ""}>{html.escape(t)}</a>' for f, t in PAGES)
@@ -106,18 +134,24 @@ def main():
         shutil.rmtree(OUT)
     OUT.mkdir()
     shutil.copytree(DOCS / "images", OUT / "images")
-    for f in ("style.css",):
+    for f in ("style.css", "search.js"):
         shutil.copy(SITE / f, OUT / f)
     for f in ("logo.svg", "logo.png", "logo-128.png"):
         shutil.copy(DOCS / f, OUT / f)
     (OUT / ".nojekyll").write_text("")
 
+    rows = []
     for name, title in PAGES:
         body, toc = render((DOCS / name).read_text(encoding="utf-8"))
+        if name == "faq.md":
+            body = questions(body)
+        rows += sections(title, name[:-3] + ".html", body)
         (OUT / (name[:-3] + ".html")).write_text(page(template, title, body, name, toc), encoding="utf-8")
     for src, name, title in EXTRA:
         body, toc = render((ROOT / src).read_text(encoding="utf-8"))
+        rows += sections(title, name[:-3] + ".html", body, old=True)
         (OUT / (name[:-3] + ".html")).write_text(page(template, title, body, name), encoding="utf-8")
+    (OUT / "search.json").write_text(json.dumps(rows, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     body, _ = render((DOCS / "README.md").read_text(encoding="utf-8"))
     (OUT / "guide.html").write_text(page(template, "Guide", body, "README.md"), encoding="utf-8")
 

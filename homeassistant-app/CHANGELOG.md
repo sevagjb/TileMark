@@ -10,6 +10,11 @@ Work on a shared group together: you choose who may change its links, and you ca
 - **Your own order for the groups shared with you.** Drag them, or choose a place under **ⓘ**. Nobody else's order changes.
 - **Drag a link of your own onto a group you may change** to put a copy in it.
 
+### Fixed
+- **Fewer open files.** TileMark kept its database files open longer than needed. With very many open at once, the connection to MQTT could stop working.
+
+
+
 ### Good to know
 - When the sharing stops, the group and its links disappear for the other person straight away, as before. The links they copied to their own links stay with them.
 - Someone who may change your group and adds an address you have saved in another place hears that you already have it, but not where, or under which name.

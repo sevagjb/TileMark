@@ -4182,6 +4182,31 @@ def test_upgrade_from_the_first_test_image_of_2_17(tmp_path):
     assert any("follower_" in topic for topic in B.mqtt.discovery("homeassistant"))
 
 
+@pytest.mark.skipif(not os.path.isdir("/proc/self/fd"), reason="counts open files the Linux way")
+def test_database_files_are_closed_after_use(fresh):
+    """They stayed open until Python's next clean-up. With over a thousand open, MQTT stopped working."""
+    import gc
+    c = setup_admin(fresh)
+    def is_open():
+        names = []
+        for f in os.listdir("/proc/self/fd"):
+            try:
+                names.append(os.readlink("/proc/self/fd/" + f))
+            except OSError:
+                pass
+        return sum(name.startswith(fresh.DB_PATH) for name in names)
+    gc.collect()
+    before = is_open()
+    gc.disable()
+    try:
+        for i in range(10):
+            c.get("/api/state")
+            c.post("/api/links", json={"url": f"https://{i}.example"})
+        assert is_open() <= before
+    finally:
+        gc.enable()
+
+
 def test_mqtt_recovers_from_an_error_while_announcing(fresh, broker, monkeypatch):
     """An error there used to end the connection's thread: every entity stayed unavailable."""
     A, admin = fresh, setup_admin(fresh)

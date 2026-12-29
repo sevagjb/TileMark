@@ -143,8 +143,19 @@ pool = ThreadPoolExecutor(max_workers=int(os.environ.get("FETCH_WORKERS", "4")))
 
 
 # ---------------------------------------------------------------- database
+class _Connection(sqlite3.Connection):
+    """Closes at the end of its "with db() as c:". By itself Python only commits there, and the
+    files stay open until its next clean-up: with more than about a thousand of them open, the
+    MQTT connection can't be used any more, and a container can run out of them."""
+    def __exit__(self, *exc):
+        try:
+            return super().__exit__(*exc)
+        finally:
+            self.close()
+
+
 def db():
-    con = sqlite3.connect(DB_PATH, timeout=30)
+    con = sqlite3.connect(DB_PATH, timeout=30, factory=_Connection)
     con.row_factory = sqlite3.Row
     con.execute("PRAGMA foreign_keys = ON")
     return con

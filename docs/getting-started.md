@@ -1,6 +1,6 @@
 # Getting started
 
-This page takes you from nothing to your first saved links in about five minutes. TileMark runs in **Docker** (any Linux server, NAS, Raspberry Pi, or a Proxmox container) or as a **Home Assistant app**. For the app, see [Home Assistant app](home-assistant-app.md) instead.
+This page takes you from nothing to your first saved links in about five minutes. TileMark runs in **Docker** (any Linux server, NAS or Raspberry Pi), in its own container on **Proxmox**, or as a **Home Assistant app**. For the last two, see [Proxmox](proxmox.md) or [Home Assistant app](home-assistant-app.md) instead.
 
 ## What you need
 
@@ -43,6 +43,7 @@ The welcome screen asks for a **setup code**. It stops anyone else on your netwo
 - **Dockge:** open the stack and look at its log.
 - **Plain Docker:** `docker logs tilemark`
 - **Show it again:** `docker exec tilemark python app.py setup-code`
+- **Proxmox:** `tilemark setup-code` in the container
 
 The code only exists until the first account is made. Choose a username and a password of at least 8 characters, and you are in.
 

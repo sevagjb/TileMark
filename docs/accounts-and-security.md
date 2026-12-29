@@ -109,6 +109,8 @@ Use it after signing in on someone else's computer, or if you think someone know
     docker exec tilemark python app.py reset-login lena     # a specific account
     ```
 
+    In a [Proxmox](proxmox.md) container it is `tilemark reset-login`, with the name after it for a specific account.
+
     It prints a new random password, turns off that account's two-factor sign-in and signs out its devices. Sign in with it and choose a new password in **Your account**.
 
     With [encrypted backups](backups.md#encrypting-the-daily-backups-admin), a reset password doesn't open them straight away: access comes back when another admin signs in, or with the recovery key.
@@ -163,7 +165,7 @@ Pictures, fetched or uploaded, are only opened as the formats websites use: **JP
 
 ## Container user
 
-The Docker image runs TileMark as a normal user (`tilemark`, user id 1000), not as root. When the container starts, it gives the `data` folder to that user and then drops all root rights. Updating from an older version needs nothing: the first start takes care of the folder. The [container options](getting-started.md#container-options) explain how to choose another user id.
+The Docker image runs TileMark as a normal user (`tilemark`, user id 1000), not as root. On [Proxmox](proxmox.md) it has a user of its own too. When the container starts, it gives the `data` folder to that user and then drops all root rights. Updating from an older version needs nothing: the first start takes care of the folder. The [container options](getting-started.md#container-options) explain how to choose another user id.
 
 ## Local addresses
 

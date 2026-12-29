@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.20.0
+
+TileMark on Proxmox with one command. Nothing needs to be done after updating.
+
+### New
+- **Proxmox.** One command in the shell of a Proxmox server makes a small container with TileMark in it, without Docker, and shows the address and the setup code. `tilemark update` in the container installs the newest release; when that doesn't start, the old version comes back by itself. How: [Proxmox](https://sevagjb.github.io/TileMark/proxmox.html) in the guide.
+
+### Better
+- The welcome screen says where to find the setup code on Proxmox, and the main server shows *Proxmox* for a TileMark there that follows it.
+
 ## 2.19.2
 
 Fixes from a review of the whole code: your own links are safer while you follow another TileMark, and imports are much faster. Nothing needs to be done after updating.

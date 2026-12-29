@@ -22,6 +22,7 @@ REPO = "https://github.com/sevagjb/TileMark"
 # (file in docs/, title in the menu). The order is the order of the menu.
 PAGES = [
     ("getting-started.md", "Getting started"),
+    ("proxmox.md", "Proxmox"),
     ("home-assistant-app.md", "Home Assistant app"),
     ("links-and-groups.md", "Links and groups"),
     ("import-export.md", "Import and export"),

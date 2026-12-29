@@ -1416,7 +1416,7 @@ class MqttBridge:
     def device(self, node=None):
         node = node or self.node()
         dev = {"identifiers": [f"tilemark_{node}"], "name": self.name(), "manufacturer": "TileMark",
-               "model": "Home Assistant app" if HA_APP else "Docker", "sw_version": APP_VERSION}
+               "model": INSTALL_KIND, "sw_version": APP_VERSION}
         if self.link():
             dev["configuration_url"] = self.link()
         return dev
@@ -1725,7 +1725,7 @@ def print_setup_code():
               f"  to open it becomes the admin. (Only if you set up TileMark through\n  its own port instead, it asks for this code: {setup_code()})\n{line}\n", flush=True)
         return
     print(f"\n{line}\n  TileMark has no account yet.\n  Open it in your browser and enter this setup code:\n\n"
-          f"      {setup_code()}\n\n  (Show it again: docker exec tilemark python app.py setup-code)\n{line}\n", flush=True)
+          f"      {setup_code()}\n\n  (Show it again: {'tilemark setup-code' if INSTALL_KIND == 'Proxmox' else 'docker exec tilemark python app.py setup-code'})\n{line}\n", flush=True)
 
 
 # ------------------------------------------------- Home Assistant app
@@ -1737,6 +1737,8 @@ def print_setup_code():
 # request on the direct port can never use them. Every HA user gets their own
 # TileMark account on first visit: the first one, and HA admins, become admins.
 HA_APP = os.environ.get("TILEMARK_HA_APP") == "1"
+# What this installation says it is, to the TileMark it follows and in the sensors. proxmox/install.sh sets Proxmox.
+INSTALL_KIND = "Home Assistant app" if HA_APP else "Proxmox" if os.environ.get("TILEMARK_PLATFORM") == "Proxmox" else "Docker"
 HA_PROXY = "172.30.32.2"
 HA_ADMIN_GROUP = "system-admin"
 
@@ -1833,7 +1835,7 @@ def _drop_removed(c, removed):
 
 def _follower_app(agent):
     """What a follower says it is: "Docker 2.18.0", or only the version (2.17). "" for anything else."""
-    m = re.fullmatch(r"TileMark/([\w.+-]{1,30})(?: \((Docker|Home Assistant app)\))?", agent or "")
+    m = re.fullmatch(r"TileMark/([\w.+-]{1,30})(?: \((Docker|Proxmox|Home Assistant app)\))?", agent or "")
     return f"{m[2] or ''} {m[1]}".strip() if m else ""
 
 
@@ -2355,7 +2357,7 @@ def api_setup():
     _note_login(ip, ok)
     if not ok:
         return jsonify(error="That setup code is not right. It is shown in the container log "
-                             "(docker logs tilemark, or the log in Dockge).", code=True), 403
+                             "(docker logs tilemark, or the log in Dockge). On Proxmox: tilemark setup-code.", code=True), 403
     con = sqlite3.connect(DB_PATH, timeout=30, isolation_level=None)
     con.row_factory = sqlite3.Row
     try:
@@ -5171,7 +5173,7 @@ def cloud_restore(key):
 #   admin (or the setting for local addresses), and a redirect is never followed, so the
 #   key goes to no other address than the one that was typed in.
 FOLLOW_EVERY = 300
-FOLLOW_AGENT = f"TileMark/{APP_VERSION} ({'Home Assistant app' if HA_APP else 'Docker'})"  # shown on the side that is followed
+FOLLOW_AGENT = f"TileMark/{APP_VERSION} ({INSTALL_KIND})"  # shown on the side that is followed
 FOLLOW_NOT_SAVED = "The links could not be saved here. The log of this TileMark says why."
 FOLLOW_LOST_AFTER = 3  # failures in a row before it counts as disconnected
 FOLLOW_MAX = 100 * MB
@@ -5254,7 +5256,7 @@ def sync_status():
     if not g.sync_key["status"] or not g.user["is_admin"]:
         return jsonify(error="This sync key can't read the status of the server.", sync=1), 403
     return _sync_answer({"format": STATUS_FORMAT, "version": 1, "install": _install_mark(),
-                         "app": {"version": APP_VERSION, "model": "Home Assistant app" if HA_APP else "Docker"},
+                         "app": {"version": APP_VERSION, "model": INSTALL_KIND},
                          **server_status(g.sync_key["id"])})
 
 

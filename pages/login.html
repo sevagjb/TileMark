@@ -45,7 +45,7 @@ button.alt:hover { border-color: var(--ring); }
   <h1>TileMark</h1>
   <p id="intro">Sign in to see your links.</p>
   <div id="codeWrap" hidden><label for="c">Setup code</label><input id="c" type="text" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX" style="text-transform:uppercase;letter-spacing:.08em">
-    <p class="small">Printed in the container log: <code>docker logs tilemark</code>, or the log of the stack in Dockge.</p></div>
+    <p class="small">Printed in the container log: <code>docker logs tilemark</code>, or the log of the stack in Dockge. On Proxmox: <code>tilemark setup-code</code></p></div>
   <div id="credWrap"><label for="u">Username</label><input id="u" type="text" autocomplete="username" maxlength="60" autofocus required>
   <label for="p" id="pLbl">Password</label><input id="p" type="password" autocomplete="current-password" required></div>
   <div id="tfWrap" hidden><label for="t">Code from your authenticator app</label><input id="t" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="12" spellcheck="false">

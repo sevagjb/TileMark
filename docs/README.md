@@ -1,6 +1,6 @@
 # TileMark guide
 
-Everything TileMark can do, explained step by step. New here? Start with **Getting started**.
+Everything TileMark can do, explained step by step. New here? Start with **Getting started**. Looking for something? On the [website](https://sevagjb.github.io/TileMark/), click **Search** at the top or press **/**.
 
 | Page | What you'll find |
 | --- | --- |

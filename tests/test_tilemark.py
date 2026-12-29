@@ -1486,6 +1486,31 @@ def test_website_builds_without_broken_links(tmp_path):
             assert "```" not in open(os.path.join(ROOT, "_site", name), encoding="utf-8").read(), name
 
 
+def test_website_search_knows_every_section():
+    """The website's search has every page and section of the guide, and each result opens a real place."""
+    pytest.importorskip("markdown")
+    import subprocess
+    r = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "build_site.py")], capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout + r.stderr
+    out = os.path.join(ROOT, "_site")
+    rows = json.load(open(os.path.join(out, "search.json"), encoding="utf-8"))
+    urls = {row["u"] for row in rows}
+    assert len(urls) == len(rows)
+    pages = {n: open(os.path.join(out, n), encoding="utf-8").read() for n in os.listdir(out) if n.endswith(".html")}
+    for row in rows:
+        name, _, anchor = row["u"].partition("#")
+        assert row["h"] and "<" not in row["h"], row
+        assert not anchor or f'id="{anchor}"' in pages[name], row["u"]
+    for name in os.listdir(os.path.join(ROOT, "docs")):
+        if name.endswith(".md") and name != "README.md":
+            page = name[:-3] + ".html"
+            assert page in urls, page
+            for anchor in re.findall(r'<h[23] id="([^"]+)"', pages[page]):
+                assert f"{page}#{anchor}" in urls, (page, anchor)
+    for name in ("index.html", "guide.html", "faq.html"):
+        assert 'class="find"' in pages[name] and 'src="search.js"' in pages[name], name
+
+
 def test_website_menu_matches_the_pages():
     """Each title in the website's menu is part of its page's own heading, so renaming a page
     can't leave the old name in the menu."""

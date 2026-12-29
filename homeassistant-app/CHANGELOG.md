@@ -13,11 +13,19 @@ Work on a shared group together: you choose who may change its links, and you ca
 ### Fixed
 - **Fewer open files.** TileMark kept its database files open longer than needed. With very many open at once, the connection to MQTT could stop working.
 
-
-
 ### Good to know
 - When the sharing stops, the group and its links disappear for the other person straight away, as before. The links they copied to their own links stay with them.
 - Someone who may change your group and adds an address you have saved in another place hears that you already have it, but not where, or under which name.
+
+## 2.20.0
+
+TileMark on Proxmox with one command. Nothing needs to be done after updating.
+
+### New
+- **Proxmox.** One command in the shell of a Proxmox server makes a small container with TileMark in it, without Docker, and shows the address and the setup code. `tilemark update` in the container installs the newest release; when that doesn't start, the old version comes back by itself. How: [Proxmox](https://sevagjb.github.io/TileMark/proxmox.html) in the guide.
+
+### Better
+- The welcome screen says where to find the setup code on Proxmox, and the main server shows *Proxmox* for a TileMark there that follows it.
 
 ## 2.19.2
 

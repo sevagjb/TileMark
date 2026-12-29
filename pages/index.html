@@ -2203,7 +2203,7 @@ async function removeFollower(k) {  // ends it from the side that is followed
 const keyDot = k => !k.last_used ? "" : k.connected ? "ok" : "bad";
 const keyText = k => !k.last_used ? t("Not used yet") : k.connected ? t("Connected") : t("Not connected");
 // what it is and where it asks from: two at one office can have the same address
-const keyApp = k => { const m = /^(?:(Docker|Home Assistant app) )?(\S+)$/.exec(k.last_app || ""); return m ? (m[1] === "Docker" ? "Docker" : m[1] ? t("Home Assistant app") : "TileMark") + " " + m[2] : ""; };
+const keyApp = k => { const m = /^(?:(Docker|Proxmox|Home Assistant app) )?(\S+)$/.exec(k.last_app || ""); return m ? (m[1] === "Docker" || m[1] === "Proxmox" ? m[1] : m[1] ? t("Home Assistant app") : "TileMark") + " " + m[2] : ""; };
 const keyLine = k => [keyApp(k), k.last_ip].filter(Boolean).flatMap((x, i) => [...(i ? [" · "] : []), el("bdi", { textContent: x })]);
 const keyInfo = (k, title) => [el("span", { className: "dot " + keyDot(k) }), el("b", { textContent: title }), el("span", { className: "pill", textContent: keyText(k) }),
   ...(k.status ? [" ", el("span", { className: "pill", textContent: t("With sensors") })] : []),
@@ -2653,7 +2653,7 @@ function showReset(a) {
   $("rtPwWrap").hidden = !!a.ha; $("rtCodeWrap").hidden = !!a.ha || !a.totp;
   $("rtAfter").textContent = a.ha_app
     ? t("Afterwards, the first person to open TileMark from the Home Assistant sidebar becomes the admin.")
-    : t("Afterwards, TileMark asks for a new setup code, which is printed in the container log (docker logs tilemark, or the log in Dockge).");
+    : t("Afterwards, TileMark asks for a new setup code, which is printed in the container log (docker logs tilemark, or the log in Dockge). On Proxmox: tilemark setup-code.");
   $("rtConfirm").value = $("rtPass").value = $("rtCode").value = ""; $("rtAll").checked = false;
 }
 for (const id of ["rtConfirm", "rtPass", "rtCode"]) $(id).onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); $("rtGo").click(); } };

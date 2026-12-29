@@ -29,7 +29,7 @@ English, Dutch, German, French, Spanish and Arabic. Want to add yours? See [Tran
 ## Setting up
 
 **Where is the setup code?**
-In the container log: the stack's log in Dockge, or `docker logs tilemark`. Show it again with `docker exec tilemark python app.py setup-code`. In the Home Assistant app there is none: open TileMark from the sidebar.
+In the container log: the stack's log in Dockge, or `docker logs tilemark`. Show it again with `docker exec tilemark python app.py setup-code`. On Proxmox: `tilemark setup-code` in the container. In the Home Assistant app there is none: open TileMark from the sidebar.
 
 **Can I sign in without a password?**
 Yes, with a passkey from your phone, computer or security key, on TileMark's HTTPS address. See [Passkeys](accounts-and-security.md#passkeys).
@@ -38,7 +38,7 @@ Yes, with a passkey from your phone, computer or security key, on TileMark's HTT
 To empty only your own library: **👤 Your account → Delete all my links**. To reset the whole installation (admin): **⚙ Settings → Reset TileMark**. Both are explained in [Accounts and security](accounts-and-security.md#resetting-tilemark-admin).
 
 **I forgot my password.**
-Another admin can set a new one in **People**. If you are the only admin, run `docker exec tilemark python app.py reset-login` on the server. See [Forgot your password?](accounts-and-security.md#forgot-your-password)
+Another admin can set a new one in **People**. If you are the only admin, run `docker exec tilemark python app.py reset-login` on the server, or `tilemark reset-login` in a Proxmox container. See [Forgot your password?](accounts-and-security.md#forgot-your-password)
 
 **Can TileMark keep its backups in the cloud?**
 Yes, in your own OneDrive or Google Drive. An admin connects it in **⚙ Settings → Connections**; only encrypted backups are uploaded. See [Cloud backup](backups.md#cloud-backup-admin).
@@ -71,7 +71,7 @@ It is shown under the TileMark name at the top left, and at the bottom of **👤
 That's expected since 2.7.1: TileMark runs as a normal user instead of root. See [Container user](accounts-and-security.md#container-user).
 
 **How do I update?**
-Dockge: **Update**. Docker: `docker compose pull && docker compose up -d`. Home Assistant: the app's update button. Your data is kept. See [Updating](getting-started.md#updating).
+Dockge: **Update**. Docker: `docker compose pull && docker compose up -d`. Proxmox: `tilemark update` in the container. Home Assistant: the app's update button. Your data is kept. See [Updating](getting-started.md#updating).
 
 ## Pictures and titles
 

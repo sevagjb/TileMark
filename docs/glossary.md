@@ -71,7 +71,7 @@ What changed in each version is in the [changelog](../CHANGELOG.md); what is pla
 
 | Name | Meaning |
 | --- | --- |
-| **Setup code** | The code from the container log, needed once to make the first account. The Home Assistant app doesn't use one. |
+| **Setup code** | The code from the container log, needed once to make the first account. On Proxmox, `tilemark setup-code` shows it. The Home Assistant app doesn't use one. |
 | **Two-factor sign-in** | A code from your phone after your password. |
 | **Recovery codes** | Ten codes that each sign you in once, when your phone isn't at hand. |
 | **Recovery key** | Something else: the key that opens encrypted **daily backups** when no admin password works. |

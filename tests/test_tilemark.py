@@ -2962,6 +2962,229 @@ def test_deleting_groups_keeps_every_link(two):
         "https://w0.example", "https://w2.example"]
 
 
+# ------------------------------------------------ "may change" in shared groups (2.21)
+@pytest.fixture
+def changing(shared):
+    """The `shared` fixture, with bob allowed to change admin's group, which has a subgroup."""
+    A, admin, bob, carol, ga, gb, la, lb = shared
+    sub = _grp(admin, "Sub", ga)
+    bob_id = admin.get(f"/api/groups/{ga}/shares").get_json()["shares"][0]["id"]
+    assert admin.patch(f"/api/groups/{ga}/shares/{bob_id}", json={"can_edit": True}).status_code == 200
+    return A, admin, bob, carol, ga, gb, sub, la, lb, bob_id
+
+
+def _changes(c, gid):
+    return c.get(f"/api/groups/{gid}/changes").get_json()["changes"]
+
+
+def _undo(c, gid, *ids):
+    return c.post(f"/api/groups/{gid}/changes/restore", json={"ids": list(ids)})
+
+
+def test_choose_view_or_may_change_per_person(shared):
+    A, admin, bob, carol, ga, gb, la, lb = shared
+    assert _state(bob)["shared_groups"][0]["can_edit"] == 0  # what was shared before stays view only
+    admin.post(f"/api/groups/{ga}/shares", json={"username": "carol", "can_edit": True})
+    ids = {s["username"]: (s["id"], s["can_edit"]) for s in admin.get(f"/api/groups/{ga}/shares").get_json()["shares"]}
+    assert ids["bob"][1] == 0 and ids["carol"][1] == 1 and _state(carol)["shared_groups"][0]["can_edit"] == 1
+    assert bob.patch(f"/api/links/{la}", json={"title": "x"}).status_code == 404
+    assert carol.patch(f"/api/links/{la}", json={"title": "x"}).status_code == 200
+    # only the owner decides
+    for c in (bob, carol):
+        assert c.patch(f"/api/groups/{ga}/shares/{ids['bob'][0]}", json={"can_edit": True}).status_code == 404
+    assert admin.patch(f"/api/groups/{ga}/shares/{ids['carol'][0]}", json={"can_edit": "yes"}).status_code == 400
+    assert admin.patch(f"/api/groups/{ga}/shares/999", json={"can_edit": True}).status_code == 404
+    # sharing again without a choice changes nothing, and taking it back works at once
+    admin.post(f"/api/groups/{ga}/shares", json={"username": "carol"})
+    assert _state(carol)["shared_groups"][0]["can_edit"] == 1
+    admin.patch(f"/api/groups/{ga}/shares/{ids['carol'][0]}", json={"can_edit": False})
+    assert carol.patch(f"/api/links/{la}", json={"title": "y"}).status_code == 404 and _row(A, la)["title"] == "x"
+
+
+def test_may_change_the_links_but_not_the_group(changing):
+    A, admin, bob, carol, ga, gb, sub, la, lb, bob_id = changing
+    r = bob.post("/api/links", json={"url": "https://new.example", "group_id": sub, "note": "hi"})
+    assert r.status_code == 201
+    new = _row(A, r.get_json()["id"])
+    assert new["user_id"] == _row(A, la)["user_id"] and new["group_id"] == sub and new["note"] == "hi"  # the owner's link
+    assert bob.patch(f"/api/links/{la}", json={"title": "Better", "note": "n2", "group_id": sub}).status_code == 200
+    assert (_row(A, la)["title"], _row(A, la)["note"], _row(A, la)["group_id"]) == ("Better", "n2", sub)
+    assert bob.post(f"/api/links/{la}/refresh").status_code == 200
+    assert bob.post("/api/links/bulk", json={"ids": [la, new["id"]], "group_id": ga}).get_json()["count"] == 2
+    # a favourite stays personal, also from the edit window
+    bob.patch(f"/api/links/{la}", json={"pinned": True})
+    assert _row(A, la)["pinned"] == 0 and next(l for l in _state(bob)["shared_links"] if l["id"] == la)["pinned"] == 1
+    # links stay inside the group, and bob's own don't change owner
+    for group in (gb, None):
+        assert bob.patch(f"/api/links/{la}", json={"group_id": group}).status_code == 400
+        assert bob.post("/api/links/bulk", json={"ids": [la], "group_id": group}).status_code == 400
+    assert bob.post("/api/links/bulk", json={"ids": [lb], "group_id": ga}).status_code == 400
+    assert bob.post("/api/links/bulk", json={"ids": [la, lb], "group_id": ga}).status_code == 400
+    other = _grp(admin, "Private")
+    assert bob.patch(f"/api/links/{la}", json={"group_id": other}).status_code == 400
+    assert bob.post("/api/links/bulk", json={"ids": [la], "group_id": other}).status_code == 404
+    assert _row(A, la)["group_id"] == ga and _row(A, lb)["group_id"] == gb
+    # the group itself, its order and its sharing stay with the owner
+    before = [(x["id"], x["name"], x["color"], x["parent_id"], x["position"]) for x in _state(admin)["groups"]]
+    assert bob.patch(f"/api/groups/{ga}", json={"name": "Mine now"}).status_code == 404
+    assert bob.delete(f"/api/groups/{sub}?links=1").status_code == 404
+    assert bob.post("/api/groups", json={"name": "S2", "parent_id": ga}).status_code == 400
+    assert bob.post(f"/api/groups/{ga}/shares", json={"username": "carol"}).status_code == 404
+    assert bob.get(f"/api/groups/{ga}/changes").status_code == 404 and _undo(bob, ga, 1).status_code == 404
+    pos = _row(A, la)["position"], _row(A, new["id"])["position"]
+    bob.post("/api/links/order", json={"ids": [la, new["id"]]})
+    assert (_row(A, la)["position"], _row(A, new["id"])["position"]) == pos
+    assert [(x["id"], x["name"], x["color"], x["parent_id"], x["position"]) for x in _state(admin)["groups"]] == before
+    # links of the owner outside the group are out of reach
+    private = admin.post("/api/links", json={"url": "https://private.example", "title": "Secret"}).get_json()["id"]
+    assert bob.patch(f"/api/links/{private}", json={"title": "x"}).status_code == 404
+    bob.delete(f"/api/links/{private}")
+    bob.post("/api/links/bulk", json={"ids": [private], "delete": True})
+    assert _row(A, private)["title"] == "Secret"
+    # an address the owner has elsewhere is refused, without saying where or under which name
+    for r in (bob.post("/api/links", json={"url": "https://private.example", "group_id": ga}), bob.patch(f"/api/links/{la}", json={"url": "https://private.example"})):
+        assert r.status_code == 409 and "Secret" not in r.get_data(as_text=True) and "existing" not in r.get_json()
+    r = bob.post("/api/links", json={"url": "http://www.new.example/", "group_id": ga})
+    assert r.status_code == 409 and "in this group" in r.get_json()["error"]
+
+
+def test_owner_restores_what_others_changed(changing):
+    A, admin, bob, carol, ga, gb, sub, la, lb, bob_id = changing
+    admin.patch(f"/api/links/{la}", json={"pinned": True, "title": "Mine"})
+    with A.db() as c:
+        c.execute("UPDATE links SET status='ok' WHERE id=?", (la,))
+    first = _row(A, la)
+    bob.patch(f"/api/links/{la}", json={"title": "Bob's", "note": "", "url": first["url"], "group_id": ga})
+    bob.patch(f"/api/links/{la}", json={"title": "Bob's", "note": "", "group_id": ga})  # saved again without a change
+    bob.patch(f"/api/links/{la}", json={"group_id": sub})
+    bob.patch(f"/api/links/{la}", json={"url": "https://elsewhere.example"})
+    admin.patch(f"/api/links/{la}", json={"note": "by the owner"})  # one's own changes are not in the list
+    h = _changes(admin, ga)
+    assert [(x["kind"], x["by"]) for x in h] == [("edit", "bob"), ("move", "bob"), ("edit", "bob")]
+    assert h[2]["was"] == {"title": "Mine", "note": "admin's note"} and h[1]["was"] == {"group": "Shared name"}
+    assert next(x for x in _state(admin)["groups"] if x["id"] == ga)["changes"] == 3
+    assert _undo(admin, ga, *[x["id"] for x in h]).get_json()["restored"] == 3
+    assert _row(A, la) == first and _changes(admin, ga) == []
+    # deleted, one by one and several together: back as they were, with the picture and the same number
+    two = bob.post("/api/links", json={"url": "https://two.example", "group_id": sub}).get_json()["id"]
+    added = _changes(admin, ga)
+    assert [x["kind"] for x in added] == ["add"] and _undo(admin, ga, added[0]["id"]).status_code == 409
+    kept = _row(A, two)
+    bob.delete(f"/api/links/{la}")
+    bob.post("/api/links/bulk", json={"ids": [two], "delete": True})
+    assert _row(A, la) is None and _row(A, two) is None and os.path.exists(os.path.join(A.THUMB_DIR, first["thumb"]))
+    admin.delete(f"/api/groups/{sub}")  # its subgroup is gone meanwhile: back in the main group
+    gone = [x["id"] for x in _changes(admin, ga) if x["kind"] == "delete"]
+    assert len(gone) == 2 and _undo(admin, ga, *gone).get_json()["restored"] == 2
+    assert _row(A, la) == first and _row(A, two)["group_id"] == ga and _row(A, two)["url"] == kept["url"]
+    assert admin.get("/thumbs/" + first["thumb"]).status_code == 200
+    # the owner has the address again already: nothing is lost, and nothing is doubled
+    bob.delete(f"/api/links/{la}")
+    again = admin.post("/api/links", json={"url": first["url"]}).get_json()["id"]
+    [x] = [x for x in _changes(admin, ga) if x["kind"] == "delete"]
+    assert _undo(admin, ga, x["id"]).status_code == 409 and len([1 for y in _changes(admin, ga) if y["kind"] == "delete"]) == 1
+    admin.delete(f"/api/links/{again}")
+    # still possible after the sharing stopped, and after that account is gone
+    admin.delete(f"/api/groups/{ga}/shares/{bob_id}")
+    admin.delete(f"/api/users/{bob_id}")
+    assert {y["by"] for y in _changes(admin, ga)} == {"bob"}
+    assert _undo(admin, ga, x["id"]).status_code == 200 and _row(A, la) == first
+
+
+def test_restore_brings_a_replaced_picture_back(changing):
+    from PIL import Image
+    A, admin, bob, carol, ga, gb, sub, la, lb, bob_id = changing
+    def png(color):
+        buf = io.BytesIO()
+        Image.new("RGB", (300, 200), color).save(buf, "PNG")
+        buf.seek(0)
+        return {"file": (buf, "a.png")}
+    file = lambda name: os.path.join(A.THUMB_DIR, name)
+    admin.post(f"/api/links/{la}/thumb", data=png("red"))
+    old = _row(A, la)["thumb"]
+    assert bob.post(f"/api/links/{la}/thumb", data=png("blue")).status_code == 200
+    new = _row(A, la)["thumb"]
+    assert new != old and os.path.exists(file(old)) and carol.post(f"/api/links/{la}/thumb", data=png("red")).status_code == 404
+    [h] = _changes(admin, ga)
+    assert h["was"] == {"picture": True}
+    path = A._write_full_backup("tilemark-2026-12-29")  # the own picture that can come back is in the daily backup
+    assert "thumbs/" + old in zipfile.ZipFile(path).namelist()
+    assert _undo(admin, ga, h["id"]).status_code == 200
+    assert _row(A, la)["thumb"] == old and _row(A, la)["custom_thumb"] == 1 and not os.path.exists(file(new))
+    # back to the site's picture
+    bob.delete(f"/api/links/{la}/thumb")
+    assert _row(A, la)["custom_thumb"] == 0
+    _undo(admin, ga, _changes(admin, ga)[0]["id"])
+    assert _row(A, la)["thumb"] == old and _row(A, la)["custom_thumb"] == 1 and _row(A, la)["status"] == "ok"
+    # after 90 days a change is forgotten, and its picture with it; one that a link uses stays
+    bob.post(f"/api/links/{la}/thumb", data=png("green"))
+    bob.patch(f"/api/links/{la}", json={"url": "https://x.example"})
+    used = _row(A, la)["thumb"]
+    A.forget_old_changes()
+    assert len(_changes(admin, ga)) == 2 and os.path.exists(file(old))
+    A.forget_old_changes(A.time.time() + A.KEEP_CHANGES + 60)
+    assert _changes(admin, ga) == [] and not os.path.exists(file(old)) and os.path.exists(file(used))
+
+
+@pytest.mark.parametrize("how", ["group", "clear", "user", "restore"])
+def test_changes_and_their_pictures_go_with_the_group(changing, how):
+    A, admin, bob, carol, ga, gb, sub, la, lb, bob_id = changing
+    # carol shares a group with bob, who deletes a link that has a picture
+    gid = _grp(carol, "Carol's")
+    carol.post(f"/api/groups/{gid}/shares", json={"username": "bob", "can_edit": True})
+    link = carol.post("/api/links", json={"url": "https://c.example", "group_id": gid}).get_json()["id"]
+    pic = os.path.join(A.THUMB_DIR, f"{link}-c.webp")
+    open(pic, "wb").close()
+    with A.db() as c:
+        c.execute("UPDATE links SET thumb=? WHERE id=?", (os.path.basename(pic), link))
+    backup = A.make_backup(3)
+    bob.delete(f"/api/links/{link}")
+    assert os.path.exists(pic) and len(_changes(carol, gid)) == 1
+    if how == "group":
+        carol.delete(f"/api/groups/{gid}")
+    elif how == "clear":
+        carol.post("/api/account/clear", json={"current_password": "userpass11"})
+    elif how == "user":
+        assert admin.delete("/api/users/3").status_code == 200
+    else:
+        A.restore_backup(3, backup, "userpass11")
+    with A.db() as c:
+        assert c.execute("SELECT COUNT(*) FROM share_changes").fetchone()[0] == 0
+    assert not os.path.exists(pic)
+
+
+def test_copy_into_a_group_you_may_change(changing):
+    A, admin, bob, carol, ga, gb, sub, la, lb, bob_id = changing
+    mine = bob.post("/api/links", json={"url": "https://bobs-find.example", "title": "Find", "note": "look"}).get_json()["id"]
+    r = bob.post("/api/links/copy", json={"ids": [mine, lb, la], "group_id": sub}).get_json()
+    assert r["copied"] == 1 and r["already"] == 2  # bob's other link has the same address as admin's
+    new = next(l for l in _state(admin)["links"] if l["url"] == "https://bobs-find.example")
+    assert (new["group_id"], new["note"], new["title"]) == (sub, "look", "Find") and _row(A, mine)["user_id"] == bob_id
+    assert [x["kind"] for x in _changes(admin, ga)] == ["add"]
+    admin.patch(f"/api/groups/{ga}/shares/{bob_id}", json={"can_edit": False})
+    assert bob.post("/api/links/copy", json={"ids": [mine], "group_id": sub}).status_code == 404
+    # when the sharing stops, everything in the group stays the owner's, and bob keeps his own
+    admin.delete(f"/api/groups/{ga}/shares/{bob_id}")
+    s = _state(bob)
+    assert s["shared_links"] == [] and s["shared_groups"] == [] and mine in [l["id"] for l in s["links"]]
+    assert _row(A, new["id"])["group_id"] == sub
+
+
+def test_own_order_of_groups_shared_with_me(shared):
+    A, admin, bob, carol, ga, gb, la, lb = shared
+    two, three = _grp(admin, "Two"), _grp(carol, "Three")
+    _grp(admin, "Inside", ga)
+    for owner, gid in ((admin, two), (carol, three)):
+        owner.post(f"/api/groups/{gid}/shares", json={"username": "bob"})
+    admin.post(f"/api/groups/{two}/shares", json={"username": "carol"})
+    order = lambda c: [g["id"] for g in _state(c)["shared_groups"] if not g["parent_id"]]
+    assert order(bob) == [ga, two, three]
+    before = [(g["id"], g["position"]) for g in _state(admin)["groups"]]
+    assert bob.post("/api/shared/order", json={"ids": [three, gb, ga, 999]}).status_code == 200
+    assert order(bob) == [three, ga, two]  # one that wasn't named keeps its place behind the others
+    assert order(carol) == [two] and [(g["id"], g["position"]) for g in _state(admin)["groups"]] == before
+
+
 def test_subgroups_are_shared_with_their_group(shared):
     A, admin, bob, carol, ga, gb, la, lb = shared
     sub = _grp(admin, "Inside", ga)
@@ -3673,7 +3896,7 @@ def test_follow_is_view_only(pair):
     assert _library(h) == before
     assert h.post(f"/api/links/{lid}/opened").status_code == 200  # looking and opening go on
     # a new way to change something has to be put on one of these lists
-    fine = {"opened_link", "pin_shared", "leave_share", "start_link_check", "save_prefs", "save_settings", "follow_action", "api_backup"}
+    fine = {"opened_link", "pin_shared", "order_shared", "leave_share", "start_link_check", "save_prefs", "save_settings", "follow_action", "api_backup"}
     other = {rule.endpoint for rule in home.app.url_map.iter_rules() if rule.methods & {"POST", "PUT", "PATCH", "DELETE"}} - home.LIBRARY_ENDPOINTS - fine
     assert all(re.search(r"login|logout|setup|session|totp|passkey|account|apikey|api_key|user|backup|cloud|mqtt|reset", e) for e in other), other
 
@@ -3957,6 +4180,31 @@ def test_upgrade_from_the_first_test_image_of_2_17(tmp_path):
     assert [k["name"] for k in c.get("/api/apikeys?scope=sync").get_json()["keys"]] == ["Home Assistant"]
     assert B.app.test_client().get("/api/sync", headers={"Authorization": "Bearer " + key}).status_code == 200
     assert any("follower_" in topic for topic in B.mqtt.discovery("homeassistant"))
+
+
+@pytest.mark.skipif(not os.path.isdir("/proc/self/fd"), reason="counts open files the Linux way")
+def test_database_files_are_closed_after_use(fresh):
+    """They stayed open until Python's next clean-up. With over a thousand open, MQTT stopped working."""
+    import gc
+    c = setup_admin(fresh)
+    def is_open():
+        names = []
+        for f in os.listdir("/proc/self/fd"):
+            try:
+                names.append(os.readlink("/proc/self/fd/" + f))
+            except OSError:
+                pass
+        return sum(name.startswith(fresh.DB_PATH) for name in names)
+    gc.collect()
+    before = is_open()
+    gc.disable()
+    try:
+        for i in range(10):
+            c.get("/api/state")
+            c.post("/api/links", json={"url": f"https://{i}.example"})
+        assert is_open() <= before
+    finally:
+        gc.enable()
 
 
 def test_mqtt_recovers_from_an_error_while_announcing(fresh, broker, monkeypatch):

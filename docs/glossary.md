@@ -45,8 +45,10 @@ What changed in each version is in the [changelog](../CHANGELOG.md); what is pla
 | **Installation** | One running TileMark with everyone's accounts in it. |
 | **Account** | One person's sign-in, with their own links, groups and choices. |
 | **Admin** | An account that also manages the installation. There is always at least one. |
-| **Owner** | The person whose group it is. Only the owner changes a shared group. |
-| **Shared with me** | Groups that other people share with you. You can look, open, copy and leave. |
+| **Owner** | The person whose group it is. The owner chooses who may see it, and who may change its links. |
+| **View only** and **May change** | What someone may do in a group you share with them: only look and copy, or also add, change, move and delete links. |
+| **Changes by others** | The list of what others did in a group you share, with **Restore** to undo it. Kept for 90 days. |
+| **Shared with me** | Groups that other people share with you. You can look, open, copy and leave, put them in your own order, and change the links if the owner lets you. |
 | **Copy to my links** | Makes a link of your own from a shared one. It stays when the sharing ends. |
 
 ### Getting links in and out
@@ -98,7 +100,10 @@ These hold everywhere in TileMark. A change that breaks one of them is a mistake
 
 ### Sharing
 
-- **View only.** People you share with can look, open, copy and leave; only you change the group. They do see the notes. [Sharing a group](links-and-groups.md#sharing-a-group)
+- **View only, unless you choose otherwise.** People you share with can look, open, copy and leave. With **May change** they can also add, change, move and delete links. They do see the notes. [Sharing a group](links-and-groups.md#sharing-a-group)
+- **The group stays the owner's**, with every link in it, also the ones others added. Only the owner renames, shares or deletes it, or changes the order of its links.
+- **What others change can be undone** by the owner, for 90 days. [Undo what others changed](links-and-groups.md#undo-what-others-changed)
+- **Everyone's own order.** Putting the groups others share with you in another order changes it for you only.
 - **Subgroups go with their group.** A subgroup can't be shared by itself, and a shared group can't be put inside another one.
 - **TileMark asks first** when you put a group inside a shared one.
 - **Favourites and Recently opened stay personal**, in a shared group too.
@@ -133,7 +138,7 @@ These hold everywhere in TileMark. A change that breaks one of them is a mistake
 
 | Kept | What |
 | --- | --- |
-| **With your account** (the same on every device) | Layout, style and mode, language, start screen, the default tile size, how links open, the group for new links, sort order per group, sets marked **These are different**, passkeys, two-factor sign-in, API keys, sync keys, and the TileMark this account follows |
+| **With your account** (the same on every device) | Layout, style and mode, language, start screen, the default tile size, how links open, the group for new links, sort order per group, your own order of the groups shared with you, sets marked **These are different**, passkeys, two-factor sign-in, API keys, sync keys, and the TileMark this account follows |
 | **On each device** | Tile size, tile size per group, Full width, Compact, which groups and sections are unfolded, and the group that was open last |
 | **In the browser extension** | TileMark's address, its API key, the group used last, the group for right-click saves, and the extension's language |
 | **For the whole installation** (admin) | The weekly link check, daily backups and their encryption, the list of accounts when sharing, local network addresses, the connections to cloud storage, and the Home Assistant sensors |
@@ -165,6 +170,9 @@ The names as they are in the interface, for whoever writes or translates a text.
 | Your account | Je account | Dein Konto | Votre compte | Tu cuenta | حسابك |
 | Settings | Instellingen | Einstellungen | Paramètres | Ajustes | الإعدادات |
 | Shared with me | Met mij gedeeld | Mit mir geteilt | Partagés avec moi | Compartidos conmigo | مشتركة معي |
+| View only | Alleen bekijken | Nur ansehen | Lecture seule | Solo lectura | للعرض فقط |
+| May change | Mag wijzigen | Darf ändern | Peut modifier | Puede modificar | يمكنه التعديل |
+| Changes by others | Wijzigingen door anderen | Änderungen durch andere | Modifications par d'autres | Cambios de otras personas | تغييرات الآخرين |
 | Copy to my links | Kopiëren naar mijn links | In meine Links kopieren | Copier dans mes liens | Copiar a mis enlaces | نسخ إلى روابطي |
 | Backup and restore | Back-up en terugzetten | Sicherung und Wiederherstellung | Sauvegarde et restauration | Copia de seguridad y restauración | النسخ الاحتياطي والاستعادة |
 | Connections | Verbindingen | Verbindungen | Connexions | Conexiones | الاتصالات |
@@ -185,7 +193,8 @@ For anyone reading or changing the code. Database names are tables and columns; 
 | A subgroup that follows its group's colour | an empty `color` |
 | Favourite | `links.pinned` |
 | Own picture | `links.custom_thumb` |
-| Sharing | `group_shares`; a member's favourites and opened times on shared links are in `link_marks` |
+| Sharing | `group_shares`, with `can_edit` 1 for **May change** and `position` for the person's own order; a member's favourites and opened times on shared links are in `link_marks` |
+| Changes by others | `share_changes` |
 | Side panel, Sections | `layout`: `panel`, `sections` |
 | Classic, Workshop | `style`: `classic`, `workshop` |
 | Mode | `theme`: `system`, `light`, `dark` |

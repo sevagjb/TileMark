@@ -5,7 +5,6 @@ What is planned next, and what each release brought. Changes per version in deta
 ## Next (medium)
 
 - [ ] **Browser extension for Safari:** waits for an Apple developer account. Edge, Chrome and Firefox have it from their stores (see Done).
-- [ ] **Shared groups, later steps** (after testing 2.9.0): a "may change" level next to view only (the database already has room for it), your own order for groups shared with you, and whether stopping a share should still remove its links from the other person straight away. (Notes on shared links stay visible to members, as decided in 2.9.0.)
 
 ## Parked (larger)
 
@@ -20,6 +19,9 @@ What is planned next, and what each release brought. Changes per version in deta
 - Sync in both directions between two installations. For now: a view-only copy that follows the other one (2.17.0), or one installation used from everywhere.
 
 ## Done
+
+### 2.21.0
+- [x] Shared groups: **View only** or **May change** per person, a list of changes by others with Restore, and your own order for the groups shared with you. Stopping a share still removes its links from the other person straight away, except the ones they copied.
 
 ### 2.20.0
 - [x] Proxmox: one command makes a small container with TileMark, without Docker, and `tilemark update` updates it.

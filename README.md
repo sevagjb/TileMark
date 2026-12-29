@@ -46,7 +46,7 @@
 - Select many links to move, refresh or delete together
 - Search from anywhere with the magnifier or `/`: results while you type, across titles, addresses, notes and groups
 - Your own picture for any card (upload or paste)
-- Share a group with someone else on the same TileMark: they can view and copy, only you change it
+- Share a group with someone else on the same TileMark: view only, or let them change its links and undo what you don't want
 
 </td>
 <td width="50%" valign="top">

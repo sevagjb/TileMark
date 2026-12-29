@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.21.0
+
+Work on a shared group together: you choose who may change its links, and you can undo what they did. Nothing needs to be done after updating, and everyone you share with now stays view only until you choose otherwise.
+
+### New
+- **View only or May change**, for each person you share a group with, under **✎** next to the group. With **May change** they can add, change, move and delete the links in the group and its subgroups. The group itself, its order and its sharing stay yours, and so does every link in it.
+- **Changes by others.** What they added, changed, moved or deleted is in a list under **✎**, with who, when and what was there before. **Restore** puts it back, with the note and the picture; all deleted links can come back in one go. The list goes back 90 days and also stays when you stop sharing.
+- **Your own order for the groups shared with you.** Drag them, or choose a place under **ⓘ**. Nobody else's order changes.
+- **Drag a link of your own onto a group you may change** to put a copy in it.
+
+### Fixed
+- **Fewer open files.** TileMark kept its database files open longer than needed. With very many open at once, the connection to MQTT could stop working.
+
+### Good to know
+- When the sharing stops, the group and its links disappear for the other person straight away, as before. The links they copied to their own links stay with them.
+- Someone who may change your group and adds an address you have saved in another place hears that you already have it, but not where, or under which name.
+
 ## 2.20.0
 
 TileMark on Proxmox with one command. Nothing needs to be done after updating.

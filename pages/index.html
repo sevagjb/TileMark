@@ -410,6 +410,8 @@ dialog.wide { width: min(760px, calc(100vw - 32px)); }
 .sess.wrap { flex-wrap: wrap; } .sess.wrap > div { flex-basis: 220px; } .sess .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--muted); margin-inline-end: 8px; }
 .sess .dot.ok { background: #2f9e5b; } .sess .dot.warn { background: #e0a31b; } .sess .dot.bad { background: #d64545; }
 .sess small.why { color: var(--text); } .sess .acts { display: flex; flex-wrap: wrap; gap: 8px; flex: 0 1 auto; } .sess .acts.many { flex: 1 0 100%; } #clList a.btn { text-decoration: none; } .cloudcode { font: 600 24px ui-monospace, Consolas, monospace; letter-spacing: .08em; margin: 6px 0; user-select: all; }
+#chList { margin-top: 8px; } #chList .sess { align-items: flex-start; } #chList b, #chList small { overflow-wrap: anywhere; } #chList .was { color: var(--text); white-space: pre-line; }
+#gShares .sess { flex-wrap: wrap; } #gShares .sess > div { flex-basis: 130px; } #gShares select, #gShareLevel { width: auto; flex: none; margin: 0; } #groupDlg .addrow { flex-wrap: wrap; } #groupDlg .addrow input { flex-basis: 170px; }
 .sess div { flex: 1; min-width: 0; } .sess small { display: block; color: var(--muted); }
 kbd { font: 12px ui-monospace, Consolas, monospace; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 0 5px; }
 #accountBtn { min-width: 40px; display: inline-flex; align-items: center; justify-content: center; }
@@ -623,9 +625,11 @@ body .list.thumb-xs .actions { top: 50%; transform: translateY(-50%); inset-inli
   <div id="gShareWrap" hidden>
     <label for="gShareUser">Share with</label>
     <div class="addrow"><input id="gShareUser" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Username of another account" list="gShareList"><datalist id="gShareList"></datalist>
+      <select id="gShareLevel" aria-label="What they may do"><option value="">View only</option><option value="1">May change</option></select>
       <button class="btn" type="button" id="gShareAdd">Share</button></div>
-    <p class="hint">They can see the links of this group and its subgroups, with their titles, notes and pictures, but can't change anything. Stop sharing at any time.</p>
+    <p class="hint">They see the links of this group and its subgroups, with their titles, notes and pictures. With <b>May change</b> they can also add, change, move and delete links; you can undo that. The group itself stays yours. Stop sharing at any time.</p>
     <div id="gShares"></div>
+    <button class="btn" type="button" id="gChanges" style="margin-top:8px" hidden></button>
   </div>
   <div class="row"><button class="btn danger left" type="button" id="gDelete">Delete group</button>
     <button class="btn" value="cancel">Cancel</button><button class="btn primary" type="button" id="gSave">Save</button></div>
@@ -637,8 +641,18 @@ body .list.thumb-xs .actions { top: 50%; transform: translateY(-50%); inset-inli
   <label for="sgGroup">Copy all its links to</label>
   <div class="addrow"><select id="sgGroup" style="flex:1"></select><button class="btn" type="button" id="sgCopy">Copy all</button></div>
   <p class="hint">Copies are your own links: they stay when the sharing ends.</p>
+  <div id="sgPosWrap"><label for="sgPos">Place in the list</label><select id="sgPos"></select>
+    <p class="hint">Only for you: the order of others doesn't change.</p></div>
   <div class="row"><button class="btn danger left" type="button" id="sgLeave">Leave this group</button>
     <button class="btn primary" value="close">Close</button></div>
+</form></dialog>
+
+<dialog id="changesDlg" class="wide"><form method="dialog">
+  <h2>Changes by others</h2>
+  <p class="hint" id="chIntro" style="margin-top:0"></p>
+  <button class="btn" type="button" id="chAll" hidden></button>
+  <div id="chList"></div>
+  <div class="row"><button class="btn primary" value="close">Close</button></div>
 </form></dialog>
 
 <dialog id="copyDlg"><form method="dialog">
@@ -1078,9 +1092,13 @@ function toast(msg) {
 const host = u => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } };
 // Your own groups and links are in S.groups and S.links. Groups other people shared with
 // you, and their links, are in S.shared_groups and S.shared_links: you can open, search,
-// copy and mark them as favourites (for yourself), but never change them.
+// copy and mark them as favourites (for yourself). With can_edit you may also add, change,
+// move and delete the links in such a group, but never change the group itself.
 const ownGroup = id => S.groups.find(g => g.id === id);
 const group = id => ownGroup(id) || (S.shared_groups || []).find(g => g.id === id);
+const mayChange = g => !!g && !viewOnly() && (!g.owner || !!g.can_edit);  // the links in this group
+const canChange = l => !viewOnly() && (!l.shared || mayChange(group(l.group_id)));
+const shareOf = g => !g || !g.owner ? 0 : g.parent_id || g.id;  // the shared main group it belongs to; 0 = your own
 // Subgroups: a group with a parent_id lies inside that group, one level deep. arrange() puts
 // each subgroup right behind its group and works out what the page needs to show it: the
 // name with its group in front (path) and its colour. Without a colour of its own a subgroup
@@ -1163,7 +1181,7 @@ async function load(quiet = false) {  // quiet: only looking whether something c
 }
 function lookAgain() {  // while something is busy; less often when it is a lot, because then the whole list is drawn each time
   clearTimeout(timer);
-  const pending = S.links.filter(l => l.status === "pending").length;
+  const pending = allLinks().filter(l => l.status === "pending" && canChange(l)).length;
   if (pending || (S.check && S.check.running) || (S.following && (S.following.syncing || S.following.state === "starting")))
     timer = setTimeout(() => load(true), pending > 50 ? 6000 : 2000);
 }
@@ -1226,7 +1244,8 @@ function sideItem(label, key, color, n, g) {
   };
   c.onclick = pick;
   c.onkeydown = e => { if (e.target === c && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); pick(); } };
-  if (!viewOnly() && (key === "none" || (typeof key === "number" && !(g && g.owner)))) makeDrop(c, key);  // nothing is dropped on a shared group
+  if (g && g.owner && !g.parent_id) dragGroup(c, g);  // your own order of the groups shared with you
+  if ((!viewOnly() && key === "none") || g) makeDrop(c, key, g);
   return c;
 }
 // The groups of a list as items, each with its subgroups folded away under it. item(g) makes
@@ -1244,21 +1263,42 @@ function groupItems(list, item) {
   });
 }
 const anySubs = () => everyGroup().some(g => g.parent_id);
-function makeDrop(c, key) {  // drop a card on a group to move it; drop a group on a group to reorder
-  c.ondragover = e => { e.preventDefault(); c.classList.add("drop"); };
+// Drop a card on a group to move it (or to copy it, see putLinks); drop a group on a group to
+// reorder. A group you may only view takes no cards.
+function makeDrop(c, key, g) {
+  const cards = key === "none" || mayChange(g);
+  c.ondragover = e => { if (!cards && !e.dataTransfer.types.includes("text/tilemark-group")) return; e.preventDefault(); c.classList.add("drop"); };
   c.ondragleave = () => c.classList.remove("drop");
   c.ondrop = async e => { e.preventDefault(); c.classList.remove("drop");
     const gid = +e.dataTransfer.getData("text/tilemark-group");
     const ids = e.dataTransfer.getData("text/tilemark").split(",").map(Number).filter(Boolean);
     try {
       if (gid) { if (key !== "none" && gid !== key) {
-        const from = ownGroup(gid), to = ownGroup(key); if (!from || !to) return;
+        const from = group(gid), to = group(key); if (!from || !to || !!from.owner !== !!to.owner) return;
+        if (from.owner) { if (to.parent_id) return; const all = mains(S.shared_groups).map(x => x.id); await placeShared(gid, all.indexOf(key)); return load(); }
         if (from.parent_id !== to.parent_id) return toast(t("Dragging changes the order. To put a group inside another one, use ✎ and Inside group."));
         await moveGroup(gid, S.groups.findIndex(g => g.id === key)); } }
-      else if (ids.length) { await api("POST", "api/links/bulk", { ids, group_id: key === "none" ? null : key }); selected.clear(); }
+      else if (ids.length && cards) { const r = await putLinks(ids, key === "none" ? null : key); if (r.copied || r.already) toast(putText(r)); selected.clear(); }
       else return;
       load();
     } catch (err) { toast(err.message); } };
+}
+// Put links in a group (null = none). They move, except between your own links and someone
+// else's: the owner of a link never changes, so there they are copied.
+async function putLinks(ids, key) {
+  const to = shareOf(group(key)), from = id => { const l = allLinks().find(x => x.id === id); return l && l.shared ? shareOf(group(l.group_id)) : 0; };
+  const move = ids.filter(id => from(id) === to), copy = ids.filter(id => from(id) !== to), out = { moved: 0, copied: 0, already: 0, to };
+  if (move.length) out.moved = (await api("POST", "api/links/bulk", { ids: move, group_id: key })).count;
+  if (copy.length) { const r = await api("POST", "api/links/copy", { ids: copy, group_id: key }); out.copied = r.copied; out.already = r.already; }
+  return out;
+}
+const putText = r => [r.moved ? (r.moved === 1 ? t("Moved {n} link.", { n: r.moved }) : t("Moved {n} links.", { n: r.moved })) : "",
+  r.copied ? (r.to ? t("Copied to this group: {n}", { n: r.copied }) : t("Copied to your links: {n}", { n: r.copied })) : "",
+  r.already ? (r.to ? t("Not copied, because the owner already has them: {n}", { n: r.already }) : t("Already in your links, not copied: {n}", { n: r.already })) : ""].filter(Boolean).join(" · ");
+async function placeShared(gid, index) {  // the order of the groups shared with you: yours only
+  const ids = mains(S.shared_groups).map(g => g.id).filter(i => i !== gid);
+  ids.splice(index, 0, gid);
+  await api("POST", "api/shared/order", { ids });
 }
 // put group `gid` at position `index` (0 = first) and save the new order
 async function moveGroup(gid, index) {
@@ -1322,8 +1362,10 @@ function addGroupValue(current) {
   if (addGroupPicked !== null) return addGroupPicked;
   return ownGroup(+cfg.defgroup) ? cfg.defgroup : "";
 }
-function fillSelect(sel, value, noneLabel) {
-  sel.replaceChildren(el("option", { value: "", textContent: noneLabel }), ...S.groups.map(g => el("option", { value: g.id, textContent: g.path })));
+const groupOption = g => el("option", { value: g.id, textContent: g.owner ? g.path + " (" + g.owner + ")" : g.path });
+const addable = id => mayChange(group(id));
+function fillSelect(sel, value, noneLabel, shared = false) {  // shared: also the groups of others that you may change
+  sel.replaceChildren(el("option", { value: "", textContent: noneLabel }), ...S.groups.concat(shared ? S.shared_groups.filter(mayChange) : []).map(groupOption));
   sel.value = value == null ? "" : String(value);
 }
 
@@ -1352,7 +1394,7 @@ async function shareLink(l) {
 const viewOnly = () => !!S.following;  // this account is a copy of one on another TileMark: nothing is changed here
 function card(l, size = thumbNow()) {
   const g = group(l.group_id), copy = viewOnly();
-  const ro = !!l.shared;  // a link in a group someone shared with you: view, copy and your own favourite only
+  const ro = !!l.shared && !canChange(l);  // in a group you may only view: open, copy and your own favourite
   const a = el("a", { className: "card" + (ro ? " ro" : ""), href: isWeb(l.url) ? l.url : "#", target: cfg.open === "same" ? "_top" : "_blank", rel: "noopener noreferrer", draggable: !ro && !copy, title: l.description || l.url });
   a.dataset.id = l.id;
   if (g) a.style.setProperty("--c", g.color);
@@ -1393,18 +1435,19 @@ function card(l, size = thumbNow()) {
   const btn = (txt, tip, fn) => { const b = el("button", { type: "button", textContent: txt, title: tip }); b.setAttribute("aria-label", tip);
     b.onclick = e => { e.preventDefault(); e.stopPropagation(); fn(); }; return b; };
   const star = btn(l.pinned ? "★" : "☆", l.pinned ? t("Remove from favourites") : t("Add to favourites"),
-    async () => { try { if (ro) await api("POST", "api/shared/links/" + l.id + "/pin", { pinned: !l.pinned });
+    async () => { try { if (l.shared) await api("POST", "api/shared/links/" + l.id + "/pin", { pinned: !l.pinned });
                          else await api("PATCH", "api/links/" + l.id, { pinned: !l.pinned }); load(); } catch (e) { toast(e.message); } });
   if (l.pinned) star.classList.add("on");
   if (copy) {
-    const sh = btn("↗", t("Share"), () => shareLink(l)); sh.classList.add("ed"); act.append(...(ro ? [star] : []), sh);
+    const sh = btn("↗", t("Share"), () => shareLink(l)); sh.classList.add("ed"); act.append(...(l.shared ? [star] : []), sh);
   } else if (ro) {
     const cp = btn("⧉", t("Copy to my links"), () => openCopy([l])); cp.classList.add("ed");  // the only button shown at Extra small
     act.append(star, btn("↗", t("Share"), () => shareLink(l)), cp);
   } else {
     const ed = btn("✎", t("Edit"), () => openLink(l)); ed.classList.add("ed");  // the only button shown at Extra small
     act.append(star, btn("↗", t("Share"), () => shareLink(l)), ed,
-               btn("↻", t("Refresh thumbnail"), async () => { await api("POST", "api/links/" + l.id + "/refresh"); load(); }),
+               l.shared ? btn("⧉", t("Copy to my links"), () => openCopy([l]))
+                 : btn("↻", t("Refresh thumbnail"), async () => { await api("POST", "api/links/" + l.id + "/refresh"); load(); }),
                btn("✕", t("Delete"), () => removeLink(l)));
   }
   if (g && cfg.layout === "panel" && (!isGroupView() || q.trim())) meta.append(el("span", { className: "tag", title: g.path }, el("i"), g.path));
@@ -1444,7 +1487,8 @@ function section(key, name, color, links, g, subs = []) {
   const toggle = () => { const x = fk || k; expanded.has(x) ? expanded.delete(x) : expanded.add(x); saveExpanded(); render(); };
   head.onclick = toggle;
   head.onkeydown = e => { if (e.target === head && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); toggle(); } };
-  if (!(g && g.owner) && !viewOnly()) makeDrop(head, key);
+  if (g && g.owner && !g.parent_id) dragGroup(head, g);
+  if (g || !viewOnly()) makeDrop(head, key, g);
   const size = sizeOf(k);
   sec.append(head, el("div", { className: "grid thumb-" + size }, ...links.map(l => card(l, size))));
   if (subs.length) sec.append(el("div", { className: "subs" }, ...subs.map(([x, ls]) => section(x.id, x.name, x.color, ls, x))));
@@ -1469,11 +1513,11 @@ function renderSections(list) {
   if (!empty.hidden) empty.replaceChildren(el("b", { textContent: t("No links yet") }), addHint());
 }
 function renderSelection() {
-  const known = new Set(S.links.map(l => l.id)); for (const id of [...selected]) if (!known.has(id)) selected.delete(id);
+  const known = new Set(allLinks().filter(canChange).map(l => l.id)); for (const id of [...selected]) if (!known.has(id)) selected.delete(id);
   document.body.classList.toggle("selecting", selecting);
   $("selCount").textContent = t("{n} selected", { n: selected.size });
   const sel = $("selMove");
-  sel.replaceChildren(el("option", { value: "", textContent: t("Move to…") }), ...S.groups.map(g => el("option", { value: g.id, textContent: g.path })),
+  sel.replaceChildren(el("option", { value: "", textContent: t("Move to…") }), ...S.groups.concat(S.shared_groups.filter(mayChange)).map(groupOption),
     el("option", { value: "none", textContent: t("No group") }));
   sel.disabled = $("selDelete").disabled = $("selRefresh").disabled = !selected.size;
 }
@@ -1498,13 +1542,13 @@ function render() {
   $("home").hidden = !home; document.body.classList.toggle("at-home", home);
   groupsButton();
   if (cfg.layout === "sections") {
-    fillSelect($("addGroup"), addGroupValue(null), t("No group"));
+    fillSelect($("addGroup"), addGroupValue(null), t("No group"), true);
     return renderSections(visible());
   }
   const searching = !!q.trim(), every = allLinks();
   $("side").classList.toggle("tree", anySubs()); $("side").replaceChildren(...sideItems());
 
-  fillSelect($("addGroup"), addGroupValue(ownGroup(+filter) ? filter : null), t("No group"));
+  fillSelect($("addGroup"), addGroupValue(addable(+filter) ? filter : null), t("No group"), true);
   if (home) { $("board").replaceChildren(); $("empty").hidden = true; renderHome(); return; }
   const list = visible(), g = group(+filter), pt = $("ptitle"), up = g && g.parent_id ? group(g.parent_id) : null;
   pt.replaceChildren(); $("addSub").hidden = searching || !g || !!g.owner || !!g.parent_id;
@@ -1528,10 +1572,10 @@ function render() {
   } else $("board").replaceChildren(rows(list, size));
   $("count").textContent = (list.length === 1 ? t("{n} link", {n: list.length}) : t("{n} links", {n: list.length}));
   $("openAll").hidden = list.length < 2;
-  $("refreshAll").hidden = $("selBtn").hidden = !!(g && g.owner);  // nothing to refresh or move in someone else's group
+  $("refreshAll").hidden = $("selBtn").hidden = !!g && !mayChange(g);  // nothing to refresh or move in a group you may only view
   const empty = $("empty"); empty.hidden = list.length > 0 || subs.length > 0;
   if (!empty.hidden) empty.replaceChildren(el("b", { textContent: every.length ? t("Nothing here") : t("No links yet") }),
-    searching ? t("No link matches your search.") : g && g.owner ? t("This shared group is empty.") : filter === "broken" ? t("No broken links.") : filter === "fav" && !viewOnly() ? t("No favourites yet. Use the ☆ on a card.")
+    searching ? t("No link matches your search.") : g && !mayChange(g) && g.owner ? t("This shared group is empty.") : filter === "broken" ? t("No broken links.") : filter === "fav" && !viewOnly() ? t("No favourites yet. Use the ☆ on a card.")
       : filter === "opened" ? t("Links you open will be listed here.") : viewOnly() ? "" : every.length ? (isPhone() ? t("This group is empty. Tap + to add a link.") : t("This group is empty. Paste a link above, or drag a card onto the group."))
       : addHint());
 }
@@ -1542,7 +1586,7 @@ function subHead(g, n) {  // a subgroup's name above its links, in the Side pane
   c.style.setProperty("--c", g.color);
   c.onclick = () => setFilter(g.id);
   c.onkeydown = e => { if (e.target === c && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setFilter(g.id); } };
-  if (!g.owner && !viewOnly()) makeDrop(c, g.id);
+  if (mayChange(g)) makeDrop(c, g.id, g);
   return c;
 }
 
@@ -1631,10 +1675,10 @@ for (const sh of document.querySelectorAll("dialog.sheet")) {
 }
 // Phones: the round + button opens a small sheet with the link field and the group
 $("fab").onclick = () => {
-  fillSelect($("sheetGroup"), addGroupValue(ownGroup(+filter) ? filter : null), t("No group"));
+  fillSelect($("sheetGroup"), addGroupValue(addable(+filter) ? filter : null), t("No group"), true);
   $("sheetUrl").value = ""; $("addSheet").showModal(); $("sheetUrl").focus();
 };
-$("sheetGroup").addEventListener("change", e => { if (!ownGroup(+filter)) addGroupPicked = e.target.value; });
+$("sheetGroup").addEventListener("change", e => { if (!addable(+filter)) addGroupPicked = e.target.value; });
 $("addSheetForm").onsubmit = async e => {
   e.preventDefault();
   const url = $("sheetUrl").value.trim(); if (!url) return $("sheetUrl").focus();
@@ -1642,8 +1686,10 @@ $("addSheetForm").onsubmit = async e => {
   catch (err) { toast(err.message); }
 };
 
+// deleting in someone else's group is not only for yourself
+const goneForAll = list => list.some(l => l.shared) ? "\n\n" + t("In a shared group it disappears for everyone. The owner of the group can restore it.") : "";
 async function removeLink(l) {
-  if (!confirm(t("Delete this link?") + "\n" + (l.title || l.url))) return;
+  if (!confirm(t("Delete this link?") + "\n" + (l.title || l.url) + goneForAll([l]))) return;
   try { await api("DELETE", "api/links/" + l.id); load(); } catch (e) { toast(e.message); }
 }
 
@@ -1715,7 +1761,7 @@ $("findQ").onkeydown = e => {
 };
 $("qAgain").onclick = startSearch; $("qClear").onclick = () => setQuery("");
 $("search").addEventListener("blur", () => { if (!$("search").value) setTimeout(() => { if (document.activeElement !== $("searchBtn")) showSearch(false); }, 150); });
-$("addGroup").addEventListener("change", e => { if (!ownGroup(+filter)) addGroupPicked = e.target.value; });
+$("addGroup").addEventListener("change", e => { if (!addable(+filter)) addGroupPicked = e.target.value; });
 $("openAll").onclick = () => openMany(visible());
 
 // edit link
@@ -1735,7 +1781,10 @@ $("lPicReset").onclick = async () => {
   try { await api("DELETE", "api/links/" + editing.id + "/thumb"); $("linkDlg").close(); load(); } catch (e) { toast(e.message); }
 };
 function openLink(l) { editing = l; $("lPic").value = ""; setPic(null); $("lPicReset").hidden = !l.custom_thumb; $("lUrl").value = l.url; $("lTitle").value = l.title; $("lNote").value = l.note || ""; $("lPin").checked = !!l.pinned;
-  fillSelect($("lGroup"), l.group_id, t("No group")); $("linkDlg").showModal(); }
+  fillSelect($("lGroup"), l.group_id, t("No group"));
+  if (l.shared) { const at = shareOf(group(l.group_id));  // it stays inside the group it is shared in
+    $("lGroup").replaceChildren(...S.shared_groups.filter(g => shareOf(g) === at).map(groupOption)); $("lGroup").value = String(l.group_id); }
+  $("linkDlg").showModal(); }
 $("lSave").onclick = async () => {
   try { await api("PATCH", "api/links/" + editing.id, { url: $("lUrl").value, title: $("lTitle").value, group_id: +$("lGroup").value || null, note: $("lNote").value, pinned: $("lPin").checked });
         if (newPic) { const fd = new FormData(); fd.append("file", newPic, newPic.name || "picture.png"); await api("POST", "api/links/" + editing.id + "/thumb", fd); }
@@ -1780,14 +1829,16 @@ function openGroup(g, inside = null) {  // inside: make a new subgroup of that g
       b.style.setProperty("--c", c); b.setAttribute("aria-label", t("Colour {c}", { c })); b.onclick = () => { pickedColor = c; draw(); }; return b; }), wrap);
   };
   place(); draw();
-  $("gShareUser").value = ""; $("gShares").replaceChildren(); $("gShareList").replaceChildren();
+  $("gShareUser").value = $("gShareLevel").value = ""; $("gShares").replaceChildren(); $("gShareList").replaceChildren();
+  $("gChanges").hidden = !g || !g.changes; if (g) $("gChanges").textContent = t("Changes by others ({n})", { n: g.changes });
   if (g && !g.parent_id) { refreshShares(g); fillShareList(); }
   $("groupDlg").showModal(); $("gName").focus();
 }
 
 // ---------------------------------------------------------------- shared groups
-// Sharing: the owner types the username of another account. That account can then view the
-// group and its links, copy them and mark favourites for itself; only the owner changes them.
+// Sharing: the owner types the username of another account, and chooses whether that person can
+// only view the group (and copy its links, and mark favourites for themselves), or may also change
+// its links. What others change is in a list, from which the owner can undo it.
 async function refreshShares(g) {
   let r; try { r = await api("GET", "api/groups/" + g.id + "/shares"); } catch (e) { return; }
   if (editingGroup !== g) return;  // another group was opened meanwhile
@@ -1797,8 +1848,13 @@ async function refreshShares(g) {
       if (!confirm(t("Stop sharing “{name}” with {user}? The group and its links disappear from their TileMark. Copies they made stay theirs.", { name: g.name, user: sh.username }))) return;
       try { await api("DELETE", "api/groups/" + g.id + "/shares/" + sh.id); refreshShares(g); load(); } catch (e) { toast(e.message); }
     };
+    const may = el("select", {}, el("option", { value: "", textContent: t("View only") }), el("option", { value: "1", textContent: t("May change") }));
+    may.value = sh.can_edit ? "1" : ""; may.setAttribute("aria-label", t("What {user} may do", { user: sh.username }));
+    may.onchange = async () => { try { await api("PATCH", "api/groups/" + g.id + "/shares/" + sh.id, { can_edit: !!may.value });
+        toast(may.value ? t("{user} may now change the links in this group.", { user: sh.username }) : t("{user} can now only view this group.", { user: sh.username })); }
+      catch (e) { toast(e.message); refreshShares(g); } };
     return el("div", { className: "sess" }, el("div", {}, el("b", { textContent: sh.username }),
-      el("small", { textContent: t("shared {date}", { date: fmtDate(sh.created_at) }) })), b);
+      el("small", { textContent: t("shared {date}", { date: fmtDate(sh.created_at) }) })), may, b);
   }));
 }
 // Admins (or everyone, when an admin turned it on) pick from the accounts on this TileMark;
@@ -1813,20 +1869,55 @@ async function fillShareList() {
 $("gShareAdd").onclick = async () => {
   const g = editingGroup, username = $("gShareUser").value.trim();
   if (!g || !username) return toast(t("Type the username of the account to share with."));
-  try { const r = await api("POST", "api/groups/" + g.id + "/shares", { username });
-        $("gShareUser").value = ""; toast(t("“{name}” is now shared with {user}.", { name: g.name, user: r.username })); refreshShares(g); load(); }
+  try { const r = await api("POST", "api/groups/" + g.id + "/shares", { username, can_edit: !!$("gShareLevel").value });
+        $("gShareUser").value = $("gShareLevel").value = ""; toast(t("“{name}” is now shared with {user}.", { name: g.name, user: r.username })); refreshShares(g); load(); }
   catch (e) { toast(e.message); }
 };
 $("gShareUser").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); $("gShareAdd").click(); } };
 
+// What others changed in a group you share: one line per change, each with its own Restore
+async function openChanges(g) {
+  let r; try { r = await api("GET", "api/groups/" + g.id + "/changes"); } catch (e) { return toast(e.message); }
+  const back = async ids => {
+    try { const x = await api("POST", "api/groups/" + g.id + "/changes/restore", { ids });
+          toast(x.taken ? t("Restored: {n}. Not restored, because you have the same address again: {m}.", { n: x.restored, m: x.taken }) : t("Restored: {n}", { n: x.restored })); load(); openChanges(g); }
+    catch (e) { toast(e.message); }
+  };
+  const apart = x => "\u2068" + x + "\u2069";  // keeps its own direction, next to Arabic text
+  const what = { add: "Added by {user}", edit: "Changed by {user}", move: "Moved by {user}", delete: "Deleted by {user}" };
+  $("chIntro").textContent = r.changes.length ? t("What others did in “{name}” in the last {days} days, newest first. Restore puts back what was there before that change.", { name: g.name, days: r.days }) : t("Nobody else changed anything in this group.");
+  const gone = r.changes.filter(h => h.kind === "delete");
+  $("chAll").hidden = gone.length < 2; $("chAll").textContent = t("Restore all deleted links ({n})", { n: gone.length }); $("chAll").onclick = () => back(gone.map(h => h.id));
+  $("chList").replaceChildren(...r.changes.map(h => {
+    const was = h.kind === "delete" ? [] : [["title", "Title"], ["url", "Address"], ["note", "Note"], ["group", "Group"]].filter(([k]) => k in h.was).map(([k, label]) => t("{what} before: {value}", { what: t(label), value: h.was[k] || t("empty") }));
+    if (h.was.picture && h.kind !== "delete") was.push(t("Another picture"));
+    const row = el("div", { className: "sess" }, el("div", {}, el("b", {}, el("bdi", { textContent: h.title })),
+      el("small", { textContent: t(what[h.kind], { user: apart(h.by) }) + " · " + apart(fmtDate(h.at, true)) + (h.gone && h.kind !== "delete" ? " · " + t("no longer there") : "") }),
+      ...(was.length ? [el("small", { className: "was", textContent: was.join("\n") })] : [])));
+    if (h.kind === "delete" || (h.kind !== "add" && !h.gone)) { const b = el("button", { className: "btn", type: "button", textContent: t("Restore") }); b.onclick = () => back([h.id]); row.append(b); }
+    return row;
+  }));
+  if (!$("changesDlg").open) $("changesDlg").showModal();
+}
+$("gChanges").onclick = () => { const g = editingGroup; $("groupDlg").close(); openChanges(g); };
+
 let sharedOpen = null;
 function openShared(g) {
   sharedOpen = g; $("sgHead").textContent = g.name;
-  $("sgOwner").textContent = t("Shared with you by {owner}. You can open and copy its links; only {owner} can change them.", { owner: g.owner });
+  $("sgOwner").textContent = g.can_edit && !viewOnly() ? t("Shared with you by {owner}. You may add, change, move and delete its links. They belong to {owner}, who sees what you change and can undo it.", { owner: g.owner })
+    : t("Shared with you by {owner}. You can open and copy its links; only {owner} can change them.", { owner: g.owner });
+  const row = mains(S.shared_groups), others = row.filter(x => x.id !== g.id), before = row[row.findIndex(x => x.id === g.id) - 1];
+  $("sgPosWrap").hidden = !others.length;
+  $("sgPos").replaceChildren(el("option", { value: 0, textContent: t("First in the list") }), ...others.map(o => el("option", { value: o.id, textContent: t("After") + " " + o.name })));
+  $("sgPos").value = String(before ? before.id : 0);
   fillSelect($("sgGroup"), addGroupValue(null), t("No group"));
   $("sgCopy").disabled = !S.shared_links.some(l => inGroup(l, g.id));
   $("sharedDlg").showModal();
 }
+$("sgPos").onchange = async e => {
+  const others = mains(S.shared_groups).filter(x => x.id !== sharedOpen.id);
+  try { await placeShared(sharedOpen.id, others.findIndex(x => x.id === +e.target.value) + 1); load(); } catch (err) { toast(err.message); }
+};
 $("sgCopy").onclick = () => copyLinks(S.shared_links.filter(l => inGroup(l, sharedOpen.id)), +$("sgGroup").value || null, $("sharedDlg"));
 $("sgLeave").onclick = async () => {
   const g = sharedOpen;
@@ -1918,21 +2009,20 @@ async function refreshMany(list, what) {
   catch (e) { toast(e.message); }
 }
 $("rfAll").onclick = () => refreshMany(S.links, "");
-$("refreshAll").onclick = () => refreshMany(visible().filter(l => !l.shared), " shown here");  // only the owner refreshes a shared link
-$("selRefresh").onclick = () => refreshMany(S.links.filter(l => selected.has(l.id)), "");
+$("refreshAll").onclick = () => refreshMany(visible().filter(canChange), " shown here");
+$("selRefresh").onclick = () => refreshMany(allLinks().filter(l => selected.has(l.id)), "");
 
 // select several links, then move or delete them together
 $("addSub").onclick = () => openGroup(null, +filter);
 $("selBtn").onclick = () => { selecting = true; render(); };
 $("selDone").onclick = () => { selecting = false; selected.clear(); render(); };
-$("selAll").onclick = () => { const v = visible().filter(l => !l.shared); const all = v.every(l => selected.has(l.id)); for (const l of v) all ? selected.delete(l.id) : selected.add(l.id); render(); };
+$("selAll").onclick = () => { const v = visible().filter(canChange); const all = v.every(l => selected.has(l.id)); for (const l of v) all ? selected.delete(l.id) : selected.add(l.id); render(); };
 $("selMove").onchange = async e => {
   const v = e.target.value; if (!v || !selected.size) return;
-  try { const r = await api("POST", "api/links/bulk", { ids: [...selected], group_id: v === "none" ? null : +v });
-        toast((r.count === 1 ? t("Moved {n} link.", {n: r.count}) : t("Moved {n} links.", {n: r.count}))); selected.clear(); load(); } catch (err) { toast(err.message); }
+  try { toast(putText(await putLinks([...selected], v === "none" ? null : +v))); selected.clear(); load(); } catch (err) { toast(err.message); }
 };
 $("selDelete").onclick = async () => {
-  if (!selected.size || !confirm((selected.size === 1 ? t("Delete {n} link?", {n: selected.size}) : t("Delete {n} links?", {n: selected.size})))) return;
+  if (!selected.size || !confirm((selected.size === 1 ? t("Delete {n} link?", {n: selected.size}) : t("Delete {n} links?", {n: selected.size})) + goneForAll(allLinks().filter(l => selected.has(l.id))))) return;
   try { await api("POST", "api/links/bulk", { ids: [...selected], delete: true }); selected.clear(); load(); } catch (err) { toast(err.message); }
 };
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !e.defaultPrevented && selecting && !document.querySelector("dialog[open]")) { e.preventDefault(); $("selDone").click(); } });

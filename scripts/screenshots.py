@@ -136,6 +136,12 @@ with sync_playwright() as pw:
     A.set_user_setting(1,"follow","")
     m=ctx(viewport={"width":390,"height":844},device_scale_factor=2,is_mobile=True,has_touch=True,storage_state=cx.storage_state()).new_page(); m.goto(U); m.wait_for_timeout(300)
     go(sh,[lab],pg=m,style="workshop"); save("phone",m); m.tap("#groupsBtn"); m.wait_for_timeout(400); save("phone-groups",m)
+    # what someone else changed in a shared group
+    c.post(f"/api/groups/{tr}/shares",json={"username":"robin","can_edit":True}); ro=A.app.test_client(); ro.post("/api/login",json={"username":"robin","password":"userpass11"})
+    lid={l["title"]:l["id"] for l in c.get("/api/state").get_json()["links"]}
+    ro.post("/api/links",json={"url":"https://www.interrail.eu/","title":"Interrail","group_id":tr}); ro.patch(f"/api/links/{lid['Rome2Rio']}",json={"title":"Route planner","note":"Compare prices first"}); ro.delete(f"/api/links/{lid['NS - Dutch railways']}")
+    go(tr,[]); p.locator("#side .gitem.on .edit").click(); p.wait_for_timeout(500); p.click("#gChanges"); p.wait_for_timeout(300); p.mouse.move(1279,799)
+    d=p.locator("#changesDlg").bounding_box(); save("shared-changes",clip=d)
     b.close()
 shutil.rmtree(DATA, ignore_errors=True)
 print(f"Pictures of {A.APP_VERSION} in {OUT}")

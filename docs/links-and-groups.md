@@ -117,23 +117,44 @@ Below your groups, the left column has lists TileMark keeps for you:
 
 ## Sharing a group
 
-You can share a group with someone else who has an account on the same TileMark. They can **look, not change**: the group stays yours, and so do its links.
+You can share a group with someone else who has an account on the same TileMark. You choose for each person whether they can **only look** or **may change** its links too. The group stays yours either way, and so do its links.
 
 ### Sharing (the owner)
 
 1. Press **✎** next to the group.
-2. Under **Share with**, enter their **username** and press **Share**:
+2. Under **Share with**, enter their **username**, choose **View only** or **May change**, and press **Share**:
    - **Admins** can pick it from the list of accounts that opens as you type (or with the arrow in the field).
    - **Everyone else** types the **exact username**, so nobody learns which other accounts exist. An admin can show the list to everyone with **⚙ Settings → Installation → Show the list of accounts to everyone when sharing a group**, for a household where everyone knows each other.
 3. The group now shows **⇄** in your list. You can share one group with several people.
 
-To **stop sharing**, open **✎** again and press **Stop sharing** next to their name. The group and its links disappear from their TileMark straight away.
+| | View only | May change |
+| --- | --- | --- |
+| Open, search and copy links, own favourites, own order of the groups | ✓ | ✓ |
+| Add, change, move and delete links in the group and its subgroups | | ✓ |
+| Put links in another order, rename or delete the group, make subgroups, share it with others | | |
+
+You can choose the other one at any time, next to their name under **✎**. It counts straight away.
+
+To **stop sharing**, open **✎** again and press **Stop sharing** next to their name. The group and its links disappear from their TileMark straight away, also the links they added themselves: those are yours. Only what they **copied to their own links** stays with them.
 
 **Subgroups go with their group:** whoever can see the group sees its subgroups too. A subgroup can't be shared by itself. TileMark asks first when you put a group inside one that is shared, because the people you share with then see its links as well. When you delete a shared group, its subgroups become main groups that nobody else can see.
 
 Everything you change in the group (adding, editing, moving or deleting links, renaming the group) they see the next time their page loads. If you delete the group, it disappears for them too.
 
 > They see each link's **title, address, note and picture**. Keep private reminders out of the notes of links in a shared group.
+>
+> Someone who **may change** the group and adds an address that you have saved somewhere else hears that you already have it, but not where, or under which name.
+
+### Undo what others changed
+
+What people with **May change** do is kept for **90 days**. Open **✎** next to the group and press **Changes by others**:
+
+<img src="images/shared-changes.webp" width="700" alt="The list of changes by others in a shared group, with a Restore button for each">
+
+- Every link that was added, changed, moved or deleted is there, with who did it, when, and what was there before.
+- **Restore** puts that back: a deleted link returns with its note, its picture and its place; a changed one gets its old title, address, note, picture or subgroup again. The change then leaves the list.
+- **Restore all deleted links** brings them back in one go.
+- Your own changes are not in the list, and only you see it. It stays when you stop sharing, and goes when you delete the group or restore your own backup.
 
 ### A group shared with you
 
@@ -142,9 +163,18 @@ Groups other people share with you are listed under **Shared with me**, with the
 - **open** and **search** their links, and use **Open all in tabs**;
 - mark a link as a **favourite ★** for yourself. The owner doesn't see your favourites, and your **Recently opened** list stays your own;
 - **copy** a link to your own links with **⧉** on the card, or copy them all with **ⓘ → Copy all**. A copy is **your own link**: you can change it, and it stays when the sharing ends;
+- put the groups in **your own order**: drag them, or choose a **Place in the list** under **ⓘ**. Nobody else's order changes, the owner's neither;
 - **leave** the group with **ⓘ → Leave this group**. Only the owner can share it with you again.
 
-You can't add, edit, move or delete links in someone else's group, and nothing can be dragged onto it. Their links count in **All links**, **Favourites**, **Recently added** and **Recently opened**, but never in your duplicates, your exports or your backup.
+If the owner chose **May change** for you, you can also work in the group as in your own:
+
+- **Add** a link while the group is open, or choose the group next to the address field; its owner's name is behind it.
+- **Edit ✎** and **delete ✕** links, and move them between the group and its subgroups by dragging or with **Select**.
+- **Drag one of your own links onto the group** to put a copy in it. Yours stays yours. The other way round works too: dragged onto one of your own groups, a link is copied there.
+
+The links in the group belong to its owner, also the ones you add. The owner sees what you changed and can undo it. **ⓘ** says whether you may change a group. When you may only view it, you can't add, edit, move or delete its links, and no link can be dragged onto it.
+
+The links in shared groups count in **All links**, **Favourites**, **Recently added** and **Recently opened**, but never in your duplicates, your exports or your backup.
 
 What happens to sharing when a backup is restored: see [Backups and shared groups](backups.md#backups-and-shared-groups).
 

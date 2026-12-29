@@ -18,6 +18,7 @@ const plural = (() => { try { return new Intl.PluralRules(INFO.locale || lang); 
 // the key in the language files.
 const PATTERNS = [
   [/^This page is already saved in "(.+)": (.+)$/, 'This page is already saved in "{group}": {title}', ["group", "title"]],
+  [/^This page is already saved in this group: (.+)$/, "This page is already saved in this group: {title}", ["title"]],
   [/^This page is already saved: (.+)$/, "This page is already saved: {title}", ["title"]],
   [/^Too many attempts\. Try again in (\d+) seconds\.$/, "Too many attempts. Try again in {n} seconds.", ["n"]],
   [/^This file is too large \(at most (\d+) MB\)\.$/, "This file is too large (at most {n} MB).", ["n"]],

@@ -53,8 +53,8 @@ Who may see a [shared group](links-and-groups.md#sharing-a-group) is decided by 
 | Situation | What happens |
 | --- | --- |
 | **Your own backup**, when someone shared a group with you | Their group is **not** in your backup: those links are theirs. Restoring your backup never changes what is shared with you. Links you copied to your own links are in it. |
-| **Your own backup**, of a group you share | The group, its subgroups and their links **are** in it, but **not who it was shared with**. |
-| **Restoring your own backup on the same TileMark** | Sharing is **kept** for every main group that comes back with the **same name**, together with its subgroups. Sharing of a group that isn't in the backup ends, and TileMark tells you which. |
+| **Your own backup**, of a group you share | The group, its subgroups and their links **are** in it, but **not who it was shared with**, and not the list of [changes by others](links-and-groups.md#undo-what-others-changed). |
+| **Restoring your own backup on the same TileMark** | Sharing is **kept** for every main group that comes back with the **same name**, together with its subgroups, and with **View only** or **May change** as it was. The list of changes by others starts empty again. Sharing of a group that isn't in the backup ends, and TileMark tells you which. |
 | **Restoring your own backup on another TileMark, or into another account** | Nothing is shared: on another server the same username can belong to someone else. Share the groups again yourself. |
 | **Restoring the whole installation** (admin) | Everything comes back as it was on that day, **sharing included**: every account comes back together, so every share still points to the right person. |
 

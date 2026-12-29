@@ -201,8 +201,8 @@ def init_db():
             uk_pub TEXT NOT NULL,
             sealed TEXT NOT NULL)""")
         # 2.9: shared groups. A group stays its owner's (and so do its links); this only
-        # says who else may look at it. can_edit is kept for a possible later "may change"
-        # level and is always 0 for now: people a group is shared with can only view it.
+        # says who else may look at it. can_edit (used since 2.21) lets that person add, change,
+        # move and delete its links too; position is the person's own order of such groups.
         c.execute("""CREATE TABLE IF NOT EXISTS group_shares (
             group_id INTEGER NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
             user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -219,6 +219,24 @@ def init_db():
             pinned INTEGER NOT NULL DEFAULT 0,
             opened_at INTEGER NOT NULL DEFAULT 0,
             PRIMARY KEY (user_id, link_id))""")
+        # 2.21: what people who may change a shared group did to its links, so that the owner
+        # can undo it. before (JSON) holds what is needed for that: the values that were changed,
+        # or the whole link when it was deleted. thumb is the picture it had: that file stays
+        # as long as this row does (see _remove_thumb).
+        c.execute("""CREATE TABLE IF NOT EXISTS share_changes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            group_id INTEGER NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+            by_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+            by_name TEXT NOT NULL,
+            at INTEGER NOT NULL,
+            kind TEXT NOT NULL,
+            link_id INTEGER NOT NULL,
+            title TEXT NOT NULL DEFAULT '',
+            before TEXT NOT NULL DEFAULT '{}',
+            thumb TEXT NOT NULL DEFAULT '')""")
+        c.execute("CREATE INDEX IF NOT EXISTS share_changes_group ON share_changes(group_id, at)")
+        c.execute("CREATE INDEX IF NOT EXISTS share_changes_thumb ON share_changes(thumb)")
         # 2.11: several API keys per account (one per phone, Shortcut, browser), each with a
         # name, its own "last used" and its own Remove. Only a hash of each key is kept; the
         # prefix ("tm_Ab12…") is the start of the key, so it can be recognised in the list.
@@ -568,10 +586,12 @@ def free_group_name(c, uid, name, skip=0):
     return new
 
 
-# Shared groups (2.9). Every change to a group or a link still goes through own_group,
-# own_link and _own_ids, which only ever match the user's own rows: someone a group is
-# shared with can look, open, copy, mark a favourite for themselves and leave - nothing
-# else. The functions below are the only ways a user reaches another user's links.
+# Shared groups (2.9). Changing a group itself always goes through own_group, which only
+# ever matches the user's own rows. Someone a group is shared with can look, open, copy,
+# mark a favourite for themselves, put it in their own order and leave. With "may change"
+# (can_edit, 2.21) they can also add, change, move and delete the links in it: those stay
+# the owner's, and every such change is written down for the owner (note_change). The
+# functions below are the only ways a user reaches another user's links.
 # Only a main group is ever shared; its subgroups go with it, so every lookup goes from
 # a link's group to the group it lies in (SHARE_OF) and never needs a share of its own.
 SHARE_OF = "JOIN group_shares s ON s.group_id = COALESCE(g.parent_id, g.id) "
@@ -586,7 +606,7 @@ def shared_link(c, uid, link_id):
 
 
 def visible_link(c, uid, link_id):
-    """The user's own link, or one in a group shared with them (to read or copy only)."""
+    """The user's own link, or one in a group shared with them (to read or copy)."""
     return (c.execute("SELECT * FROM links WHERE id=? AND user_id=?", (link_id, uid)).fetchone()
             or shared_link(c, uid, link_id))
 
@@ -594,7 +614,7 @@ def visible_link(c, uid, link_id):
 def shared_with_me(c, uid):
     """(groups, links) shared with this user, with their own favourites and opened times."""
     groups = [dict(r) for r in c.execute(
-        "SELECT g.id, g.parent_id, g.name, g.color, u.username AS owner, s.position AS share_position, s.created_at AS shared_at "
+        "SELECT g.id, g.parent_id, g.name, g.color, u.username AS owner, s.position AS share_position, s.can_edit, s.created_at AS shared_at "
         "FROM groups g " + SHARE_OF + "JOIN users u ON u.id = g.user_id LEFT JOIN groups p ON p.id = g.parent_id "
         "WHERE s.user_id=? AND g.user_id != ? ORDER BY s.position, COALESCE(p.name, g.name) COLLATE NOCASE, s.group_id, "
         "g.parent_id IS NOT NULL, g.position, g.id", (uid, uid))]
@@ -605,6 +625,56 @@ def shared_with_me(c, uid):
         "LEFT JOIN link_marks m ON m.link_id = l.id AND m.user_id = ? "
         "ORDER BY l.position, l.id DESC", (uid, uid, uid))]
     return groups, links
+
+
+def edit_group(c, uid, gid):
+    """(id, owner_id, share_id) of a group someone shared with this user and lets them change,
+    else None. share_id is the main group, the one that is shared."""
+    try:
+        gid = int(gid)
+    except (TypeError, ValueError):
+        return None
+    return c.execute("SELECT g.id, g.user_id AS owner_id, s.group_id AS share_id FROM groups g " + SHARE_OF +
+                     "WHERE g.id=? AND s.user_id=? AND s.can_edit=1 AND g.user_id != ?", (gid, uid, uid)).fetchone()
+
+
+def edit_link(c, uid, link_id):
+    """(link, None) for the user's own link, (link, its group as in edit_group) for a link in
+    a group they may change, and (None, None) for any other."""
+    row = c.execute("SELECT * FROM links WHERE id=?", (link_id,)).fetchone()
+    if row and row["user_id"] == uid:
+        return row, None
+    share = edit_group(c, uid, row["group_id"]) if row else None
+    return (row, share) if share and share["owner_id"] == row["user_id"] else (None, None)
+
+
+# How long the owner can undo what others did in a shared group
+KEEP_CHANGES = 90 * 24 * 3600
+
+
+def note_change(c, share, kind, link, before=None, pictures=False):
+    """Write down what the signed-in user did to a link in someone else's group. kind: add,
+    edit, move or delete; before: what to put back; pictures: it needs the link's picture."""
+    c.execute("INSERT INTO share_changes (owner_id, group_id, by_id, by_name, at, kind, link_id, title, before, thumb) "
+              "VALUES (?,?,?,?,?,?,?,?,?,?)",
+              (share["owner_id"], share["share_id"], me(), g.user["username"], int(time.time()), kind, link["id"],
+               link["title"] or link["url"], json.dumps(before or {}), link["thumb"] if pictures else ""))
+
+
+def change_thumbs(c, where, args):
+    """The pictures that are kept for these changes only, to remove once the changes are gone."""
+    return [r["thumb"] for r in c.execute(
+        f"SELECT DISTINCT thumb FROM share_changes WHERE {where} AND thumb != '' "
+        "AND NOT EXISTS (SELECT 1 FROM links l WHERE l.thumb = share_changes.thumb)", args)]
+
+
+def forget_old_changes(now=None):
+    old = ("at < ?", (int(now or time.time()) - KEEP_CHANGES,))
+    with db() as c:
+        thumbs = change_thumbs(c, *old)
+        c.execute(f"DELETE FROM share_changes WHERE {old[0]}", old[1])
+    for name in thumbs:
+        _remove_thumb(name)
 
 
 def end_share(c, gid, uid):
@@ -988,6 +1058,11 @@ def fetch_meta(link_id):
 
 
 def _remove_thumb(name):
+    """Removes a picture nobody needs any more. One that belongs to a change the owner of a
+    shared group can still undo stays; it goes together with that change."""
+    with db() as c:
+        if c.execute("SELECT 1 FROM share_changes WHERE thumb=? LIMIT 1", (name,)).fetchone():
+            return
     try:
         os.remove(os.path.join(THUMB_DIR, os.path.basename(name)))
     except OSError:
@@ -1163,6 +1238,10 @@ def _check_scheduler():
                 daily_backup()
         except Exception:
             app.logger.exception("daily backup failed")
+        try:
+            forget_old_changes()
+        except Exception:
+            app.logger.exception("changes in shared groups")
         time.sleep(1800)
 
 
@@ -2087,7 +2166,8 @@ SYNC_ENDPOINTS = {"sync_library", "sync_picture", "sync_status"}  # all a sync k
 # Everything that changes one's own links, groups or pictures: refused while the account is a
 # view-only copy of another TileMark.
 LIBRARY_ENDPOINTS = {"create_link", "set_thumb", "drop_thumb", "order_links", "bulk_links", "update_link", "refresh_link", "delete_link",
-                     "create_group", "order_groups", "update_group", "delete_group", "add_share", "remove_share", "copy_links",
+                     "create_group", "order_groups", "update_group", "delete_group", "add_share", "change_share", "remove_share",
+                     "restore_changes", "copy_links",
                      "import_links", "merge_duplicates", "api_restore", "clear_my_links"}
 
 
@@ -2876,6 +2956,7 @@ def clear_my_links():
         return jsonify(error="The current password is not correct."), 403
     with db() as c:
         thumbs = [r["thumb"] for r in c.execute("SELECT thumb FROM links WHERE user_id=? AND thumb != ''", (me(),))]
+        thumbs += change_thumbs(c, "owner_id=?", (me(),))
         links = c.execute("DELETE FROM links WHERE user_id=?", (me(),)).rowcount
         groups = c.execute("SELECT COUNT(*) FROM groups WHERE user_id=?", (me(),)).fetchone()[0]
         c.execute("DELETE FROM groups WHERE user_id=?", (me(),))
@@ -2968,6 +3049,7 @@ def delete_user(uid):
         if not c.execute("SELECT 1 FROM users WHERE id=?", (uid,)).fetchone():
             return jsonify(error="Not found"), 404
         thumbs = [r["thumb"] for r in c.execute("SELECT thumb FROM links WHERE user_id=? AND thumb != ''", (uid,))]
+        thumbs += change_thumbs(c, "owner_id=?", (uid,))
         c.execute("DELETE FROM links WHERE user_id=?", (uid,))
         c.execute("DELETE FROM groups WHERE user_id=?", (uid,))
         c.execute("DELETE FROM users WHERE id=?", (uid,))
@@ -3020,7 +3102,8 @@ def state():
     uid = me()
     with db() as c:
         groups = [dict(r) for r in c.execute(
-            "SELECT g.*, (SELECT COUNT(*) FROM group_shares s WHERE s.group_id = g.id) AS shares "
+            "SELECT g.*, (SELECT COUNT(*) FROM group_shares s WHERE s.group_id = g.id) AS shares, "
+            "(SELECT COUNT(*) FROM share_changes h WHERE h.group_id = g.id) AS changes "
             "FROM groups g WHERE g.user_id=? ORDER BY g.position, g.id", (uid,))]
         links = [dict(r) for r in c.execute("SELECT * FROM links WHERE user_id=? ORDER BY position, id DESC", (uid,))]
         shared_groups, shared_links = shared_with_me(c, uid)
@@ -3094,6 +3177,27 @@ def start_link_check():
     return jsonify(ok=True)
 
 
+PICTURE_COLS = ("thumb", "thumb_kind", "custom_thumb")
+PAGE_COLS = ("url", "ukey", "final_key", "title", "custom_title", "description") + PICTURE_COLS  # all that comes with an address
+
+
+def _before(row, cols):
+    return {k: row[k] for k in cols}
+
+
+def _taken(c, share, url, key, skip=0):
+    """Why someone can't put this address in a shared group, as an error response, or None. Only
+    a link inside that group is named: where else the owner has a page is not theirs to see."""
+    dup = c.execute("SELECT l.id, l.url, l.title, l.group_id FROM links l JOIN groups g ON g.id = l.group_id "
+                    "WHERE COALESCE(g.parent_id, g.id)=? AND (l.ukey=? OR l.final_key=?) AND l.id != ? ORDER BY l.id LIMIT 1",
+                    (share["share_id"], key, key, skip)).fetchone()
+    if dup:
+        return jsonify(error=f"This page is already saved in this group: {dup['title'] or dup['url']}"), 409
+    if c.execute("SELECT 1 FROM links WHERE user_id=? AND url=? AND id != ?", (share["owner_id"], url, skip)).fetchone():
+        return jsonify(error="The owner of this group already has this link in another place, so it can't be added here."), 409
+    return None
+
+
 def own_link(c, link_id):
     return c.execute("SELECT * FROM links WHERE id=? AND user_id=?", (link_id, me())).fetchone()
 
@@ -3103,15 +3207,22 @@ def set_thumb(link_id):
     """Use an uploaded picture for this link, in place of the fetched one."""
     f = request.files.get("file")
     with db() as c:
-        row = own_link(c, link_id)
+        row, _ = edit_link(c, me(), link_id)
     if not row or not f:
         return jsonify(error="Not found" if not row else "Choose a picture."), 404 if not row else 400
     name = _save_thumb(link_id, f.read(20_000_000), "image")
     if not name:
         return jsonify(error="That file is not a usable picture (it may be too small or not an image)."), 400
     with db() as c:
-        c.execute("UPDATE links SET thumb=?, thumb_kind='image', custom_thumb=1 WHERE id=? AND user_id=?",
-                  (name, link_id, me()))
+        c.execute("BEGIN IMMEDIATE")
+        row, share = edit_link(c, me(), link_id)  # again: saving the picture took a moment
+        if row:
+            c.execute("UPDATE links SET thumb=?, thumb_kind='image', custom_thumb=1 WHERE id=?", (name, link_id))
+            if share:
+                note_change(c, share, "edit", row, _before(row, PICTURE_COLS), pictures=True)
+    if not row:
+        _remove_thumb(name)
+        return jsonify(error="Not found"), 404
     if row["thumb"] and row["thumb"] != name:
         _remove_thumb(row["thumb"])
     return jsonify(ok=True)
@@ -3121,10 +3232,13 @@ def set_thumb(link_id):
 def drop_thumb(link_id):
     """Forget the own picture and fetch the site's one again."""
     with db() as c:
-        n = c.execute("UPDATE links SET custom_thumb=0, status='pending' WHERE id=? AND user_id=?",
-                      (link_id, me())).rowcount
-    if not n:
-        return jsonify(error="Not found"), 404
+        c.execute("BEGIN IMMEDIATE")
+        row, share = edit_link(c, me(), link_id)
+        if not row:
+            return jsonify(error="Not found"), 404
+        c.execute("UPDATE links SET custom_thumb=0, status='pending' WHERE id=?", (link_id,))
+        if share and row["custom_thumb"]:
+            note_change(c, share, "edit", row, _before(row, PICTURE_COLS), pictures=True)
     queue(link_id)
     return jsonify(ok=True)
 
@@ -3137,6 +3251,19 @@ def create_link():
         return jsonify(error="That does not look like a web link."), 400
     title, note = str(d.get("title") or "").strip()[:300], str(d.get("note") or "").strip()[:2000]
     uid = me()
+    with db() as c:
+        c.execute("BEGIN IMMEDIATE")
+        share = edit_group(c, uid, d.get("group_id")) if d.get("group_id") else None
+        if share:  # into a group someone else shared: the link is its owner's from then on
+            error = _taken(c, share, url, url_key(url))
+            if error:
+                return error
+            link_id = add_link(c, share["owner_id"], url, share["id"], title)
+            c.execute("UPDATE links SET note=? WHERE id=?", (note, link_id))
+            note_change(c, share, "add", {"id": link_id, "title": title, "url": url})
+    if share:
+        queue(link_id)
+        return jsonify(id=link_id), 201
     with db() as c:
         dup = find_duplicate(c, uid, url_key(url))
         if dup and (not d.get("allow_duplicate") or dup["url"] == url):  # an identical address is never saved twice
@@ -3206,28 +3333,41 @@ def order_links():
     return jsonify(ok=True)
 
 
+STAYS_INSIDE = "A link in a shared group can only move inside that group. Copy it instead."
+
+
 @app.post("/api/links/bulk")
 def bulk_links():
     """Body: {"ids": [...], "group_id": 3 or null} to move, or {"ids": [...], "delete": true}."""
     d = request.get_json(force=True, silent=True) or {}
     thumbs = []
     with db() as c:
-        ids = _own_ids(c, _ids(d))
-        if not ids:
+        c.execute("BEGIN IMMEDIATE")
+        found = [(row, share) for row, share in (edit_link(c, me(), i) for i in _ids(d)) if row]
+        if not found:
             return jsonify(error="Nothing selected."), 400
-        marks = ",".join("?" * len(ids))
+        ids = [row["id"] for row, _ in found]
         if d.get("delete"):
-            thumbs = [r["thumb"] for r in c.execute(f"SELECT thumb FROM links WHERE id IN ({marks})", ids) if r["thumb"]]
-            c.execute(f"DELETE FROM links WHERE id IN ({marks})", ids)
+            thumbs = [row["thumb"] for row, _ in found if row["thumb"]]
+            for row, share in found:
+                if share:
+                    note_change(c, share, "delete", row, dict(row), pictures=True)
+            c.executemany("DELETE FROM links WHERE id=?", [(i,) for i in ids])
         elif "group_id" in d:
-            gid = None
+            gid, into = None, None
             if d["group_id"]:
                 gid = own_group(c, me(), d["group_id"])
-                if gid is None:
+                into = edit_group(c, me(), d["group_id"]) if gid is None else None
+                if gid is None and into is None:
                     return jsonify(error="That group no longer exists."), 404
-            c.execute(f"UPDATE links SET group_id=? WHERE id IN ({marks})", [gid] + ids)
+            if any((share["share_id"] if share else None) != (into["share_id"] if into else None) for _, share in found):
+                return jsonify(error=STAYS_INSIDE), 400
+            for row, share in found:
+                if share and row["group_id"] != into["id"]:
+                    note_change(c, share, "move", row, _before(row, ("group_id",)))
+            c.executemany("UPDATE links SET group_id=? WHERE id=?", [(into["id"] if into else gid, i) for i in ids])
         elif d.get("refresh"):
-            c.execute(f"UPDATE links SET status='pending' WHERE id IN ({marks})", ids)
+            c.executemany("UPDATE links SET status='pending' WHERE id=?", [(i,) for i in ids])
         else:
             return jsonify(error="Nothing to do."), 400
     for name in thumbs:
@@ -3243,32 +3383,53 @@ def update_link(link_id):
     d = request.get_json(force=True, silent=True) or {}
     refetch = False
     with db() as c:  # everything is checked before the first change
-        row = own_link(c, link_id)
+        c.execute("BEGIN IMMEDIATE")
+        row, share = edit_link(c, me(), link_id)
         if not row:
             return jsonify(error="Not found"), 404
         gid = own_group(c, me(), d.get("group_id")) if d.get("group_id") else None
+        if share and "group_id" in d:
+            into = edit_group(c, me(), d["group_id"])
+            if into is None or into["share_id"] != share["share_id"]:
+                return jsonify(error=STAYS_INSIDE), 400
+            gid = into["id"]
         if d.get("group_id") and gid is None:
             return jsonify(error="That group no longer exists."), 404
         url = normalize_url(d["url"]) if "url" in d else row["url"]
         if not url:
             return jsonify(error="That does not look like a web link."), 400
-        if url != row["url"] and (find_duplicate(c, me(), url_key(url), link_id)
-                                  or c.execute("SELECT 1 FROM links WHERE user_id=? AND url=?", (me(), url)).fetchone()):
+        if url != row["url"] and share:
+            error = _taken(c, share, url, url_key(url), link_id)
+            if error:
+                return error
+        elif url != row["url"] and (find_duplicate(c, me(), url_key(url), link_id)
+                                    or c.execute("SELECT 1 FROM links WHERE user_id=? AND url=?", (me(), url)).fetchone()):
             return jsonify(error="This page is already saved."), 409
+        before = {}  # for the owner, when someone else changes the link
         if "title" in d:
-            t = (d["title"] or "").strip()[:300]
+            t = str(d["title"] or "").strip()[:300]
             if t != row["title"]:
+                before.update(_before(row, ("title", "custom_title")))
                 c.execute("UPDATE links SET title=?, custom_title=? WHERE id=?", (t, 1 if t else 0, link_id))
                 refetch = refetch or not t
-        if "group_id" in d:
+        if "group_id" in d and gid != row["group_id"]:
+            before.update(_before(row, ("group_id",)))
             c.execute("UPDATE links SET group_id=? WHERE id=?", (gid, link_id))
         if "note" in d:
-            c.execute("UPDATE links SET note=? WHERE id=?", (str(d["note"] or "").strip()[:2000], link_id))
-        if "pinned" in d:
+            note = str(d["note"] or "").strip()[:2000]
+            if note != row["note"]:
+                before.update(_before(row, ("note",)))
+                c.execute("UPDATE links SET note=? WHERE id=?", (note, link_id))
+        if "pinned" in d and share:
+            _mark_pinned(c, link_id, d["pinned"])
+        elif "pinned" in d:
             c.execute("UPDATE links SET pinned=? WHERE id=?", (1 if d["pinned"] else 0, link_id))
         if url != row["url"]:
+            before.update(_before(row, PAGE_COLS))
             c.execute("UPDATE links SET url=?, ukey=?, final_key='', status='pending' WHERE id=?", (url, url_key(url), link_id))
             refetch = True
+        if share and before:
+            note_change(c, share, "move" if set(before) == {"group_id"} else "edit", row, before, pictures="thumb" in before)
     if refetch:
         queue(link_id)
     return jsonify(ok=True)
@@ -3277,9 +3438,10 @@ def update_link(link_id):
 @app.post("/api/links/<int:link_id>/refresh")
 def refresh_link(link_id):
     with db() as c:
-        n = c.execute("UPDATE links SET status='pending' WHERE id=? AND user_id=?", (link_id, me())).rowcount
-    if not n:
-        return jsonify(error="Not found"), 404
+        row, _ = edit_link(c, me(), link_id)
+        if not row:
+            return jsonify(error="Not found"), 404
+        c.execute("UPDATE links SET status='pending' WHERE id=?", (link_id,))
     queue(link_id)
     return jsonify(ok=True)
 
@@ -3287,8 +3449,12 @@ def refresh_link(link_id):
 @app.delete("/api/links/<int:link_id>")
 def delete_link(link_id):
     with db() as c:
-        row = own_link(c, link_id)
-        c.execute("DELETE FROM links WHERE id=? AND user_id=?", (link_id, me()))
+        c.execute("BEGIN IMMEDIATE")
+        row, share = edit_link(c, me(), link_id)
+        if row:
+            if share:
+                note_change(c, share, "delete", row, dict(row), pictures=True)
+            c.execute("DELETE FROM links WHERE id=?", (link_id,))
     if row and row["thumb"]:
         _remove_thumb(row["thumb"])
     return jsonify(ok=True)
@@ -3398,10 +3564,9 @@ def delete_group(gid):
         row = c.execute("SELECT * FROM groups WHERE id=? AND user_id=?", (gid, me())).fetchone()
         if not row:
             return jsonify(error="Not found"), 404
+        thumbs = change_thumbs(c, "group_id=?", (gid,))
         if request.args.get("links") == "1":
-            for r in c.execute("SELECT thumb FROM links WHERE group_id=? AND user_id=?", (gid, me())).fetchall():
-                if r["thumb"]:
-                    _remove_thumb(r["thumb"])
+            thumbs += [r["thumb"] for r in c.execute("SELECT thumb FROM links WHERE group_id=? AND user_id=? AND thumb != ''", (gid, me()))]
             c.execute("DELETE FROM links WHERE group_id=? AND user_id=?", (gid, me()))
         c.execute("UPDATE links SET group_id=? WHERE group_id=? AND user_id=?", (row["parent_id"], gid, me()))
         for sub in c.execute("SELECT * FROM groups WHERE parent_id=? ORDER BY position, id", (gid,)).fetchall():
@@ -3411,13 +3576,15 @@ def delete_group(gid):
             c.execute("UPDATE groups SET parent_id=NULL, name=?, color=? WHERE id=?",
                       (name, sub["color"] or row["color"], sub["id"]))
         c.execute("DELETE FROM groups WHERE id=? AND user_id=?", (gid, me()))
+    for name in thumbs:
+        _remove_thumb(name)
     return jsonify(ok=True)
 
 
 # ------------------------------------------------------------ shared groups (2.9)
 # The owner shares a group with another account by typing its exact username (there is
-# no list of accounts to pick from, so nobody learns the other usernames on the server).
-# People it is shared with can only view it; every change stays with the owner.
+# no list of accounts to pick from, so nobody learns the other usernames on the server),
+# and chooses for each person: view only, or may change (its links, not the group itself).
 SHARE_MISSES, SHARE_WINDOW = 10, 600  # unknown usernames allowed per account per 10 minutes
 _share_misses, _share_lock = {}, threading.Lock()
 
@@ -3453,13 +3620,15 @@ def list_shares(gid):
     with db() as c:
         if own_group(c, me(), gid) is None:
             return jsonify(error="Not found"), 404
-        rows = c.execute("SELECT u.id, u.username, s.created_at FROM group_shares s JOIN users u ON u.id = s.user_id "
+        rows = c.execute("SELECT u.id, u.username, s.can_edit, s.created_at FROM group_shares s JOIN users u ON u.id = s.user_id "
                          "WHERE s.group_id=? ORDER BY u.username COLLATE NOCASE", (gid,)).fetchall()
     return jsonify(shares=[dict(r) for r in rows])
 
 
 @app.post("/api/groups/<int:gid>/shares")
 def add_share(gid):
+    """Body: {"username": "robin", "can_edit": false}. For someone it is shared with already,
+    this only changes what they may do, and only when can_edit is given."""
     d = request.get_json(force=True, silent=True) or {}
     name = str(d.get("username") or "").strip()
     if not name:
@@ -3479,9 +3648,24 @@ def add_share(gid):
         if row["id"] == me():
             return jsonify(error="This group is already yours."), 400
         last = c.execute("SELECT COALESCE(MAX(position), 0) FROM group_shares WHERE user_id=?", (row["id"],)).fetchone()[0]
-        c.execute("INSERT INTO group_shares (group_id, user_id, can_edit, position, created_at) VALUES (?,?,0,?,?) "
-                  "ON CONFLICT(group_id, user_id) DO NOTHING", (gid, row["id"], last + 1, int(time.time())))
+        c.execute("INSERT INTO group_shares (group_id, user_id, can_edit, position, created_at) VALUES (?,?,?,?,?) "
+                  "ON CONFLICT(group_id, user_id) DO NOTHING", (gid, row["id"], 1 if d.get("can_edit") is True else 0, last + 1, int(time.time())))
+        if "can_edit" in d:
+            c.execute("UPDATE group_shares SET can_edit=? WHERE group_id=? AND user_id=?", (1 if d["can_edit"] is True else 0, gid, row["id"]))
     return jsonify(ok=True, id=row["id"], username=row["username"]), 201
+
+
+@app.patch("/api/groups/<int:gid>/shares/<int:uid>")
+def change_share(gid, uid):
+    """Body: {"can_edit": true or false}: what this person may do in the group from now on."""
+    d = request.get_json(force=True, silent=True) or {}
+    if not isinstance(d.get("can_edit"), bool):
+        return jsonify(error="Nothing to do."), 400
+    with db() as c:
+        if own_group(c, me(), gid) is None or not c.execute(
+                "UPDATE group_shares SET can_edit=? WHERE group_id=? AND user_id=?", (int(d["can_edit"]), gid, uid)).rowcount:
+            return jsonify(error="Not found"), 404
+    return jsonify(ok=True)
 
 
 @app.delete("/api/groups/<int:gid>/shares/<int:uid>")
@@ -3494,6 +3678,94 @@ def remove_share(gid, uid):
     return jsonify(ok=True)
 
 
+@app.get("/api/groups/<int:gid>/changes")
+def list_changes(gid):
+    """What others did to the links of this shared group, newest first, for its owner. "was"
+    says what a change replaced; "gone" that its link no longer exists, so that there is
+    nothing to put the old values back into."""
+    with db() as c:
+        if own_group(c, me(), gid) is None:
+            return jsonify(error="Not found"), 404
+        names = {r["id"]: r["name"] for r in c.execute("SELECT id, name FROM groups WHERE user_id=?", (me(),))}
+        rows = c.execute("SELECT h.*, COALESCE(u.username, h.by_name) AS who, l.id IS NULL AS gone, l.title AS now FROM share_changes h "
+                         "LEFT JOIN users u ON u.id = h.by_id LEFT JOIN links l ON l.id = h.link_id "
+                         "WHERE h.group_id=? ORDER BY h.id DESC", (gid,)).fetchall()
+    out = []
+    for r in rows:
+        before = json.loads(r["before"])
+        was = {k: before[k] for k in ("title", "url", "note") if k in before}
+        if "group_id" in before:
+            was["group"] = names.get(before["group_id"], "")
+        if "thumb" in before and "url" not in before:
+            was["picture"] = True
+        out.append({"id": r["id"], "by": r["who"], "at": r["at"], "kind": r["kind"],
+                    "title": r["now"] or r["title"], "was": was, "gone": bool(r["gone"])})
+    return jsonify(changes=out, days=KEEP_CHANGES // 86400)
+
+
+@app.post("/api/groups/<int:gid>/changes/restore")
+def restore_changes(gid):
+    """Body: {"ids": [...]}. Undo these changes: a deleted link comes back as it was, a changed
+    one gets the values from before that change. An undone change leaves the list."""
+    want, restored, fetch, taken, thumbs = set(_ids(request.get_json(force=True, silent=True) or {})), 0, [], [], []
+    with db() as c:
+        c.execute("BEGIN IMMEDIATE")
+        if own_group(c, me(), gid) is None:
+            return jsonify(error="Not found"), 404
+        cols = {r["name"] for r in c.execute("PRAGMA table_info(links)")}
+        for r in c.execute("SELECT * FROM share_changes WHERE group_id=? ORDER BY id DESC", (gid,)).fetchall():
+            if r["id"] not in want or r["kind"] == "add":
+                continue
+            before = {k: v for k, v in json.loads(r["before"]).items() if k in cols}
+            if before.get("group_id") and own_group(c, me(), before["group_id"]) is None:
+                before["group_id"] = gid  # its subgroup is gone
+            if before.get("thumb") and not os.path.isfile(os.path.join(THUMB_DIR, os.path.basename(before["thumb"]))):
+                before.update(thumb="", thumb_kind="", custom_thumb=0, status="pending")
+            elif "thumb" in before:
+                before["status"] = "ok" if before["thumb"] else "pending"
+            now = c.execute("SELECT thumb FROM links WHERE id=?", (r["link_id"],)).fetchone()
+            try:
+                if r["kind"] == "delete":
+                    if now:
+                        continue
+                    c.execute(f"INSERT INTO links ({', '.join(before)}) VALUES ({', '.join('?' * len(before))})", list(before.values()))
+                elif not now or not before:
+                    continue
+                else:
+                    c.execute(f"UPDATE links SET {', '.join(k + '=?' for k in before)} WHERE id=?", [*before.values(), r["link_id"]])
+                    if "thumb" in before and now["thumb"] and now["thumb"] != before["thumb"]:
+                        thumbs.append(now["thumb"])
+            except sqlite3.IntegrityError:  # the owner has that address again meanwhile
+                taken.append(r["title"])
+                continue
+            c.execute("DELETE FROM share_changes WHERE id=?", (r["id"],))
+            restored += 1
+            if before.get("status") == "pending":
+                fetch.append(r["link_id"])
+    for name in thumbs:
+        _remove_thumb(name)
+    for link_id in fetch:
+        queue(link_id)
+    if not restored:
+        return jsonify(error="You already have a link with that address, so the old one can't come back next to it." if taken
+                       else "That link no longer exists."), 409
+    return jsonify(ok=True, restored=restored, taken=len(taken))
+
+
+@app.post("/api/shared/order")
+def order_shared():
+    """Body: {"ids": [3, 1, 2]}: the groups others share with you, in your own order. Nobody
+    else sees it, and the owner's order stays as it is."""
+    ids = _ids(request.get_json(force=True, silent=True) or {})
+    with db() as c:
+        c.execute("BEGIN IMMEDIATE")
+        known = [g_["id"] for g_ in shared_with_me(c, me())[0] if not g_["parent_id"]]
+        ordered = [i for i in ids if i in known] + [i for i in known if i not in ids]
+        c.executemany("UPDATE group_shares SET position=? WHERE group_id=? AND user_id=?",
+                      [(pos, gid, me()) for pos, gid in enumerate(ordered, 1)])
+    return jsonify(ok=True)
+
+
 @app.delete("/api/shared/<int:gid>")
 def leave_share(gid):
     """Someone a group is shared with leaves it. Their copies stay theirs."""
@@ -3503,6 +3775,11 @@ def leave_share(gid):
     return jsonify(ok=True)
 
 
+def _mark_pinned(c, link_id, on):
+    c.execute("INSERT INTO link_marks (user_id, link_id, pinned) VALUES (?,?,?) "
+              "ON CONFLICT(user_id, link_id) DO UPDATE SET pinned=excluded.pinned", (me(), link_id, 1 if on else 0))
+
+
 @app.post("/api/shared/links/<int:link_id>/pin")
 def pin_shared(link_id):
     """A favourite on a link someone shared with you: yours only, the owner never sees it."""
@@ -3510,30 +3787,33 @@ def pin_shared(link_id):
     with db() as c:
         if not shared_link(c, me(), link_id):
             return jsonify(error="Not found"), 404
-        c.execute("INSERT INTO link_marks (user_id, link_id, pinned) VALUES (?,?,?) "
-                  "ON CONFLICT(user_id, link_id) DO UPDATE SET pinned=excluded.pinned",
-                  (me(), link_id, 1 if d.get("pinned") else 0))
+        _mark_pinned(c, link_id, d.get("pinned"))
     return jsonify(ok=True)
 
 
 @app.post("/api/links/copy")
 def copy_links():
     """Body: {"ids": [...], "group_id": 3 or null}. Copies links (your own, or ones in a
-    group shared with you) into your own links. A page you already have is not copied
-    again; how many were left out is returned, never dropped without saying so."""
+    group shared with you) into your own links, or into a shared group you may change. A page
+    that is there already is not copied again; how many were left out is returned, never
+    dropped without saying so."""
     d = request.get_json(force=True, silent=True) or {}
     uid, copied, already, fetch = me(), 0, [], []
     with db() as c:
-        gid = None
+        c.execute("BEGIN IMMEDIATE")
+        gid, share = None, None
         if d.get("group_id"):
             gid = own_group(c, uid, d["group_id"])
-            if gid is None:
+            share = edit_group(c, uid, d["group_id"]) if gid is None else None
+            if gid is None and share is None:
                 return jsonify(error="That group no longer exists."), 404
         rows = [r for r in (visible_link(c, uid, i) for i in _ids(d)[:2000]) if r]
         if not rows:
             return jsonify(error="Nothing selected."), 400
+        if share:
+            gid, uid = share["id"], share["owner_id"]
         for r in rows:
-            if find_duplicate(c, uid, url_key(r["url"])) or c.execute(
+            if _taken(c, share, r["url"], url_key(r["url"])) if share else find_duplicate(c, uid, url_key(r["url"])) or c.execute(
                     "SELECT 1 FROM links WHERE user_id=? AND url=?", (uid, r["url"])).fetchone():
                 already.append(r["title"] or r["url"])
                 continue
@@ -3541,6 +3821,8 @@ def copy_links():
             if new_id is None:
                 already.append(r["title"] or r["url"])
                 continue
+            if share:
+                note_change(c, share, "add", {"id": new_id, "title": r["title"], "url": r["url"]})
             thumb = ""
             src = os.path.join(THUMB_DIR, os.path.basename(r["thumb"])) if r["thumb"] else ""
             if src and os.path.isfile(src):  # its own copy of the picture: the owner may change or delete theirs
@@ -4092,6 +4374,7 @@ def restore_backup(uid, data, password="", report=None):
             l_cols = [r["name"] for r in c.execute("PRAGMA table_info(links)")
                       if r["name"] not in ("id", "user_id", "group_id", "thumb")]
             old_thumbs = [r["thumb"] for r in c.execute("SELECT thumb FROM links WHERE user_id=? AND thumb != ''", (uid,))]
+            old_thumbs += change_thumbs(c, "owner_id=?", (uid,))
             shares = c.execute("SELECT g.name, s.user_id, s.can_edit, s.position, s.created_at FROM group_shares s "
                                "JOIN groups g ON g.id = s.group_id WHERE g.user_id=?", (uid,)).fetchall()
             c.execute("DELETE FROM links WHERE user_id=?", (uid,))
@@ -4253,6 +4536,8 @@ def _write_full_backup(base):
         src.close()
         _strip_secrets(dst)
         own = [r[0] for r in dst.execute("SELECT thumb FROM links WHERE custom_thumb=1 AND thumb != ''")]
+        own += [thumb for thumb, before in dst.execute("SELECT thumb, before FROM share_changes WHERE thumb != ''")
+                if json.loads(before).get("custom_thumb")]
         dst.close()
         with zipfile.ZipFile(part, "w", zipfile.ZIP_DEFLATED) as z:
             z.write(snap, BACKUP_DB)
@@ -4399,7 +4684,8 @@ def restore_full_file(path, secret="", uid=None):
                 "SELECT k.user_id, u.username, f.value AS follow, k.value FROM user_settings k JOIN users u ON u.id = k.user_id "
                 "JOIN user_settings f ON f.user_id = k.user_id AND f.key='follow' WHERE k.key='follow_key'")]
             removed = [tuple(r) for r in c.execute("SELECT hash, removed_at FROM removed_keys")]
-            old_thumbs = {r["thumb"] for r in c.execute("SELECT thumb FROM links WHERE thumb != ''")}
+            old_thumbs = {r["thumb"] for r in c.execute(
+                "SELECT thumb FROM links WHERE thumb != '' UNION SELECT thumb FROM share_changes WHERE thumb != ''")}
             old_names = {r["id"]: r["username"] for r in c.execute("SELECT id, username FROM users")}
         src, dst = sqlite3.connect(snap), sqlite3.connect(DB_PATH, timeout=60)
         try:

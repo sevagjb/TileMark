@@ -112,6 +112,16 @@ services:
 
 Full walkthrough: [Getting started](docs/getting-started.md).
 
+### Proxmox
+
+In the shell of your Proxmox VE server:
+
+```bash
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/sevagjb/TileMark/main/proxmox/tilemark.sh)"
+```
+
+It makes a small container with TileMark in it, without Docker, and shows the address and the setup code. More: [Proxmox](docs/proxmox.md).
+
 ### Home Assistant app
 
 [![Add repository to my Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fsevagjb%2Ftilemark)

@@ -134,7 +134,7 @@ The TileMark integration reads the same values with `GET /api/sync/status` and t
 ```
 
 - What isn't in use is `null` or an empty list: `backup`, `link_check`, `following`, `clouds` and `followers`. A time is `null` when it hasn't happened yet.
-- `model` is `Docker` or `Home Assistant app`. `install` is the same as in `/api/sync`. `this_key` marks the key that asks.
+- `model` is `Docker`, `Proxmox` or `Home Assistant app`. `install` is the same as in `/api/sync`. `this_key` marks the key that asks.
 - `link_check` is the last finished check of all links. When `finished` changes, a new one was done: the **Link check** event.
 - Send the `ETag` back as `If-None-Match`, and the answer is an empty 304 while nothing changed. It is separate from the one of `/api/sync`.
 - Send how often you ask, in seconds, as `X-TileMark-Interval` (at most `86400`) when that is less often than every 5 minutes. TileMark then waits three times as long before it calls the key disconnected.

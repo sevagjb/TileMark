@@ -10,7 +10,7 @@ What is planned next, and what each release brought. Changes per version in deta
 ## Parked (larger)
 
 - [ ] **Tags on links**, next to groups.
-- [ ] **Wider reach:** listings for Unraid, CasaOS and a Proxmox helper script.
+- [ ] **Wider reach:** a listing for Unraid; CasaOS when someone asks for it. (Proxmox: see Done. The official Proxmox helper scripts ask for 1,000 stars and an app of 6 months old.)
 
 ## Other ideas, not planned
 
@@ -20,6 +20,9 @@ What is planned next, and what each release brought. Changes per version in deta
 - Sync in both directions between two installations. For now: a view-only copy that follows the other one (2.17.0), or one installation used from everywhere.
 
 ## Done
+
+### 2.20.0
+- [x] Proxmox: one command makes a small container with TileMark, without Docker, and `tilemark update` updates it.
 
 ### 2.19.2
 - [x] Fixes from a review of the whole code: own links are safe while following, and in the backups; faster imports; removed keys stay removed after a restore.

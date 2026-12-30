@@ -7,7 +7,8 @@ dist/tilemark-extension-<version>.zip          Microsoft Edge Add-ons and the Ch
 dist/tilemark-extension-<version>-firefox.zip  Firefox Add-ons (addons.mozilla.org)
 
 Both hold the same code. Only manifest.json differs: Firefox gets its add-on ID, the data it
-transmits (data_collection_permissions), and background.scripts instead of a service worker.
+transmits (data_collection_permissions), background.scripts instead of a service worker, and a
+content security policy that lets it reach a TileMark on plain http.
 Checks:
   - manifest.json is valid and every file it names exists;
   - every language has exactly the keys English has, and no text is empty;
@@ -90,6 +91,10 @@ FIREFOX_DATA = ["authenticationInfo", "browsingActivity"]
 FIREFOX_MIN = "140.0"  # the first version that knows data_collection_permissions (also the 140 ESR)
 FIREFOX_ANDROID_MIN = "142.0"  # the same on Android came two versions later
 FIREFOX_SHORTCUT = "Ctrl+Shift+L"  # opens the Save window (Command+Shift+L on a Mac)
+# Firefox's own default for Manifest V3 adds "upgrade-insecure-requests", which turns every
+# http:// request into https://, so a TileMark on plain http at home can't be reached (#73).
+# Edge and Chrome don't do that. This is the default without that part.
+FIREFOX_CSP = "script-src 'self'"
 
 
 def firefox_manifest(manifest):
@@ -101,6 +106,7 @@ def firefox_manifest(manifest):
     # Alt+Shift+S opens Firefox's History menu (Alt+S, "Hi_s_tory") instead of the Save window,
     # so Firefox gets a Ctrl+Shift key that Firefox itself doesn't use.
     m["commands"]["_execute_action"]["suggested_key"] = {"default": FIREFOX_SHORTCUT}
+    m["content_security_policy"] = {"extension_pages": FIREFOX_CSP}
     m["browser_specific_settings"] = {"gecko": {
         "id": FIREFOX_ID, "strict_min_version": FIREFOX_MIN,
         "data_collection_permissions": {"required": FIREFOX_DATA}},

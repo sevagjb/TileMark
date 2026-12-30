@@ -61,7 +61,7 @@ The extension's settings show the shortcut your browser uses: **Alt+Shift+S** in
 
 | Message | What to do |
 | --- | --- |
-| Can't reach TileMark at … | Check the address, and that this computer can reach it (open it in a tab). |
+| Can't reach TileMark at … | Check the address, and that this computer can reach it (open it in a tab). In Firefox, an address with `http://` needs version 1.1.1 or later of the extension. |
 | TileMark did not accept the API key | The key was removed in TileMark (or, before 2.11, replaced). Create a new one and paste it in the settings. |
 | TileMark answered with a redirect | Something in front of TileMark sends the extension to a login page: an Authelia/Authentik/basic-auth rule on your reverse proxy, or the Home Assistant sidebar address. Use TileMark's own address, and let `/api/` through without that login (the API key protects it). |
 | That address answered, but not like TileMark | The address points at something else. Use the address you open TileMark at. |

@@ -108,6 +108,8 @@ Steps:
 5. Open the TileMark address and sign in with the account above to see the saved links.
 
 Host permissions are optional (optional_host_permissions) and requested at runtime for the one address the user enters; the extension never asks for all sites. No remote code, nothing minified or bundled: the zip is the source (https://github.com/sevagjb/TileMark/tree/main/extension). data_collection_permissions declares authenticationInfo and browsingActivity because the API key and the saved page's address go to the user's own TileMark server; nothing goes to the developer.
+
+content_security_policy is Firefox's default without upgrade-insecure-requests. TileMark is self-hosted, and many people run it on their home network on plain http (for example http://192.168.1.20:8080), where there is no https to upgrade to. The user types the address, the settings page warns that http is not encrypted and is only for the home network, and a public address typed without http:// is taken as https://.
 ```
 
 ## After submitting

@@ -80,6 +80,7 @@ What is planned next, and what each release brought. Changes per version in deta
 
 ### Browser extension in the stores
 - [x] Live on [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/tilemark/eaffnfpceclklbengpeihgembfgjbghi) (22 November 2026), the [Chrome Web Store](https://chromewebstore.google.com/detail/tilemark/jogjpcplbcpfmncikicpbppmnjfhokgb) (26 November 2026) and [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/tilemark/) (29 November 2026); the guide and README recommend it over the drag-to-bar browser button in those browsers.
+- [x] Extension 1.1.1: in Firefox it also reaches a TileMark on plain `http://`, as on a home network.
 
 ### 2.12.1
 - [x] Phones: Select stays on the first row (icons for Open all, Collapse all and Expand all).

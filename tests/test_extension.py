@@ -37,6 +37,9 @@ def test_firefox_zip_has_its_own_manifest(tmp_path, monkeypatch):
     assert gecko["id"] == "tilemark@sevagjb.github.io"
     assert gecko["data_collection_permissions"] == {"required": ["authenticationInfo", "browsingActivity"]}
     assert "minimum_chrome_version" not in fx
+    # without its own policy Firefox turns http:// into https://, and a TileMark at home is out of reach
+    assert fx["content_security_policy"] == {"extension_pages": "script-src 'self'"}
+    assert "content_security_policy" not in plain
     # Alt+Shift+S opens the History menu in Firefox, so Firefox has its own default shortcut
     assert plain["commands"]["_execute_action"]["suggested_key"] == {"default": "Alt+Shift+S"}
     assert fx["commands"]["_execute_action"]["suggested_key"] == {"default": "Ctrl+Shift+L"}
